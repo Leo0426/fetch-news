@@ -44,7 +44,7 @@
 | 主题   | 代表来源                                                                |
 | ---- | ------------------------------------------------------------------- |
 | 时事要闻 | BBC News、The Guardian、联合国新闻中文、香港电台、中新网、新华网、央视新闻                     |
-| AI   | OpenAI、Google Research、Hugging Face、Ollama 与 Transformers 版本发布      |
+| AI   | OpenAI、Google Research、Hugging Face 与 Transformers 版本发布      |
 | 科技资讯 | 阮一峰、Solidot、少数派、36氪、Hacker News、TechCrunch、WIRED、Hackaday           |
 | 软件开发 | GitHub Changelog、Cloudflare、Martin Fowler、Netflix TechBlog、InfoQ 中文 |
 | 网络安全 | Google Security、Krebs on Security、Schneier on Security              |

@@ -104,6 +104,20 @@ class SubscriptionCreationTest {
         }
     }
 
+    @Test void subscriptionCatalogueFiltersByTheConfiguredTopic() throws Exception {
+        try (var fixture = new Fixture()) {
+            fixture.configs.save(new RouteConfig("/games", "/rss", false, 300, 1800, 0,
+                    null, "https://example.test/games.xml", "游戏资讯", false, "游戏"));
+            String html = fixture.mvc.perform(get("/index/subscriptions").param("category", "游戏"))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+            var card = Jsoup.parse(html).selectFirst(".subscription-card[data-path='/games']");
+            assertNotNull(card);
+            assertTrue(card.text().contains("游戏资讯"));
+            assertEquals(0, fixture.fetches.get());
+        }
+    }
+
     @Test void duplicateNameOrFeedCannotOverwriteOrCreateAnotherSubscription() throws Exception {
         try (var fixture = new Fixture()) {
             var existing = new RouteConfig("/science", "/rss", true, 900, 3600, 180,

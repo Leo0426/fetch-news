@@ -56,11 +56,8 @@ import app.routes.TakaraDailyPapersRoute;
 import app.routes.ZhidxRoute;
 import app.routes.github.ClaudeCodeReleasesRoute;
 import app.routes.github.ComfyUiReleasesRoute;
-import app.routes.github.LlamaCppReleasesRoute;
-import app.routes.github.OllamaReleasesRoute;
 import app.routes.github.OpenWebUiReleasesRoute;
 import app.routes.github.TransformersReleasesRoute;
-import app.routes.github.VllmReleasesRoute;
 import app.routes.github.VscodeReleasesRoute;
 import app.store.FeedStore;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -120,11 +117,6 @@ final class CuratedTechRoutes {
                             "GitHub Changelog · 开发平台更新",
                             Topic.SOFTWARE, "官方 RSS",
                             "github.blog/changelog/feed/；无需密钥，只读取列表；建议每 120 分钟刷新", 120),
-                    new Route("/ollama/releases",
-                            new OllamaReleasesRoute(defaultFetchClient, feedStore),
-                            "Ollama · 本地模型工具版本发布",
-                            Topic.AI, "官方 Atom",
-                            "github.com/ollama/ollama/releases.atom；无需密钥，包含预发布版本；不占用 GitHub API 限额；建议每 180 分钟刷新", 180),
                     new Route("/huggingface/transformers/releases",
                             new TransformersReleasesRoute(defaultFetchClient, feedStore),
                             "Transformers · 模型库版本发布",
@@ -180,11 +172,6 @@ final class CuratedTechRoutes {
                             "GitHub AI & ML · Copilot、智能体与 AI 开发实践",
                             Topic.AI, "官方 RSS",
                             "github.blog/ai-and-ml/feed/；无需密钥，只读取列表；建议每 360 分钟刷新", 360),
-                    new Route("/vllm/releases",
-                            new VllmReleasesRoute(defaultFetchClient, feedStore),
-                            "vLLM · 大模型推理引擎版本发布",
-                            Topic.AI, "官方 Atom",
-                            "github.com/vllm-project/vllm/releases.atom；无需密钥，包含预发布版本；不占用 GitHub API 限额；建议每 180 分钟刷新", 180),
                     new Route("/google/ai-blog",
                             new GoogleAiBlogRoute(defaultFetchClient, feedStore),
                             "Google AI 博客 · Gemini 与 Google AI 产品动态（英文）",
@@ -225,11 +212,6 @@ final class CuratedTechRoutes {
                             "ComfyUI · 图像与视频生成工作流版本发布",
                             Topic.AI, "官方 Atom",
                             "github.com/Comfy-Org/ComfyUI/releases.atom；无需密钥，不占用 GitHub API 限额；建议每 360 分钟刷新", 360),
-                    new Route("/llama-cpp/releases",
-                            new LlamaCppReleasesRoute(defaultFetchClient, feedStore),
-                            "llama.cpp · 本地大模型推理引擎版本发布",
-                            Topic.AI, "官方 Atom",
-                            "github.com/ggml-org/llama.cpp/releases.atom；无需密钥，不占用 GitHub API 限额；建议每 360 分钟刷新", 360),
                     new Route("/cloudflare/blog",
                             new CloudflareBlogRoute(defaultFetchClient, feedStore),
                             "Cloudflare · 网络、性能与工程实践（英文）",

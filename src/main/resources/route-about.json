@@ -28,18 +28,6 @@
       ["Business", "科技公司与商业模式"]
     ]
   },
-  "/mritd/blog": {
-    "intro": "mritd 是国内知名 DevOps / 云原生工程师的个人博客，内容深入实用，聚焦生产环境实践。",
-    "columns": ["领域", "内容"],
-    "rows": [
-      ["Kubernetes", "K8s 集群配置、调优与运维"],
-      ["Docker", "容器化实践与镜像管理"],
-      ["Linux", "系统运维与性能优化"],
-      ["CI/CD", "自动化部署与流水线"],
-      ["Network", "网络配置、代理与安全"],
-      ["Tools", "运维工具链推荐与评测"]
-    ]
-  },
   "/microsoft/devops": {
     "intro": "Microsoft DevOps Blog 是微软工程师团队发布 Azure DevOps 和 GitHub 相关更新的官方博客。",
     "columns": ["领域", "内容"],

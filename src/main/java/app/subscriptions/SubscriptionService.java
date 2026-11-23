@@ -131,7 +131,7 @@ public class SubscriptionService {
             description = Objects.requireNonNullElse(route.description(), config.sourcePath());
             if (config.alias() == null) name = description.split(" · | — ", 2)[0];
             if (config.sourcePath().equals("/rss")) description = "自定义 RSS / Atom 订阅";
-            category = Objects.requireNonNullElse(route.category(), "自定义");
+            category = Objects.requireNonNullElse(runtime.categoryOf(config), "自定义");
             if (route.path().contains(":")) description = "已配置的" + category + "订阅，可在高级设置中调整来源。";
             recommended = recommendation(route);
             if (feedStore != null) articles = feedStore.items().countItems(config.path());

@@ -8,9 +8,7 @@ import app.core.FetchClient;
 import app.core.RouteContext;
 import app.routes.github.ClaudeCodeReleasesRoute;
 import app.routes.github.ComfyUiReleasesRoute;
-import app.routes.github.LlamaCppReleasesRoute;
 import app.routes.github.OpenWebUiReleasesRoute;
-import app.routes.github.VllmReleasesRoute;
 import app.routes.github.VscodeReleasesRoute;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -125,8 +123,6 @@ class ResearchAndNewsSourcesTest {
                         client -> new ClaudeCodeReleasesRoute(client, null)),
                 new Source("/comfyui/releases", "https://github.com/Comfy-Org/ComfyUI/releases.atom", true,
                         client -> new ComfyUiReleasesRoute(client, null)),
-                new Source("/llama-cpp/releases", "https://github.com/ggml-org/llama.cpp/releases.atom", true,
-                        client -> new LlamaCppReleasesRoute(client, null)),
                 new Source("/landian/news", "https://www.landiannews.com/feed", false,
                         client -> new LandianNewsRoute(client, null)),
                 new Source("/juejin/posts", "https://juejin.cn/rss", false,
@@ -135,8 +131,6 @@ class ResearchAndNewsSourcesTest {
                         client -> new ThirtySixKrNewsflashRoute(client, null)),
                 new Source("/nytimes/cn", "https://cn.nytimes.com/rss/", false,
                         client -> new NytChineseRoute(client, null)),
-                new Source("/vllm/releases", "https://github.com/vllm-project/vllm/releases.atom", true,
-                        client -> new VllmReleasesRoute(client, null)),
                 new Source("/microsoft/research", "https://www.microsoft.com/en-us/research/feed/", false,
                         client -> new MicrosoftResearchRoute(client, null)),
                 new Source("/nvidia/blog", "https://developer.nvidia.com/blog/feed", true,

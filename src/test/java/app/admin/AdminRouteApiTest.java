@@ -25,8 +25,8 @@ class AdminRouteApiTest {
     @BeforeEach
     void configureRestAssured() {
         RestAssured.port = port;
-        runtime.routeConfigStore().remove("/mritd/blog");
-        runtime.routeConfigStore().remove("/mritd-short");
+        runtime.routeConfigStore().remove("/microsoft/devops");
+        runtime.routeConfigStore().remove("/devops-short");
     }
 
     /**
@@ -37,7 +37,7 @@ class AdminRouteApiTest {
         given()
                 .contentType("application/json")
                 .body("""
-                        {"path": "/mritd/blog", "enabled": true}
+                        {"path": "/microsoft/devops", "enabled": true}
                         """)
                 .when().put("/index/api/routes")
                 .then()
@@ -48,7 +48,7 @@ class AdminRouteApiTest {
                 .contentType("application/json")
                 .body("""
                         {
-                          "path": "/mritd/blog",
+                          "path": "/microsoft/devops",
                           "enabled": false,
                           "routeCacheTtlSeconds": 300,
                           "detailCacheTtlSeconds": 1800
@@ -60,7 +60,7 @@ class AdminRouteApiTest {
                 .body("enabled", equalTo(false));
 
         given()
-                .when().get("/mritd/blog")
+                .when().get("/microsoft/devops")
                 .then()
                 .statusCode(404)
                 .body("error", equalTo("route disabled"));
@@ -69,7 +69,7 @@ class AdminRouteApiTest {
                 .contentType("application/json")
                 .body("""
                         {
-                          "path": "/mritd/blog",
+                          "path": "/microsoft/devops",
                           "enabled": true,
                           "routeCacheTtlSeconds": 300,
                           "detailCacheTtlSeconds": 1800
@@ -111,7 +111,7 @@ class AdminRouteApiTest {
                 .contentType("application/json")
                 .body("""
                         {
-                          "path": "/mritd/blog",
+                          "path": "/microsoft/devops",
                           "enabled": true,
                           "routeCacheTtlSeconds": 0,
                           "detailCacheTtlSeconds": 1800
@@ -133,7 +133,7 @@ class AdminRouteApiTest {
                 .contentType("application/json")
                 .body("""
                         {
-                          "path": "/mritd/blog",
+                          "path": "/microsoft/devops",
                           "enabled": true,
                           "routeCacheTtlSeconds": 300,
                           "detailCacheTtlSeconds": 0
@@ -191,8 +191,8 @@ class AdminRouteApiTest {
                 .contentType("application/json")
                 .body("""
                         {
-                          "path": "/mritd-short",
-                          "sourcePath": "/mritd/blog",
+                          "path": "/devops-short",
+                          "sourcePath": "/microsoft/devops",
                           "enabled": true,
                           "routeCacheTtlSeconds": 300,
                           "detailCacheTtlSeconds": 1800
@@ -201,7 +201,7 @@ class AdminRouteApiTest {
                 .when().put("/index/api/routes")
                 .then()
                 .statusCode(200)
-                .body("path", equalTo("/mritd-short"))
-                .body("sourcePath", equalTo("/mritd/blog"));
+                .body("path", equalTo("/devops-short"))
+                .body("sourcePath", equalTo("/microsoft/devops"));
     }
 }

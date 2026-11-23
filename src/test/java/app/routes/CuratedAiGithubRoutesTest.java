@@ -7,7 +7,6 @@ import app.core.Feed;
 import app.core.FetchClient;
 import app.core.RouteContext;
 import app.core.RouteHandler;
-import app.routes.github.OllamaReleasesRoute;
 import app.routes.github.TransformersReleasesRoute;
 import java.time.Duration;
 import java.time.Instant;
@@ -79,8 +78,6 @@ class CuratedAiGithubRoutesTest {
                         client -> new GithubOpenSourceRoute(client, null)),
                 new RssSource("/github/changelog", "https://github.blog/changelog/feed/",
                         client -> new GithubChangelogRoute(client, null)),
-                new RssSource("/ollama/releases", "https://github.com/ollama/ollama/releases.atom",
-                        client -> new OllamaReleasesRoute(client, null)),
                 new RssSource("/huggingface/transformers/releases",
                         "https://github.com/huggingface/transformers/releases.atom",
                         client -> new TransformersReleasesRoute(client, null)));

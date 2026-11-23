@@ -11,7 +11,6 @@ import app.routes.CnblogsRoute;
 import app.routes.DiygodRoute;
 import app.routes.GenericRssRoute;
 import app.routes.HackerNewsRoute;
-import app.routes.MritdRoute;
 import app.routes.MsDevOpsRoute;
 import app.routes.ProductHuntRoute;
 import app.routes.SspaiRoute;
@@ -68,11 +67,6 @@ final class BuiltInRoutes {
                             "WIRED latest stories",
                             Topic.TECH, "RSS 代理",
                             "代理 wired.com/feed/rss 官方 RSS 2.0，标准字段解析"),
-                    new Route("/mritd/blog",
-                            new MritdRoute(defaultFetchClient),
-                            "mritd 技术博客",
-                            Topic.SOFTWARE, "RSS 代理",
-                            "代理 mritd.com/feed.xml 博客 RSS/Atom，标准字段解析"),
                     new Route("/microsoft/devops",
                             new MsDevOpsRoute(defaultFetchClient),
                             "Microsoft DevOps Blog",

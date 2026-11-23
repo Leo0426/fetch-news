@@ -35,8 +35,8 @@ class RssLiteResourceTest {
     @BeforeEach
     void configureRestAssured() {
         RestAssured.port = port;
-        runtime.routeConfigStore().remove("/mritd/blog");
-        runtime.routeConfigStore().remove("/mritd-short");
+        runtime.routeConfigStore().remove("/microsoft/devops");
+        runtime.routeConfigStore().remove("/devops-short");
     }
 
     /**
@@ -44,11 +44,11 @@ class RssLiteResourceTest {
      */
     @Test
     void unknownRouteReturnsConsistentError() {
-        given()
-                .when().get("/unknown")
-                .then()
-                .statusCode(404)
-                .body("error", equalTo("route not found"));
+        for (String path : List.of("/unknown", "/mritd/blog", "/ollama/releases",
+                "/vllm/releases", "/llama-cpp/releases")) {
+            given().when().get(path).then().statusCode(404)
+                    .body("error", equalTo("route not found"));
+        }
     }
 
     /**
@@ -61,7 +61,7 @@ class RssLiteResourceTest {
                 .then()
                 .statusCode(200)
                 .contentType(containsString("application/json"))
-                .body("find { it.path == '/mritd/blog' }.enabled", equalTo(false));
+                .body("find { it.path == '/microsoft/devops' }.enabled", equalTo(false));
     }
 
     @Test
@@ -104,7 +104,6 @@ class RssLiteResourceTest {
                 Map.entry("/openai/news", "AI"), Map.entry("/huggingface/blog", "AI"),
                 Map.entry("/google/research", "AI"),
                 Map.entry("/github/open-source", "软件开发"), Map.entry("/github/changelog", "软件开发"),
-                Map.entry("/ollama/releases", "AI"),
                 Map.entry("/huggingface/transformers/releases", "AI"),
                 Map.entry("/chinanews/society", "时事要闻"), Map.entry("/un/news/zh", "时事要闻"),
                 Map.entry("/rthk/local", "时事要闻"), Map.entry("/guardian/world", "时事要闻"),
@@ -153,7 +152,6 @@ class RssLiteResourceTest {
                 Map.entry("/open-webui/releases", "AI"),
                 Map.entry("/claude-code/releases", "AI"),
                 Map.entry("/comfyui/releases", "AI"),
-                Map.entry("/llama-cpp/releases", "AI"),
                 Map.entry("/landian/news", "科技资讯"),
                 Map.entry("/juejin/posts", "软件开发"),
                 Map.entry("/36kr/newsflashes", "财经商业"),
@@ -177,7 +175,6 @@ class RssLiteResourceTest {
                 Map.entry("/appinn/posts", "科技资讯"),
                 Map.entry("/oschina/news", "软件开发"),
                 Map.entry("/woshipm/articles", "财经商业"),
-                Map.entry("/vllm/releases", "AI"),
                 Map.entry("/npr/world", "时事要闻"),
                 Map.entry("/lwn/headlines", "软件开发"),
                 Map.entry("/ftchinese/news", "财经商业"),
@@ -222,25 +219,26 @@ class RssLiteResourceTest {
     @Test
     void adminEditModalHasFormFields() {
         String html = given()
-                .when().get("/index/routes/edit?path=/mritd/blog")
+                .when().get("/index/routes/edit?path=/microsoft/devops")
                 .then()
                 .statusCode(200)
                 .contentType(containsString("text/html"))
                 .body(containsString("挂载路径"))
                 .body(containsString("来源路由"))
-                .body(containsString("data-source-path=\"/mritd/blog\""))
+                .body(containsString("data-source-path=\"/microsoft/devops\""))
                 .body(not(containsString("[[${")))
                 .body(containsString("hx-post"))
                 .extract().asString();
         var source = Jsoup.parse(html).selectFirst("#modal-sourcePath option[selected]");
         assertNotNull(source, "The current source must be available in the route editor");
-        assertEquals("/mritd/blog", source.attr("value"));
+        assertEquals("/microsoft/devops", source.attr("value"));
 
         var about = Jsoup.parse(html).selectFirst(".about-body");
         assertNotNull(about, "A source with a blurb shows it in the editor");
-        assertTrue(about.selectFirst("p").text().startsWith("mritd 是国内知名"));
+        assertTrue(about.selectFirst("p").text().startsWith("Microsoft DevOps Blog 是微软工程师团队"));
         assertEquals(List.of("领域", "内容"), about.select("th").eachText());
-        assertEquals(List.of("Kubernetes", "K8s 集群配置、调优与运维"), about.select("tbody tr").first().select("td").eachText());
+        assertEquals(List.of("Azure DevOps", "Boards、Pipelines、Repos、Artifacts 更新"),
+                about.select("tbody tr").first().select("td").eachText());
     }
 
     /**
@@ -326,8 +324,8 @@ class RssLiteResourceTest {
     void adminHtmxFormCanSaveRoute() {
         var response = given()
                 .contentType("application/x-www-form-urlencoded")
-                .formParam("path", "/mritd/blog")
-                .formParam("sourcePath", "/mritd/blog")
+                .formParam("path", "/microsoft/devops")
+                .formParam("sourcePath", "/microsoft/devops")
                 .formParam("enabled", "false")
                 .formParam("routeCacheTtlSeconds", "120")
                 .formParam("detailCacheTtlSeconds", "900")
@@ -346,16 +344,16 @@ class RssLiteResourceTest {
                 .when().get("/index/api/routes")
                 .then()
                 .statusCode(200)
-                .body("find { it.path == '/mritd/blog' }.enabled", equalTo(false))
-                .body("find { it.path == '/mritd/blog' }.routeCacheTtlSeconds", equalTo(120))
-                .body("find { it.path == '/mritd/blog' }.detailCacheTtlSeconds", equalTo(900));
+                .body("find { it.path == '/microsoft/devops' }.enabled", equalTo(false))
+                .body("find { it.path == '/microsoft/devops' }.routeCacheTtlSeconds", equalTo(120))
+                .body("find { it.path == '/microsoft/devops' }.detailCacheTtlSeconds", equalTo(900));
     }
 
     @Test
     void templateRoutesCannotBeToggledOrFetchedButTheirMountsCan() {
         assertTrue(runtime.isTemplate(runtime.routeConfigStore().get("/rss")));
         assertTrue(runtime.isTemplate(runtime.routeConfigStore().get("/hn/:feed")));
-        assertFalse(runtime.isTemplate(runtime.routeConfigStore().get("/mritd/blog")));
+        assertFalse(runtime.isTemplate(runtime.routeConfigStore().get("/microsoft/devops")));
         assertFalse(runtime.isTemplate(runtime.routeConfigStore().get("/huggingface/blog")));
         assertFalse(runtime.isTemplate(new RouteConfig("/my-feed", "/rss", false, 300, 1800, 0, null,
                 "https://example.com/feed.xml", null)));
@@ -376,26 +374,26 @@ class RssLiteResourceTest {
     @Test
     void routeEditorAssignsAKnownTopicAndRejectsUnknownOnes() {
         given().contentType("application/x-www-form-urlencoded; charset=UTF-8")
-                .formParam("path", "/mritd/blog").formParam("sourcePath", "/mritd/blog")
+                .formParam("path", "/microsoft/devops").formParam("sourcePath", "/microsoft/devops")
                 .formParam("routeCacheTtlSeconds", "300").formParam("detailCacheTtlSeconds", "1800")
                 .formParam("category", "人文社会")
                 .when().post("/index/routes").then().statusCode(200);
-        assertEquals("人文社会", runtime.categoryOf("/mritd/blog"));
-        assertTrue(given().get("/index/routes/edit?path=/mritd/blog").then().statusCode(200).extract().asString()
+        assertEquals("人文社会", runtime.categoryOf("/microsoft/devops"));
+        assertTrue(given().get("/index/routes/edit?path=/microsoft/devops").then().statusCode(200).extract().asString()
                 .contains("继承来源（软件开发）"));
 
         given().contentType("application/x-www-form-urlencoded; charset=UTF-8")
-                .formParam("path", "/mritd/blog").formParam("sourcePath", "/mritd/blog")
+                .formParam("path", "/microsoft/devops").formParam("sourcePath", "/microsoft/devops")
                 .formParam("routeCacheTtlSeconds", "300").formParam("detailCacheTtlSeconds", "1800")
                 .formParam("category", "不存在的分类")
                 .when().post("/index/routes").then().statusCode(400);
 
         given().contentType("application/x-www-form-urlencoded; charset=UTF-8")
-                .formParam("path", "/mritd/blog").formParam("sourcePath", "/mritd/blog")
+                .formParam("path", "/microsoft/devops").formParam("sourcePath", "/microsoft/devops")
                 .formParam("routeCacheTtlSeconds", "300").formParam("detailCacheTtlSeconds", "1800")
                 .formParam("category", "")
                 .when().post("/index/routes").then().statusCode(200);
-        assertEquals("软件开发", runtime.categoryOf("/mritd/blog"));
+        assertEquals("软件开发", runtime.categoryOf("/microsoft/devops"));
     }
 
 }
