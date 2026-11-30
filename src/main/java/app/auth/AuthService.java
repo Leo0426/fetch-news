@@ -20,6 +20,7 @@ public class AuthService {
     }
 
     public static final Duration SESSION_LIFETIME = Duration.ofDays(180);
+    static final Duration OIDC_SESSION_LIFETIME = Duration.ofHours(8);
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
     private static final Duration TOUCH_INTERVAL = Duration.ofMinutes(5);
     private static final Duration CLEANUP_INTERVAL = Duration.ofHours(1);
@@ -116,6 +117,13 @@ public class AuthService {
         Instant expires = clock.instant().plus(SESSION_LIFETIME);
         UserAccount user = store.accounts().sessions().issueForPassword(
                 account.userId(), account.hash(), AuthTokens.hash(secret), expires);
+        return issued(user, secret, expires);
+    }
+
+    IssuedSession loginWithOidc(long userId) throws SQLException {
+        String secret = AuthTokens.newSession();
+        Instant expires = clock.instant().plus(OIDC_SESSION_LIFETIME);
+        UserAccount user = store.accounts().sessions().issueForOidc(userId, AuthTokens.hash(secret), expires);
         return issued(user, secret, expires);
     }
 

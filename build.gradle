@@ -10,6 +10,7 @@ version = '0.7.14'
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
+    implementation 'org.springframework.security:spring-security-oauth2-jose'
     implementation 'com.fasterxml.jackson.core:jackson-databind'
     implementation 'org.jsoup:jsoup:1.21.2'
     implementation 'com.github.ben-manes.caffeine:caffeine:3.2.3'

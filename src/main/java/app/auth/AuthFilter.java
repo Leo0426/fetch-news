@@ -132,6 +132,9 @@ public class AuthFilter extends OncePerRequestFilter {
     }
 
     static Access classify(String path, String method) {
+        if ("GET".equals(method) && ("/login/sso".equals(path) || "/login/sso/callback".equals(path))) {
+            return Access.PUBLIC;
+        }
         if (path.equals("/login") || path.equals("/logout")
                 || path.equals("/favicon.svg") || path.equals("/favicon.ico")
                 || (path.lastIndexOf('/') == 0 && FrontendAssetResource.ASSETS.contains(path.substring(1)))) {

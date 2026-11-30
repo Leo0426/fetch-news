@@ -28,7 +28,12 @@ public final class AccountSessionStore {
                 sessionHash, expires, verifiedHash, userId);
     }
 
-    private UserAccount issue(String selection, String sessionHash, Instant expires, String credential, Long userId)
+    public UserAccount issueForOidc(long userId, String sessionHash, Instant expires) throws SQLException {
+        return issue("SELECT ?, id, NULL, ? FROM users WHERE id = ? AND disabled = 0",
+                sessionHash, expires, userId, null);
+    }
+
+    private UserAccount issue(String selection, String sessionHash, Instant expires, Object credential, Long userId)
             throws SQLException {
         synchronized (store) {
             try (PreparedStatement ps = store.conn.prepareStatement(
@@ -36,7 +41,7 @@ public final class AccountSessionStore {
                             + " RETURNING user_id")) {
                 ps.setString(1, sessionHash);
                 ps.setLong(2, expires.getEpochSecond());
-                ps.setString(3, credential);
+                ps.setObject(3, credential);
                 if (userId != null) ps.setLong(4, userId);
                 long id;
                 try (ResultSet rs = ps.executeQuery()) {

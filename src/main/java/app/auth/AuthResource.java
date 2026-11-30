@@ -34,11 +34,13 @@ public class AuthResource {
     private final AuthService auth;
     private final AppRuntime runtime;
     private final TemplateEngine engine;
+    private final PersonalLogin personalLogin;
 
-    public AuthResource(AuthService auth, AppRuntime runtime, TemplateEngine engine) {
+    public AuthResource(AuthService auth, AppRuntime runtime, TemplateEngine engine, PersonalLogin personalLogin) {
         this.auth = auth;
         this.runtime = runtime;
         this.engine = engine;
+        this.personalLogin = personalLogin;
     }
 
     public record FeedLink(String name, String path) {}
@@ -207,6 +209,7 @@ public class AuthResource {
         ctx.setVariable("username", username);
         ctx.setVariable("changed", changed);
         ctx.setVariable("error", error);
+        ctx.setVariable("personalLogin", personalLogin.configured());
         return engine.process("auth/login", ctx);
     }
 
