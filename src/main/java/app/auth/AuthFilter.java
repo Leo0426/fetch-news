@@ -37,9 +37,15 @@ public class AuthFilter extends OncePerRequestFilter {
     enum Access { PUBLIC, FEED, READER, ADMIN }
 
     private final AuthService auth;
+    private final PersonalLogin personalLogin;
 
     public AuthFilter(AuthService auth) {
+        this(auth, null);
+    }
+
+    public AuthFilter(AuthService auth, PersonalLogin personalLogin) {
         this.auth = auth;
+        this.personalLogin = personalLogin;
     }
 
     @Override
@@ -70,8 +76,10 @@ public class AuthFilter extends OncePerRequestFilter {
         }
 
         Authenticated authenticated;
+        boolean feedRead = access == Access.FEED && !"/".equals(path)
+                && ("GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod()));
         try {
-            authenticated = authenticate(request, response, access == Access.FEED);
+            authenticated = authenticate(request, response, feedRead);
         } catch (SQLException e) {
             log.warn("authentication lookup failed: {}", e.getMessage());
             response.sendError(503, "认证服务暂时不可用");
@@ -83,6 +91,9 @@ public class AuthFilter extends OncePerRequestFilter {
             return;
         }
         UserAccount user = authenticated.user();
+        if (authenticated.browserCredential() || access != Access.FEED) {
+            response.setHeader("Cache-Control", "no-store");
+        }
         if (authenticated.browserCredential() && !isSafe(request.getMethod()) && !sameOrigin(request)) {
             response.sendError(403, "跨站请求已拒绝");
             return;
@@ -157,34 +168,50 @@ public class AuthFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
         if (header != null) {
             if (header.regionMatches(true, 0, "Bearer ", 0, 7)) {
-                return wrap(auth.authenticateToken(header.substring(7)), false);
+                return wrap(legacy(auth.authenticateToken(header.substring(7)), feed), false);
             }
             if (header.regionMatches(true, 0, "Basic ", 0, 6)) {
                 String secret = basicPassword(header.substring(6));
-                UserAccount user = auth.authenticateToken(secret);
-                if (user == null && feed && isSafe(request.getMethod())) user = auth.authenticateFeedKey(secret);
+                UserAccount user = legacy(auth.authenticateToken(secret), feed);
+                if (user == null && feed) user = feedUser(secret);
                 // Browsers can silently attach cached Basic credentials, just as they attach cookies.
                 return wrap(user, true);
             }
         }
         String cookie = cookieValue(request);
         if (cookie != null) {
-            UserAccount user = auth.authenticateSession(cookie);
+            UserAccount central = personalLogin == null ? null : personalLogin.authenticate(cookie);
+            if (central != null) return new Authenticated(central, true);
+            UserAccount user = legacy(auth.authenticateSession(cookie), false);
             if (user != null) return new Authenticated(user, true);
             if (!isSafe(request.getMethod()) && !sameOrigin(request)) {
-                return wrap(auth.authenticateToken(cookie), true);
+                return wrap(legacy(auth.authenticateToken(cookie), false), true);
             }
             AuthService.IssuedSession migrated = auth.exchangeLegacyCookie(cookie);
+            if (migrated != null && legacy(migrated.user(), false) == null) {
+                auth.logout(migrated.secret());
+                migrated = null;
+            }
             if (migrated != null) {
                 response.addHeader("Set-Cookie", cookieHeader(request, migrated.secret(),
                         AuthService.SESSION_LIFETIME.toSeconds()));
                 return new Authenticated(migrated.user(), true);
             }
         }
-        if (feed && isSafe(request.getMethod())) {
-            return wrap(auth.authenticateFeedKey(request.getParameter(FEED_KEY_PARAM)), false);
+        if (feed) {
+            return wrap(feedUser(request.getParameter(FEED_KEY_PARAM)), false);
         }
         return null;
+    }
+
+    private UserAccount legacy(UserAccount user, boolean feedRead) throws SQLException {
+        if (user == null || personalLogin == null || !personalLogin.managed(user.id())) return user;
+        return feedRead ? user.withRole(Role.MEMBER) : null;
+    }
+
+    private UserAccount feedUser(String secret) throws SQLException {
+        UserAccount user = auth.authenticateFeedKey(secret);
+        return user == null ? null : user.withRole(Role.MEMBER);
     }
 
     private static Authenticated wrap(UserAccount user, boolean browserCredential) {

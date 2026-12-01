@@ -25,6 +25,11 @@ public record UserAccount(long id, String name, Role role, String feedKey,
     /** Pre-existing single-user data is migrated to this account. */
     public static final long OWNER_ID = 1;
 
+    UserAccount withRole(Role effectiveRole) {
+        return new UserAccount(id, name, effectiveRole, feedKey, createdAt, lastSeenAt,
+                disabled, hasToken, hasPassword);
+    }
+
     public boolean admin() {
         return role == Role.ADMIN;
     }

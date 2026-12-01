@@ -7,6 +7,7 @@ import app.ai.ArticleTriage;
 import app.ai.OllamaClient;
 import app.auth.AuthFilter;
 import app.auth.AuthService;
+import app.auth.PersonalLogin;
 import app.core.RouteConfig;
 import app.core.Topic;
 import app.feishu.FeishuConfigStore;
@@ -74,8 +75,8 @@ public class AppConfig {
     }
 
     @Bean
-    public FilterRegistrationBean<AuthFilter> authFilter(AuthService authService) {
-        FilterRegistrationBean<AuthFilter> registration = new FilterRegistrationBean<>(new AuthFilter(authService));
+    public FilterRegistrationBean<AuthFilter> authFilter(AuthService authService, PersonalLogin personalLogin) {
+        FilterRegistrationBean<AuthFilter> registration = new FilterRegistrationBean<>(new AuthFilter(authService, personalLogin));
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 10);
         registration.addUrlPatterns("/*");
         return registration;

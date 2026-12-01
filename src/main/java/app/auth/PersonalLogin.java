@@ -3,7 +3,6 @@ package app.auth;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.core.type.TypeReference;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.net.URI;
@@ -15,8 +14,8 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
@@ -60,23 +59,24 @@ public class PersonalLogin {
     }
 
     private record Flow(String nonce, String verifier, String next) {}
-    private record TokenReply(String id_token) {}
+    record TokenReply(String id_token, String refresh_token) {}
 
     private final AuthService auth;
-    private final ObjectMapper json;
-    private final Path bindingFile;
+    private final CentralAccounts accounts;
     private final Config config;
     private final URI endpoint;
     private final RestClient http;
     private final NimbusJwtDecoder decoder;
+    private final CentralSessions sessions;
     private final Cache<String, Flow> pending = Caffeine.newBuilder()
             .maximumSize(2048).expireAfterWrite(FLOW_LIFETIME).build();
 
     public PersonalLogin(AuthService auth, ObjectMapper json,
                          @Value("${fetch-news.oidc.config:}") String configFile) throws IOException {
         this.auth = auth;
-        this.json = json;
-        bindingFile = configFile.isBlank() ? null : Path.of(configFile).resolveSibling("bindings.json");
+        accounts = new CentralAccounts(auth, json,
+                configFile.isBlank() ? null : Path.of(configFile).resolveSibling("bindings.json"));
+        sessions = new CentralSessions(auth, accounts, this::refresh);
         if (configFile.isBlank()) {
             config = null;
             endpoint = null;
@@ -132,15 +132,15 @@ public class PersonalLogin {
         if (flow == null || code.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 
         Jwt identity;
+        TokenReply response;
+        var started = Instant.now();
         try {
             var form = new LinkedMultiValueMap<String, String>();
             form.add("grant_type", "authorization_code");
             form.add("code", code);
             form.add("redirect_uri", config.redirectUri().toString());
             form.add("code_verifier", flow.verifier());
-            TokenReply response = http.post().uri(endpoint.resolve("token"))
-                    .headers(headers -> headers.setBasicAuth(config.clientId(), config.clientSecret()))
-                    .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form).retrieve().body(TokenReply.class);
+            response = token(form);
             if (response == null || response.id_token() == null) {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
             }
@@ -151,14 +151,16 @@ public class PersonalLogin {
         if (!validIdentity(identity, flow.nonce(), config.clientId())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
-        if (!Boolean.TRUE.equals(identity.getClaims().get("email_verified"))
-                || !mayLogin(identity, config.clientId())) {
+        Role role = role(identity, config.clientId());
+        if (role == null || response.refresh_token() == null || response.refresh_token().isBlank()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "此统一账号尚未获准登录 fetch-news");
         }
-        Long userId = boundAccount(identity.getSubject());
+        Long userId = accounts.boundAccount(identity.getSubject());
         if (userId == null) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "此统一账号尚未绑定应用账号");
-        AuthService.IssuedSession session = auth.loginWithOidc(userId);
+        AuthService.IssuedSession session = sessions.issue(userId, identity.getSubject(),
+                new CentralSessions.Lease(role, response.refresh_token(), identity.getExpiresAt(), started));
         if (session == null) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        logout(AuthFilter.cookieValue(request));
         auth.logout(AuthFilter.cookieValue(request));
         String next = !session.user().admin() && flow.next().startsWith("/index") ? "/reader" : flow.next();
         return redirect(next).header(HttpHeaders.SET_COOKIE, flowCookie("", 0),
@@ -167,9 +169,13 @@ public class PersonalLogin {
     }
 
     static boolean validIdentity(Jwt jwt, String nonce, String clientId) {
+        return validToken(jwt, clientId) && nonce.equals(jwt.getClaimAsString("nonce"));
+    }
+
+    private static boolean validToken(Jwt jwt, String clientId) {
         return jwt.getSubject() != null && !jwt.getSubject().isBlank() && jwt.getExpiresAt() != null
                 && jwt.getAudience() != null && jwt.getAudience().equals(List.of(clientId))
-                && clientId.equals(jwt.getClaimAsString("azp")) && nonce.equals(jwt.getClaimAsString("nonce"))
+                && clientId.equals(jwt.getClaimAsString("azp"))
                 && "ID".equals(jwt.getClaimAsString("typ"));
     }
 
@@ -179,18 +185,50 @@ public class PersonalLogin {
                 && access.get("roles") instanceof List<?> roles && roles.contains("login");
     }
 
-    private Long boundAccount(String subject) {
+    static Role role(Jwt jwt, String clientId) {
+        if (!Boolean.TRUE.equals(jwt.getClaims().get("email_verified")) || !mayLogin(jwt, clientId)) return null;
+        var clients = (Map<?, ?>) jwt.getClaims().get("resource_access");
+        var access = (Map<?, ?>) clients.get(clientId);
+        var roles = (List<?>) access.get("roles");
+        if (roles.contains("admin")) return Role.ADMIN;
+        return roles.contains("member") ? Role.MEMBER : null;
+    }
+
+    private CentralSessions.Lease refresh(String subject, String refreshToken) {
+        var started = Instant.now();
         try {
-            Map<String, Long> bindings = json.readValue(bindingFile.toFile(), new TypeReference<>() {});
-            if (bindings == null || bindings.entrySet().stream()
-                    .anyMatch(entry -> entry.getKey().isBlank() || entry.getValue() == null || entry.getValue() <= 0)
-                    || new HashSet<>(bindings.values()).size() != bindings.size()) {
-                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
-            }
-            return bindings.get(subject);
-        } catch (IOException exception) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+            var form = new LinkedMultiValueMap<String, String>();
+            form.add("grant_type", "refresh_token");
+            form.add("refresh_token", refreshToken);
+            TokenReply response = token(form);
+            if (response == null || response.id_token() == null || response.refresh_token() == null
+                    || response.refresh_token().isBlank()) return null;
+            Jwt identity = decoder.decode(response.id_token());
+            if (!validToken(identity, config.clientId()) || !subject.equals(identity.getSubject())) return null;
+            Role role = role(identity, config.clientId());
+            return role == null ? null
+                    : new CentralSessions.Lease(role, response.refresh_token(), identity.getExpiresAt(), started);
+        } catch (JwtException | RestClientException exception) {
+            return null;
         }
+    }
+
+    private TokenReply token(LinkedMultiValueMap<String, String> form) {
+        return http.post().uri(endpoint.resolve("token"))
+                .headers(headers -> headers.setBasicAuth(config.clientId(), config.clientSecret()))
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form).retrieve().body(TokenReply.class);
+    }
+
+    UserAccount authenticate(String cookie) throws SQLException {
+        return sessions.authenticate(cookie);
+    }
+
+    boolean managed(long id) throws SQLException {
+        return accounts.managed(id);
+    }
+
+    void logout(String cookie) {
+        sessions.logout(cookie);
     }
 
     private void requireOrigin(HttpServletRequest request) {

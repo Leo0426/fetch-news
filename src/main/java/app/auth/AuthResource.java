@@ -78,6 +78,10 @@ public class AuthResource {
         AuthService.IssuedSession session = null;
         try {
             session = useToken ? auth.loginWithToken(token) : auth.loginWithPassword(name, password);
+            if (session != null && personalLogin.managed(session.user().id())) {
+                auth.logout(session.secret());
+                session = null;
+            }
         } catch (SQLException e) {
             log.warn("Login unavailable ({})", e.getClass().getSimpleName());
             return page(503, loginPage(target, useToken, name, "认证服务暂时不可用，请稍后重试。", false));
@@ -96,6 +100,7 @@ public class AuthResource {
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest request) throws SQLException {
+        personalLogin.logout(AuthFilter.cookieValue(request));
         auth.logout(AuthFilter.cookieValue(request));
         return ResponseEntity.status(303).header(HttpHeaders.LOCATION, "/login")
                 .header(HttpHeaders.SET_COOKIE, AuthFilter.cookieHeader(request, "", 0))
@@ -152,6 +157,7 @@ public class AuthResource {
                                                 HttpServletRequest request) throws SQLException {
         requireAuthEnabled();
         try {
+            requireLocalCredentials();
             auth.changePassword(CurrentUser.id(), oldPassword, newPassword);
         } catch (IllegalArgumentException e) {
             return page(422, accountPage("password", null, null, e.getMessage()));
@@ -167,6 +173,7 @@ public class AuthResource {
     public ResponseEntity<String> resetToken(HttpServletRequest request) throws SQLException {
         requireAuthEnabled();
         try {
+            requireLocalCredentials();
             IssuedToken issued = auth.resetToken(CurrentUser.id());
             AuthService.IssuedSession session = auth.loginWithToken(issued.token());
             var response = ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store");
@@ -218,7 +225,8 @@ public class AuthResource {
         UserAccount user = auth.enabled() ? auth.findUser(viewer.id()) : viewer;
         if (user == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "账户已不存在。");
         Context ctx = new Context();
-        ctx.setVariable("user", user);
+        ctx.setVariable("user", viewer);
+        ctx.setVariable("centrallyManaged", auth.enabled() && personalLogin.managed(viewer.id()));
         ctx.setVariable("viewer", viewer);
         ctx.setVariable("authEnabled", auth.enabled());
         ctx.setVariable("feedKey", user.feedKey());
@@ -246,6 +254,12 @@ public class AuthResource {
                         config.alias() == null || config.alias().isBlank() ? config.path() : config.alias(),
                         config.path()))
                 .toList();
+    }
+
+    private void requireLocalCredentials() throws SQLException {
+        if (personalLogin.managed(CurrentUser.id())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "请在统一认证中心管理密码");
+        }
     }
 
     private void requireAuthEnabled() {

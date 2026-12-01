@@ -2,6 +2,9 @@ package app.store;
 
 import app.auth.UserAccount;
 import java.sql.PreparedStatement;
+import java.sql.Statement;
+import java.util.HashSet;
+import java.util.Set;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -28,9 +31,26 @@ public final class AccountSessionStore {
                 sessionHash, expires, verifiedHash, userId);
     }
 
-    public UserAccount issueForOidc(long userId, String sessionHash, Instant expires) throws SQLException {
-        return issue("SELECT ?, id, NULL, ? FROM users WHERE id = ? AND disabled = 0",
-                sessionHash, expires, userId, null);
+    public Set<Long> centrallyManaged(Set<Long> boundIds) throws SQLException {
+        synchronized (store) {
+            try (Statement statement = store.conn.createStatement()) {
+                statement.execute("CREATE TABLE IF NOT EXISTS central_accounts (user_id INTEGER PRIMARY KEY)");
+            }
+            try (PreparedStatement insert = store.conn.prepareStatement(
+                    "INSERT OR IGNORE INTO central_accounts(user_id) VALUES (?)")) {
+                for (long id : boundIds) {
+                    insert.setLong(1, id);
+                    insert.addBatch();
+                }
+                insert.executeBatch();
+            }
+            Set<Long> managed = new HashSet<>();
+            try (Statement statement = store.conn.createStatement();
+                    ResultSet rows = statement.executeQuery("SELECT user_id FROM central_accounts")) {
+                while (rows.next()) managed.add(rows.getLong(1));
+            }
+            return Set.copyOf(managed);
+        }
     }
 
     private UserAccount issue(String selection, String sessionHash, Instant expires, Object credential, Long userId)

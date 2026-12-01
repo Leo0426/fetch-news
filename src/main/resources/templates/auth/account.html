@@ -35,7 +35,7 @@
 
   <div class="acct-layout">
     <nav class="acct-index" aria-label="账户设置目录">
-      <a th:if="${authEnabled}" href="#login-password">
+      <a th:if="${authEnabled and !centrallyManaged}" href="#login-password">
         <svg th:replace="~{shared/icons :: icon('key')}"></svg><span>登录密码</span>
       </a>
       <a th:if="${authEnabled}" href="#access-tokens">
@@ -47,7 +47,7 @@
     </nav>
 
     <div class="acct-panels">
-      <section th:if="${authEnabled}" id="login-password" class="acct-section" aria-labelledby="password-title">
+      <section th:if="${authEnabled and !centrallyManaged}" id="login-password" class="acct-section" aria-labelledby="password-title">
         <div class="acct-section-head">
           <h2 id="password-title">登录密码</h2>
           <span class="acct-status" th:classappend="${user.hasPassword()} ? 'configured' : 'pending'"
@@ -74,7 +74,7 @@
       <section th:if="${authEnabled}" id="access-tokens" class="acct-section" aria-labelledby="tokens-title">
         <div>
           <h2 id="tokens-title">访问令牌</h2>
-          <p class="acct-muted">为不同设备或应用创建独立令牌，使用同一账号的收藏和阅读记录。</p>
+          <p class="acct-muted" th:text="${centrallyManaged} ? '访问令牌仅供 RSS 客户端读取订阅。' : '为不同设备或应用创建独立令牌，使用同一账号的收藏和阅读记录。'"></p>
         </div>
         <p th:if="${feedbackSection == 'tokens' and error != null}" class="acct-banner err"
            role="alert" th:text="${error}"></p>

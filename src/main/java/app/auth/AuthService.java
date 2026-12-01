@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -120,13 +121,6 @@ public class AuthService {
         return issued(user, secret, expires);
     }
 
-    IssuedSession loginWithOidc(long userId) throws SQLException {
-        String secret = AuthTokens.newSession();
-        Instant expires = clock.instant().plus(OIDC_SESSION_LIFETIME);
-        UserAccount user = store.accounts().sessions().issueForOidc(userId, AuthTokens.hash(secret), expires);
-        return issued(user, secret, expires);
-    }
-
     private IssuedSession issued(UserAccount user, String secret, Instant expires) throws SQLException {
         if (user == null) return null;
         expireOldSessions();
@@ -163,6 +157,10 @@ public class AuthService {
 
     public List<UserAccount> listUsers() throws SQLException {
         return store.accounts().listUsers();
+    }
+
+    Set<Long> rememberManaged(Set<Long> ids) throws SQLException {
+        return store.accounts().sessions().centrallyManaged(ids);
     }
 
     public UserAccount findUser(long id) throws SQLException {

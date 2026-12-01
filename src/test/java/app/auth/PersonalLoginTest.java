@@ -22,6 +22,7 @@ class PersonalLoginTest {
                 "clientSecret":"fixture-client-secret-123456789012",
                 "redirectUri":"https://news.example/login/sso/callback"}
                 """);
+        Files.writeString(folder.resolve("bindings.json"), "{}");
         try (var store = new FeedStore(folder.resolve("news.db"), json)) {
             var auth = new AuthService(store, true);
             var login = new PersonalLogin(auth, json, config.toString());
