@@ -8,6 +8,7 @@ import app.store.FeedStore;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import org.jsoup.Jsoup;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -28,7 +29,9 @@ class PersonalLoginTest {
             var login = new PersonalLogin(auth, json, config.toString());
             var page = new AuthResource(auth, null, TestPages.engine(), login);
             String html = page.loginPage("/reader/search?q=model", "password", false).getBody();
-            assertTrue(html.contains("/login/sso?next="));
+            var alternative = Jsoup.parse(html).select("form.auth-fields + .auth-sso > .auth-sso-divider + a");
+            assertEquals(1, alternative.size());
+            assertTrue(alternative.attr("href").startsWith("/login/sso?next="));
             assertTrue(html.contains("name=\"password\""));
 
             var request = new MockHttpServletRequest("GET", "/login/sso");

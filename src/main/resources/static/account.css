@@ -12,6 +12,36 @@
 .auth-fields .field, .acct-add-token .field { display: grid; min-width: 0; }
 .auth-fields input, .acct-add-token input { width: 100%; padding: 9px 11px; min-height: 44px; }
 .auth-fields .btn, .acct-add-token .btn { min-height: 44px; }
+.auth-sso { display: grid; gap: 14px; margin-top: 4px; }
+.auth-sso-divider { display: flex; align-items: center; gap: 12px; color: var(--ink-soft); font-size: 12px; }
+.auth-sso-divider::before, .auth-sso-divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.auth-sso-link {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 1px solid var(--accent-dk);
+  border-radius: var(--r);
+  background: linear-gradient(115deg, var(--accent-dk), #5f291c);
+  box-shadow: 0 3px 8px rgba(95, 41, 28, 0.2);
+  color: var(--white);
+  font-size: 15px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.auth-sso-link:hover { background: linear-gradient(115deg, var(--accent), var(--accent-dk)); }
+.auth-sso-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.auth-sso-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+}
 .acct-banner { border-radius: 8px; padding: 12px 14px; font-size: 14px; line-height: 1.55; }
 .acct-banner.err { color: var(--warn); background: var(--warn-bg); }
 .acct-banner.ok { color: var(--green); background: var(--green-bg); }

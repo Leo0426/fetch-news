@@ -19,9 +19,6 @@
   <section class="auth-card" aria-labelledby="sign-in-title">
     <div class="auth-brand"><img src="/favicon.svg" width="30" height="30" alt="">fetch-news</div>
     <h1 id="sign-in-title">登录账户</h1>
-    <p th:if="${personalLogin}">
-      <a class="btn primary" th:href="|/login/sso?next=${#uris.escapeQueryParam(next)}|">使用统一账号登录</a>
-    </p>
     <nav class="login-methods" aria-label="登录方式">
       <a th:href="|/login?method=password&amp;next=${#uris.escapeQueryParam(next)}|"
          th:attr="aria-current=${!tokenMode ? 'page' : null}">用户名与密码</a>
@@ -47,6 +44,14 @@
       </label>
       <button class="btn primary" type="submit">登录</button>
     </form>
+    <div class="auth-sso" th:if="${personalLogin}">
+      <div class="auth-sso-divider" aria-hidden="true">或</div>
+      <a class="auth-sso-link" th:href="|/login/sso?next=${#uris.escapeQueryParam(next)}|">
+        <span class="auth-sso-icon"><svg th:replace="~{shared/icons :: icon('key')}"></svg></span>
+        <span>使用统一账号登录</span>
+        <svg th:replace="~{shared/icons :: icon('right')}"></svg>
+      </a>
+    </div>
     <p class="acct-muted" th:unless="${tokenMode}">已有令牌的用户可以先用令牌登录，再到「我的账户」设置密码。</p>
     <p class="acct-muted" th:if="${tokenMode}">使用管理员发给你的令牌，或在「我的账户」中创建的令牌。</p>
   </section>
