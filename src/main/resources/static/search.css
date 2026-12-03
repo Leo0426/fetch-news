@@ -3,13 +3,23 @@
 .search-head .rd-date { max-width: 640px; line-height: 1.8; }
 .search-toolbar .reader-toolbar-hint { margin-bottom: 0; line-height: 1.8; }
 .search-toolbar .rd-search-input { min-width: 0; }
+.search-topics { border-top: 1px solid var(--line); padding-top: 10px; }
+.search-topics summary { width: fit-content; cursor: pointer; color: var(--ink-soft); font-size: 14px; }
+.search-topics summary span { font-variant-numeric: tabular-nums; }
+.search-topic-list { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0 2px; }
+.search-topic-list a {
+  max-width: 100%; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r);
+  color: var(--ink); background: var(--paper-soft); text-decoration: none; overflow-wrap: anywhere;
+}
+.search-topic-list a:hover, .search-topic-list [aria-current] { border-color: var(--accent); color: var(--accent-dk); }
+.search-follow { margin-inline-start: auto; }
 .search-result-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
 .search-query { max-width: 100%; overflow-wrap: anywhere; }
 .search-results { display: grid; gap: 12px; }
 .search-results .search-result { min-width: 0; min-height: 0; padding: 24px 26px; }
 .search-result-heading { font-size: inherit; }
 .search-result .rd-card-title { margin-bottom: 0; font-size: 18px; line-height: 1.7; }
-.search-result mark { padding: 0; border-radius: 2px; color: inherit; background: #f5e4b4; box-shadow: 0 1px 0 #dcc181; }
+.search-result mark { padding: 0; border-radius: 2px; color: inherit; background: color-mix(in srgb, var(--gold) 30%, var(--paper-soft)); box-shadow: 0 1px 0 var(--gold); }
 .search-excerpt { margin-top: 13px; }
 .search-excerpt-label { display: block; margin-bottom: 5px; color: var(--ink-faint); font-size: 10px; letter-spacing: 0.05em; }
 .search-excerpt-text { color: var(--ink-soft); font-size: 14px; line-height: 1.9; overflow-wrap: anywhere; }
@@ -20,6 +30,7 @@
 .search-error p { overflow-wrap: anywhere; }
 .search-page .reader-empty-action:hover { color: var(--accent-dk); border-color: var(--accent); }
 @media (max-width: 620px) {
+  .search-topics summary, .search-topic-list a, .search-follow button { min-height: 44px; align-content: center; }
   .search-head { margin: 20px 0; padding-bottom: 18px; }
   .search-head .rd-date { margin-top: 8px; font-size: 12px; }
   .search-results .search-result { padding: 18px; }

@@ -105,6 +105,11 @@
   background-size: 16px;
   cursor: pointer;
 }
+html[data-theme="dark"] :is(.content, .modal-body, .reader-page) select.ui-control {
+  appearance: auto;
+  background-image: none;
+  padding-right: 11px;
+}
 :is(.content, .modal-body, .reader-page) .ui-control:focus {
   outline: none;
   border-color: var(--accent);

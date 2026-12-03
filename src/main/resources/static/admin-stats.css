@@ -68,7 +68,7 @@
 }
 .console-metrics div { display: grid; align-content: center; gap: 10px; padding: 20px 22px; }
 .console-metrics div + div { border-inline-start: 1px solid var(--line); }
-.console-metrics div:first-child { background: var(--black); color: var(--paper-soft); }
+.console-metrics div:first-child { background: var(--sidebar-bg); color: var(--white); }
 .console-metrics dt { font-size: 13px; color: var(--ink-soft); }
 .console-metrics div:first-child dt { color: #deded2; }
 .console-metrics dd {

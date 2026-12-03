@@ -1,0 +1,67 @@
+.theme-control {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--paper-soft);
+  color: var(--ink);
+  font: 500 13px/1.4 var(--font-ui);
+  white-space: nowrap;
+}
+html:not([data-theme]) .theme-control { display: none; }
+.theme-control:hover { border-color: var(--accent); }
+.theme-control:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme-control > span {
+  position: absolute;
+  inset-inline-start: 10px;
+  color: var(--ink-soft);
+  pointer-events: none;
+}
+.theme-control select {
+  min-height: 36px;
+  padding-inline: 44px 4px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.theme-control option { color: var(--ink); background: var(--paper-soft); }
+.reader-nav-actions, .auth-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.auth-card-heading { flex-wrap: wrap; justify-content: space-between; }
+.reader-nav-actions { margin-inline-start: auto; }
+.reader-nav-actions > :is(.reader-tools, .reader-account) { margin-inline-start: 0; }
+
+@media (max-width: 960px) {
+  nav .theme-control, .topbar .theme-control { justify-content: center; min-width: 44px; }
+  nav .theme-control > span, .topbar .theme-control > span { inset-inline-start: auto; color: var(--ink); }
+  nav .theme-control select, .topbar .theme-control select {
+    width: 44px;
+    min-height: 42px;
+    padding: 0;
+    opacity: 0;
+  }
+}
+@media (max-width: 800px) {
+  .reader-nav-actions { grid-area: 1 / 2; }
+  .reader-nav { grid-template-columns: auto minmax(0, 1fr); }
+}
+@media (max-width: 400px) {
+  .reader-nav, .reader-nav-actions { column-gap: 4px; }
+  .reader-tools summary { white-space: nowrap; }
+  .article-nav { gap: 3px; padding-inline: 10px; }
+  .article-nav-actions { gap: 0; }
+  .article-preferences > summary span:last-child { display: none; }
+  .article-preferences > summary { min-width: 44px; }
+}
+@media (pointer: coarse) {
+  .theme-control select { min-height: 42px; }
+}

@@ -256,7 +256,7 @@
 .rd-search-submit:hover {
   border-color: var(--accent);
   background: var(--accent);
-  color: var(--white);
+  color: var(--on-accent);
   transform: translateY(-1px);
   box-shadow: 0 10px 20px rgba(180, 55, 36, 0.12);
 }
@@ -308,7 +308,7 @@
 }
 .rd-tab.active,
 .rd-filter-btn.active {
-  border-color: #e8c6b8;
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
   background: var(--accent-bg);
   color: var(--accent-dk);
   box-shadow: none;
@@ -378,10 +378,10 @@
   transform: translateY(-2px);
   border-color: var(--line-strong);
   box-shadow: 0 6px 20px rgba(41, 41, 34, 0.055);
-  background: var(--white);
+  background: var(--surface-raised);
 }
 .rd-card--read {
-  background: #f3f2ec;
+  background: color-mix(in srgb, var(--paper) 80%, var(--paper-deep));
   border-color: var(--line);
   opacity: 1;
 }
@@ -404,7 +404,7 @@
   font-size: 11px;
   font-weight: 650;
 }
-.rd-pick-tag--must { color: var(--accent); background: rgba(170, 75, 48, 0.1); }
+.rd-pick-tag--must { color: var(--accent); background: var(--accent-bg); }
 .rd-pick-tag--quality { color: var(--green); background: var(--green-bg); }
 .rd-pick-reason { flex: 1; min-width: 0; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rd-pick-votes { display: inline-flex; flex-shrink: 0; gap: 2px; }
@@ -424,7 +424,7 @@
 .rd-pick--rejected .rd-pick-reason { opacity: 0.55; }
 .reader-pick-accuracy { align-self: center; margin-left: 6px; color: var(--ink-faint); font-size: 12px; }
 .rd-grid.rd-list .rd-picks { flex: 1 1 100%; order: 1; margin: 0; }
-.rd-card--bookmarked { border-color: #d5c6a0; }
+.rd-card--bookmarked { border-color: color-mix(in srgb, var(--gold) 35%, var(--line)); }
 .rd-card-title,
 .bm-card-title {
   display: block;

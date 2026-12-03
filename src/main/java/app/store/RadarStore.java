@@ -431,6 +431,21 @@ public final class RadarStore {
         }
     }
 
+    public String latestPublishedDate(String zone) throws SQLException {
+        return store.read(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    SELECT MAX(r.date)
+                    FROM radar_runs r JOIN radar_reports p ON p.run_id = r.id
+                    WHERE r.zone_id = ? AND r.state IN ('success', 'partial')
+                    """)) {
+                ps.setString(1, zone);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() ? rs.getString(1) : null;
+                }
+            }
+        });
+    }
+
     public RadarTypes.RunSnapshot latestRun(String date, String zone, boolean publishedOnly) throws SQLException {
         synchronized (store) {
             String condition = publishedOnly

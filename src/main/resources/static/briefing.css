@@ -47,8 +47,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 14px;
-  background: var(--black);
-  color: white;
+  background: var(--sidebar-bg);
+  color: var(--white);
 }
 .bf-cat-name {
   font-size: 13px;
@@ -161,7 +161,7 @@
 /* Shared navigation, feedback, and keyboard affordances. */
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-::selection { background: #ecd3c4; color: var(--ink); }
+::selection { background: var(--selection); color: var(--ink); }
 button:disabled { cursor: wait; opacity: 0.55; }
 button:not(:disabled):active { transform: translateY(1px); }
 input, select, textarea { accent-color: var(--accent); }
@@ -177,7 +177,7 @@ input, select, textarea { accent-color: var(--accent); }
 .skip-link {
   position: fixed; top: 12px; left: 12px; z-index: 1000;
   padding: 10px 16px; border-radius: 8px;
-  color: var(--white); background: var(--black);
+  color: var(--paper); background: var(--black);
   text-decoration: none;
   transform: translateY(-160%);
 }
@@ -194,7 +194,7 @@ input, select, textarea { accent-color: var(--accent); }
   margin-bottom: 30px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: rgba(255, 254, 251, 0.65);
+  background: color-mix(in srgb, var(--paper-soft) 65%, transparent);
 }
 .reader-toolbar .rd-search-form { margin-bottom: 6px; }
 .reader-toolbar-hint { margin-bottom: 18px; color: var(--ink-soft); font-size: 11px; }
@@ -296,7 +296,7 @@ h2.modal-ttl { margin: 0; font-weight: 650; }
   .reader-refinements, .reader-refinements + .reader-result-line { grid-column: 1 / -1; }
 }
 @media (max-width: 860px) {
-  .sidebar-close { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 12px 12px 0 auto; border: 1px solid #5f6257; border-radius: 8px; background: transparent; color: var(--paper); cursor: pointer; }
+  .sidebar-close { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 12px 12px 0 auto; border: 1px solid #5f6257; border-radius: 8px; background: transparent; color: var(--white); cursor: pointer; }
   .rd-layout--single { display: block; }
   .content { padding: 20px; }
 }

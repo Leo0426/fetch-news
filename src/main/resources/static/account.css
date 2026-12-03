@@ -24,9 +24,9 @@
   padding: 10px 14px;
   border: 1px solid var(--accent-dk);
   border-radius: var(--r);
-  background: linear-gradient(115deg, var(--accent-dk), #5f291c);
+  background: linear-gradient(115deg, var(--accent-dk), var(--sso-end));
   box-shadow: 0 3px 8px rgba(95, 41, 28, 0.2);
-  color: var(--white);
+  color: var(--on-accent);
   font-size: 15px;
   font-weight: 650;
   text-decoration: none;
@@ -38,9 +38,9 @@
   place-items: center;
   width: 34px;
   height: 34px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 .acct-banner { border-radius: 8px; padding: 12px 14px; font-size: 14px; line-height: 1.55; }
 .acct-banner.err { color: var(--warn); background: var(--warn-bg); }

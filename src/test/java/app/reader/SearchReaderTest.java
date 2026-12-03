@@ -21,6 +21,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.http.ResponseEntity;
 
 class SearchReaderTest {
     @TempDir
@@ -47,7 +48,7 @@ class SearchReaderTest {
     void chineseResultHighlightsTitleAndEscapesAllSourceText() throws Exception {
         store.saveItems("/articles", List.of(new FeedItem("模型 <img src=x onerror=alert(1)>",
                 "https://example.com/model", "<p>阅读模型资料 &lt;img onerror=alert(2)&gt;</p>", null, null, List.of())));
-        var response = reader(store).search("模型");
+        var response = search(store, "模型");
         var page = Jsoup.parse(response.getBody());
 
         assertEquals(200, response.getStatusCode().value());
@@ -63,13 +64,13 @@ class SearchReaderTest {
     void hundredResultsAreOnlyCalledTruncatedWhenAnotherMatchExists() throws Exception {
         store.saveItems("/articles", IntStream.range(0, 100).mapToObj(i ->
                 new FeedItem("知识模型 " + i, "https://example.com/" + i, "记录", null, null, List.of())).toList());
-        var exact = Jsoup.parse(reader(store).search("模型").getBody());
+        var exact = Jsoup.parse(search(store, "模型").getBody());
         assertEquals(100, exact.select(".search-result").size());
         assertTrue(exact.select(".search-limit-note").isEmpty());
 
         store.saveItems("/articles", List.of(new FeedItem("知识模型最后一篇", "https://example.com/last",
                 "记录", null, null, List.of())));
-        var truncated = Jsoup.parse(reader(store).search("模型").getBody());
+        var truncated = Jsoup.parse(search(store, "模型").getBody());
         assertEquals(100, truncated.select(".search-result").size());
         assertTrue(truncated.select(".search-result-meta").text().contains("展示前 100"));
         assertFalse(truncated.select(".search-limit-note").isEmpty());
@@ -78,23 +79,23 @@ class SearchReaderTest {
     @Test
     void invalidInputAndStorageFailureNeverImpersonateNoResults() throws Exception {
         for (String query : List.of("字", "𠀀", "字".repeat(201))) {
-            var response = reader(store).search(query);
+            var response = search(store, query);
             assertEquals(400, response.getStatusCode().value());
             assertFalse(Jsoup.parse(response.getBody()).select("[role=alert]").isEmpty());
         }
-        assertEquals(503, reader(null).search("模型").getStatusCode().value());
+        assertEquals(503, search(null, "模型").getStatusCode().value());
         store.close();
-        var failed = reader(store).search("模型");
+        var failed = search(store, "模型");
         assertEquals(500, failed.getStatusCode().value());
         assertTrue(Jsoup.parse(failed.getBody()).select(".search-result-meta").isEmpty());
     }
 
     @Test
     void blankQueryShowsGuidanceAndMissingQueryShowsEmptyResults() {
-        var initial = Jsoup.parse(reader(store).search("\u00a0\u2003").getBody());
+        var initial = Jsoup.parse(search(store, "\u00a0\u2003").getBody());
         assertFalse(initial.select(".search-welcome").isEmpty());
         assertTrue(initial.select(".search-result-meta").isEmpty());
-        var noResults = reader(store).search("不存在");
+        var noResults = search(store, "不存在");
         assertEquals(200, noResults.getStatusCode().value());
         assertTrue(Jsoup.parse(noResults.getBody()).select(".search-result-meta").text().contains("暂无匹配"));
     }
@@ -108,7 +109,7 @@ class SearchReaderTest {
                 "Original body", null, null, List.of())));
         store.aiCache().saveSummary(link, "这是卫星模型资料", "fixture");
 
-        var page = Jsoup.parse(reader(store).search("模型").getBody());
+        var page = Jsoup.parse(search(store, "模型").getBody());
 
         assertEquals(1, page.select(".search-result").size());
         assertEquals("阅读 <script>我的来源</script>", page.selectFirst(".rd-src").text());
@@ -117,7 +118,7 @@ class SearchReaderTest {
         assertEquals("模型", page.selectFirst("#history-query").val());
     }
 
-    private ReaderResource reader(FeedStore feedStore) {
-        return new ReaderResource(feedStore, null, renderer, null, null);
+    private ResponseEntity<String> search(FeedStore feedStore, String query) {
+        return new ReaderSearchResource(feedStore, renderer).search(query, "");
     }
 }

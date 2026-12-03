@@ -10,7 +10,6 @@ import app.store.FeedStore;
 import app.store.ItemPick;
 import app.store.PickFeedback;
 import app.store.PickKind;
-import app.store.SearchHit;
 import app.store.StoredArticle;
 import app.store.StoredItem;
 import java.sql.SQLException;
@@ -20,10 +19,8 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -161,42 +158,6 @@ public class ReaderResource {
             log.warn("failed to set article bookmark: {}", e.toString());
             return ResponseEntity.status(500).body("收藏状态暂时无法确认，请重试。");
         }
-    }
-
-    @GetMapping(value = "/reader/search", produces = MediaType.TEXT_HTML_VALUE)
-    @ResponseBody
-    public ResponseEntity<String> search(@RequestParam(defaultValue = "") String q) {
-        String query = q.replaceAll("(?U)^\\s+|\\s+$", "");
-        if (query.isEmpty()) {
-            return ResponseEntity.ok(templates.searchPage(new SearchPageView(query, List.of(), false, null)));
-        }
-        int length = query.codePointCount(0, query.length());
-        if (length < 2 || length > 200) {
-            return searchError(400, query, "请输入 2–200 个字符，多个关键词用空格分隔。");
-        }
-        if (feedStore == null) {
-            return searchError(503, query, "文章库暂时不可用，请稍后重试。");
-        }
-        try {
-            List<SearchHit> hits = feedStore.searchIndex().searchHits(query, 101);
-            List<SearchHit> shown = hits.stream().limit(100).toList();
-            Map<String, ReaderItem> cards = new HashMap<>();
-            for (ReaderItem card : readerItems.load(shown.stream().map(SearchHit::item).toList(), CurrentUser.id()).items()) {
-                cards.put(card.link(), card);
-            }
-            List<SearchResultView> items = shown.stream().filter(hit -> cards.containsKey(hit.item().link()))
-                    .map(hit -> SearchResultView.from(cards.get(hit.item().link()), hit.description(), query))
-                    .toList();
-            return ResponseEntity.ok(templates.searchPage(new SearchPageView(query, items, hits.size() > 100, null)));
-        } catch (SQLException e) {
-            log.warn("history search failed: {}", e.getMessage());
-            return searchError(500, query, "搜索暂时失败，请稍后重试；已保存的文章仍保留在文章库中。");
-        }
-    }
-
-    private ResponseEntity<String> searchError(int status, String query, String message) {
-        return ResponseEntity.status(status)
-                .body(templates.searchPage(new SearchPageView(query, List.of(), false, message)));
     }
 
     /**

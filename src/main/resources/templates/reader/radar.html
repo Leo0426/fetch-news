@@ -2,42 +2,76 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <script src="/theme.js"></script>
   <title th:text="'精选日报 · ' + ${page.date()}">精选日报</title>
   <link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/admin.css"><link rel="stylesheet" href="/admin-controls.css"><link rel="stylesheet" href="/admin-views.css"><link rel="stylesheet" href="/reader.css"><link rel="stylesheet" href="/briefing.css"><link rel="stylesheet" href="/radar.css">
   <script defer src="/ui.js"></script>
   <script defer src="/radar.js"></script><script defer src="/radar-community.js"></script>
   <link rel="stylesheet" href="/ui-controls.css">
+  <link rel="stylesheet" href="/theme-control.css">
 </head>
 <body class="reader-page">
 <a class="skip-link" href="#radar-content">跳到精选日报</a>
 <main class="radar-wrap">
   <nav th:replace="~{reader/navigation :: bar('radar')}"></nav>
-  <header class="rd-head" id="radar-content" tabindex="-1"><div><h1 class="rd-title">精选日报</h1></div></header>
-  <form action="/reader/radar" method="get" class="radar-controls">
-    <label><span>日期</span><input class="ui-control" type="date" name="date" th:value="${page.date()}" required></label>
-    <label><span>时区</span><input class="ui-control" name="zoneId" th:value="${page.zoneId()}" required maxlength="80"></label><button type="submit"><svg th:replace="~{shared/icons :: icon('search')}"></svg>查看</button>
-  </form>
-  <p th:if="${!page.enabled()}" class="radar-notice">精选日报需要先在后台「AI 设置」中启用 AI；启用后每天 8 点自动生成前一天的日报。历史日报可继续阅读。</p>
-  <form th:if="${page.enabled()}" id="radar-generate" action="/reader/radar/runs" method="post" class="radar-controls">
-    <input type="hidden" name="date" th:value="${page.date()}"><input type="hidden" name="zoneId" th:value="${page.zoneId()}">
-    <input type="hidden" name="requestKey" th:value="${page.requestKey()}"><button type="submit"><svg th:replace="~{shared/icons :: icon('plus')}"></svg>生成新版本</button>
-    <span>后台处理，刷新页面不会重新生成。</span>
-  </form>
-  <noscript><p>生成与恢复需要 JavaScript；已保存日报可直接阅读。</p></noscript>
-  <p id="radar-feedback" role="status" aria-live="polite"></p>
-  <section th:if="${page.latest()!=null}" class="radar-status" th:attr="data-run-id=${page.latest().runId()},data-state=${page.latest().state()}">
-    <strong th:text="${page.stateLabel(page.latest().state())}"></strong>
-    <span th:text="'版本 ' + ${page.latest().version()} + ' · 阶段 ' + ${page.latest().stage()} + ' · 模型调用 ' + ${page.latest().calls()}"></span>
-    <p th:if="${page.latest().error()!=null}" th:text="${page.latest().error()}"></p>
-    <button th:if="${page.latest().state()=='paused' && page.enabled()}" type="button" id="radar-resume" th:attr="data-run-id=${page.latest().runId()}"><svg th:replace="~{shared/icons :: icon('refresh')}"></svg>恢复任务</button>
+  <header class="rd-head radar-heading" id="radar-content" tabindex="-1">
+    <div>
+      <h1 class="rd-title">精选日报</h1>
+      <p class="rd-date">
+        <time th:datetime="${page.date()}" th:text="${page.date()}"></time>
+        <span th:if="${page.report() != null}"
+              th:text="| · 入选 ${page.report().stories().size()} 条 · AI 精选|"></span>
+        <span th:if="${page.saved() != null and page.saved().state() == 'partial'}"> · 部分完成</span>
+      </p>
+    </div>
+  </header>
+  <div class="radar-options">
+    <details>
+      <summary>往期日报</summary>
+      <form action="/reader/radar" method="get" class="radar-controls">
+        <label>日期<input class="ui-control" type="date" name="date" th:value="${page.date()}" required></label>
+        <label>时区<input class="ui-control" name="zoneId" th:value="${page.zoneId()}" required maxlength="80"></label>
+        <button type="submit">查看</button>
+      </form>
+      <a th:href="|/reader/radar?zoneId=${#uris.escapeQueryParam(page.zoneId())}|">查看最近一期</a>
+    </details>
+    <details th:if="${viewer != null and viewer.admin()}">
+      <summary>管理日报</summary>
+      <p th:unless="${page.enabled()}" class="radar-notice">可在后台「AI 设置」中启用日报生成。</p>
+      <form th:if="${page.enabled()}" id="radar-generate" action="/reader/radar/runs"
+            method="post" class="radar-controls">
+        <input type="hidden" name="date" th:value="${page.date()}">
+        <input type="hidden" name="zoneId" th:value="${page.zoneId()}">
+        <input type="hidden" name="requestKey" th:value="${page.requestKey()}">
+        <button type="submit">生成新版本</button>
+        <span th:text="|${page.date()} · 后台处理|"></span>
+      </form>
+      <noscript><p>生成与恢复任务需要 JavaScript。</p></noscript>
+      <section th:if="${page.latest() != null}" class="radar-status"
+               th:attr="data-run-id=${page.latest().runId()},data-state=${page.latest().state()}">
+        <strong th:text="${page.stateLabel(page.latest().state())}"></strong>
+        <span th:text="|版本 ${page.latest().version()} · 阶段 ${page.latest().stage()}|"></span>
+        <span th:text="| · 模型调用 ${page.latest().calls()}|"></span>
+        <p th:if="${page.latest().error() != null}" th:text="${page.latest().error()}"></p>
+        <button th:if="${page.latest().state() == 'paused' and page.enabled()}" type="button" id="radar-resume"
+                th:attr="data-run-id=${page.latest().runId()}">恢复任务</button>
+      </section>
+      <p id="radar-feedback" role="status" aria-live="polite"></p>
+    </details>
+  </div>
+  <section th:if="${page.report() == null}" class="radar-empty">
+    <h2>选定日期尚未生成精选日报</h2>
+    <p th:if="${!page.enabled()}">日报自动生成已关闭。</p>
+    <p th:if="${(viewer == null or !viewer.admin()) and page.latest() != null}" id="radar-feedback"
+       role="status" aria-live="polite" th:text="${page.stateLabel(page.latest().state())}"
+       th:attr="data-run-id=${page.latest().runId()},data-state=${page.latest().state()}"></p>
+    <p>每日简报可以按分类浏览当天收录的文章。</p>
+    <a th:href="${'/reader/briefing?date=' + page.date()}">阅读当天的每日简报</a>
   </section>
-  <section th:if="${page.report()==null}" class="radar-empty"><h2>尚未生成精选日报</h2><p>选定日期后生成。原始日报和全部文章仍可随时阅读。</p><a th:href="${'/reader/briefing?date=' + page.date()}">查看原始日报</a></section>
-  <section th:if="${page.report()!=null}">
-    <div class="radar-report-meta"><h2 th:text="'已保存版本 ' + ${page.saved().version()}"></h2><a th:href="${'/reader/radar/runs/' + page.report().runId() + '/markdown'}">下载 Markdown</a></div>
-    <p class="radar-notice" th:text="'AI 生成 · 候选 ' + ${page.report().totalCandidates()} + ' · 未覆盖 ' + ${page.report().omitted()} + ' · 失败/降级 ' + ${page.report().failures()}"></p>
+  <section th:if="${page.report() != null}" aria-label="入选报道">
     <p th:if="${page.report().stories().isEmpty()}">没有符合筛选标准的内容。</p>
-    <section th:each="profile : ${page.profiles()}">
-      <h2 th:text="${profile}"></h2>
+    <section th:each="profile, group : ${page.profiles()}">
+      <h2 th:if="${group.size > 1}" th:text="${profile}"></h2>
       <article class="radar-story" th:each="story : ${page.report().stories()}" th:if="${story.event().primary().profile()==profile}">
         <div class="radar-score" th:text="${story.event().primary().score()} + ' / 10'"></div>
         <h3><a th:href="${page.safeUrl(story.event().primary().link())}" th:text="${page.title(story.event().primary().link())}" target="_blank" rel="noopener noreferrer"></a></h3>
@@ -62,6 +96,13 @@
         </details>
       </article>
     </section>
+    <div class="radar-report-meta">
+      <span>
+        <span th:text="|版本 ${page.saved().version()} · 候选 ${page.report().totalCandidates()}|"></span>
+        <span th:text="| · 未覆盖 ${page.report().omitted()} · 失败或降级 ${page.report().failures()}|"></span>
+      </span>
+      <a th:href="${'/reader/radar/runs/' + page.report().runId() + '/markdown'}">下载 Markdown</a>
+    </div>
     <details class="radar-decisions"><summary>查看筛选结果与原因</summary><ul><li th:each="decision : ${page.report().decisions()}"><span th:text="${page.title(decision.link())}"></span> · <span th:text="${decision.reason()}"></span></li></ul></details>
   </section>
 </main>

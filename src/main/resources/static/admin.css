@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --ink: #292922;
   --ink-soft: #64645a;
   --ink-faint: #77776b;
@@ -9,6 +10,11 @@
   --line-strong: #c1bcae;
   --black: #252720;
   --white: #ffffff;
+  --on-accent: var(--white);
+  --surface-raised: var(--white);
+  --sidebar-bg: #252720;
+  --sso-end: #5f291c;
+  --selection: #ecd3c4;
   --accent: #aa4b30;
   --accent-dk: #80361f;
   --accent-bg: #f8ebe4;
@@ -47,6 +53,60 @@
   --t-micro: 150ms;
   --t-base: 180ms;
   --t-slow: 280ms;
+}
+
+html[data-theme="eye-care"] {
+  --ink: #293729;
+  --ink-soft: #4a5949;
+  --ink-faint: #576457;
+  --paper: #e5eadb;
+  --paper-deep: #dce2cf;
+  --paper-soft: #edf0e3;
+  --line: #c3ccb7;
+  --line-strong: #7e8876;
+  --black: #243225;
+  --accent: #356348;
+  --accent-dk: #25503b;
+  --accent-bg: #d6e2d0;
+  --gold: #76551f;
+  --green: #2b6649;
+  --warn: #9b392f;
+  --blue: #355e79;
+  --purple: #695080;
+  --surface-raised: #f0f3e8;
+  --sidebar-bg: #29362a;
+  --sso-end: #223c30;
+  --selection: #c2d4b5;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e4e5dc;
+  --ink-soft: #c2c6bb;
+  --ink-faint: #a4ada2;
+  --paper: #191d1b;
+  --paper-deep: #2c322e;
+  --paper-soft: #232823;
+  --line: #3b433d;
+  --line-strong: #727f71;
+  --black: #f0f0e7;
+  --accent: #f1ad8e;
+  --accent-dk: #f9c8af;
+  --accent-bg: #453328;
+  --gold: #ebc37f;
+  --green: #95cfad;
+  --green-bg: #2b3e32;
+  --warn: #fca99d;
+  --warn-bg: #48312e;
+  --blue: #9bc6df;
+  --blue-bg: #283b45;
+  --purple: #cbb3dc;
+  --purple-bg: #3b3343;
+  --on-accent: var(--paper);
+  --surface-raised: #2a302b;
+  --sidebar-bg: #171b18;
+  --sso-end: #dda181;
+  --selection: #5c4639;
 }
 
 [x-cloak] { display: none !important; }
@@ -105,7 +165,7 @@ button { color: inherit; }
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  background: var(--black);
+  background: var(--sidebar-bg);
   color: #f5ecdc;
   border-right: 1px solid rgba(255, 253, 248, 0.12);
 }
@@ -257,7 +317,7 @@ button { color: inherit; }
   align-items: center;
   gap: 16px;
   padding: 0 28px;
-  background: rgba(245, 244, 239, 0.94);
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(14px);
 }
@@ -365,7 +425,7 @@ button { color: inherit; }
   flex-wrap: wrap;
   padding: 12px 16px;
   border-bottom: 1px solid var(--line);
-  background: rgba(239, 229, 210, 0.4);
+  background: color-mix(in srgb, var(--paper-deep) 60%, transparent);
 }
 .toolbar-end { margin-left: auto; }
 

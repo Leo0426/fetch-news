@@ -117,7 +117,7 @@
 .article-font-controls, .article-save-controls { display: flex; align-items: center; gap: 5px; }
 .article-font-controls button { min-width: 44px; min-height: 44px; padding: 0 9px; border: 1px solid transparent; border-radius: 7px; color: var(--ink-soft); background: transparent; cursor: pointer; font-size: 12px; }
 .article-font-controls button:hover { background: var(--paper-deep); }
-.article-font-controls button[aria-pressed='true'] { color: var(--accent); border-color: #e5cbbb; background: var(--accent-bg); }
+.article-font-controls button[aria-pressed='true'] { color: var(--accent); border-color: var(--line-strong); background: var(--accent-bg); }
 .article-save-controls { gap: 8px; }
 .article-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--ink-soft); background: transparent; font-size: 13px; line-height: 1.5; font-weight: 500; text-decoration: none; cursor: pointer; transition: background-color 150ms, border-color 150ms; }
 .article-button:hover { color: var(--ink); border-color: var(--ink-soft); background: var(--paper-deep); }
@@ -125,7 +125,7 @@
 .article-button--primary:hover { color: var(--paper-soft); background: var(--accent-dk); border-color: var(--accent-dk); }
 .article-button:disabled { cursor: default; opacity: .65; }
 .article-button[aria-busy='true'] { cursor: wait; }
-.article-bookmark[aria-pressed='true'] { color: var(--gold); border-color: #d8c69f; background: #a977230b; }
+.article-bookmark[aria-pressed='true'] { color: var(--gold); border-color: var(--gold); background: var(--paper-deep); }
 .article-bookmark[aria-pressed='true'] svg { fill: currentColor; }
 .article-summary {
   --summary-padding: 18px;
@@ -159,7 +159,7 @@
   transform: rotate(45deg);
 }
 .article-summary[open] .article-disclosure-arrow { transform: rotate(225deg); }
-.article-summary p { color: #5f5446; font-size: calc(var(--article-font-size) - 2px); line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
+.article-summary p { color: var(--ink-soft); font-size: calc(var(--article-font-size) - 2px); line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
 .article-summary [hidden] { display: none !important; }
 .article-summary .article-summary-message, .article-summary .article-summary-error { margin-top: 10px; font-family: var(--font-ui); font-size: 13px; line-height: 1.7; }
 .article-summary .article-summary-error { color: var(--warn); }

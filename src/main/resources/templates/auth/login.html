@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
+  <script src="/theme.js"></script>
   <title>登录 · fetch-news</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/admin.css">
@@ -13,11 +14,15 @@
   <link rel="stylesheet" href="/briefing.css">
   <link rel="stylesheet" href="/ui-controls.css">
   <link rel="stylesheet" href="/account.css">
+  <link rel="stylesheet" href="/theme-control.css">
 </head>
 <body>
 <main class="auth-shell">
   <section class="auth-card" aria-labelledby="sign-in-title">
-    <div class="auth-brand"><img src="/favicon.svg" width="30" height="30" alt="">fetch-news</div>
+    <div class="auth-card-heading">
+      <div class="auth-brand"><img src="/favicon.svg" width="30" height="30" alt="">fetch-news</div>
+      <label th:replace="~{shared/theme :: selector}"></label>
+    </div>
     <h1 id="sign-in-title">登录账户</h1>
     <nav class="login-methods" aria-label="登录方式">
       <a th:href="|/login?method=password&amp;next=${#uris.escapeQueryParam(next)}|"

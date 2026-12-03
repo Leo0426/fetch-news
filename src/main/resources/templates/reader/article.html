@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/theme.js"></script>
   <title th:text="${page.item() != null} ? ${page.item().title()} + ' · 站内阅读' : '站内阅读'">站内阅读</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/admin.css">
@@ -14,6 +15,7 @@
   <script defer src="/ui.js"></script>
   <script defer src="/article.js"></script>
   <link rel="stylesheet" href="/ui-controls.css">
+  <link rel="stylesheet" href="/theme-control.css">
 </head>
 <body class="reader-page article-page">
 <a class="skip-link" th:href="${page.item() != null and page.error() == null} ? '#article-body' : '#article-content'">跳到文章正文</a>
@@ -27,6 +29,7 @@
     </a>
     <span class="article-nav-label">站内阅读</span>
     <div class="article-nav-actions">
+      <label th:replace="~{shared/theme :: selector}"></label>
       <details class="article-preferences" name="reading-menu" data-article-control hidden>
         <summary aria-label="调整正文字号"><span aria-hidden="true" class="article-type-icon">Aa</span><span>字号</span></summary>
         <div class="article-font-controls" role="group" aria-label="正文字号">

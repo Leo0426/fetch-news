@@ -44,11 +44,11 @@ The project is intentionally smaller than RSSHub. Core mechanics:
 | URL | Purpose |
 |---|---|
 | `/index` | Route config: enable/disable, TTL, schedule, mount aliases, health, AI settings |
-| `/index#subscriptions` | Source discovery, subscribe with an initial fetch, progress, pause/resume, and a link to the recent reader |
+| `/index#subscriptions` | Source discovery, subscribe with an initial fetch, pause/resume, and open each source's saved article history |
 | `/reader` | Digest reader — recent items grouped by source |
 | `/reader/article?link=…` | Saved-content reading page — source text, labeled cached extracts, and explicit read/bookmark actions |
 | `/reader/bookmarks` | Saved bookmarks |
-| `/reader/search` | History search across saved titles, descriptions, and AI summaries |
+| `/reader/search` | Search saved titles, descriptions, and AI summaries. Follow a search under the current account to revisit matches newest first. |
 | `/reader/briefing` | Daily briefing grouped by category |
 | `/login` | Username/password or access-token sign-in, followed by an HttpOnly browser session |
 | `/account` | Manage your password, named access tokens, RSS key, OPML export and sign-out |
@@ -70,7 +70,7 @@ The project is intentionally smaller than RSSHub. Core mechanics:
 
 ### UI behavior
 
-- `admin.css` provides the shared warm-paper palette, responsive layouts, visible keyboard focus, and reduced-motion support.
+- `admin.css` provides the shared light, eye-care and dark palettes, responsive layouts, visible keyboard focus, and reduced-motion support. All full pages load `theme.js` before their stylesheets to apply the browser's saved preference or follow the system appearance by default.
 - `ui.js` owns safe preference storage, transient status messages, progressive reveal, and reading progress. `reader.js` owns reader filters, actions, source navigation, and keyboard shortcuts. `admin.js` owns the HTMX navigation shell, mobile drawer, and modal focus management.
 - Assets are explicitly served by `FrontendAssetResource`; new scripts must be registered there because feed paths use a catch-all controller.
 - The five reader lists share one navigation bar. Admins reach subscriptions and settings through the account menu, and members have a direct account link.
@@ -129,7 +129,7 @@ The project is intentionally smaller than RSSHub. Core mechanics:
 
 **FetchScheduler** — checks per-route cron or minute-interval schedules every 60 seconds. Manual and scheduled fetches share an in-flight guard per route path. RSS retry deadlines take precedence over normal schedules, and manual refresh respects the same persisted backoff. Other routes back off on the same 1-minute-doubling-to-1-hour schedule, counted from the consecutive failures at the head of their fetch log; manual refresh bypasses it. Different paths can run concurrently. Fetching never waits for model inference and queues summaries only for `autoSummary` routes.
 
-`FetchProgress` reserves each path before queuing work and records running, saved, failed, deferred, or unconfirmed outcomes. Success requires a new successful persistence log; a returned feed alone does not prove storage succeeded. Subscription cards poll only while running, use persistent logs and current-feed retry state after restart, and link saved content to the recent reader. Changing a source while its old fetch is running requires waiting for that fetch to end before refreshing the new source.
+`FetchProgress` reserves each path before queuing work and records running, saved, failed, deferred, or unconfirmed outcomes. Success requires a new successful persistence log; a returned feed alone does not prove storage succeeded. Subscription cards poll only while running, use persistent logs and current-feed retry state after restart, and link each source’s saved count to its article history in the admin console. Changing a source while its old fetch is running requires waiting for that fetch to end before refreshing the new source.
 
 **FeedStore** — SQLite persistence: opening, transactions, and saving fetched articles. Everything else lives in modules reached through it that share its single connection and lock: `items()` article queries, `reading()` bookmarks and read state, `accounts()` users, `aiCache()` summaries and extracts, `summaryQueue()` the summary queue, `picks()` triage labels and feedback, `searchIndex()` FTS5 search, `fetchState()` fetch logs, health, HTTP snapshots and refresh state, and `radar()` radar runs and jobs. `FeedSchema` creates and migrates the core tables. Deleting an account clears its reading state in the same transaction. Page queries that run outside a transaction (recent and dated items, excerpts, search, summaries, labels, read state, fetch logs and health) use `store.read(conn -> …)`, a small pool of read-only connections that WAL lets read the last committed state without the lock, so concurrent pages and background writes do not queue behind each other.
 
@@ -283,6 +283,6 @@ The container is stateless; the file is host-mounted at `./data/feed-store.db` i
 
 ## Radar reports
 
-The `app.radar` pipeline (shown to readers as 精选日报) snapshots a day's saved articles, the Profile, configuration and model identity, then scores, deduplicates, selects and enriches articles into immutable reports. It is built in rather than configurable: `RadarConfig.BUILT_IN` scores every source with the shipped `tech-news` Profile (`BuiltInProfiles`, read from the jar), runs daily at 08:00 Asia/Shanghai for the previous day, and is available exactly when AI is enabled. Readers can also generate a report on demand at `/reader/radar`; page loads and Markdown exports only read saved output. A durable single-instance worker shares the AI generation permit with summaries. Every run keeps a snapshot of the `RadarConfig` it used, so the record keeps its full shape.
+The `app.radar` pipeline (shown to readers as 精选日报) snapshots a day's saved articles, the Profile, configuration and model identity, then scores, deduplicates, selects and enriches articles into immutable reports. It is built in rather than configurable: `RadarConfig.BUILT_IN` scores every source with the shipped `tech-news` Profile (`BuiltInProfiles`, read from the jar), runs daily at 08:00 Asia/Shanghai for the previous day, and is available exactly when AI is enabled. The reader opens the latest published report date in the selected time zone. An explicit date shows that day. Admins can generate or resume a report on demand. Page loads and Markdown exports only read saved output. A durable single-instance worker shares the AI generation permit with summaries. Every run keeps a snapshot of the `RadarConfig` it used, so the record keeps its full shape.
 
 `CommunityContextService` fetches bounded Hacker News story/comment context on explicit request, validates the article URL association, and stores attributed plain-text context in `community_context`; its jobs persist in `radar_jobs`. See [精选日报](docs/radar.md) for behaviour, budgets and recovery.

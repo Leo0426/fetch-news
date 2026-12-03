@@ -19,6 +19,7 @@ import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -61,6 +62,38 @@ class AuthIntegrationTest {
                 .then().statusCode(401).header("WWW-Authenticate", containsString("Basic"));
         given().when().get("/admin.css").then().statusCode(200);
         given().when().get("/login").then().statusCode(200).body(containsString("访问令牌"));
+    }
+
+    @Test
+    void themeAssetsLoadBeforeLoginAndEveryFullPageOffersTheSameChoices() {
+        given().redirects().follow(false).get("/theme.js").then().statusCode(200).contentType("text/javascript");
+        given().redirects().follow(false).get("/theme-control.css").then().statusCode(200).contentType("text/css");
+        assertThemePage("/login", given().redirects().follow(false).get("/login"));
+        for (String path : List.of("/reader", "/reader/bookmarks", "/reader/search", "/reader/briefing",
+                "/reader/radar", "/account", "/index")) {
+            assertThemePage(path, given().header("Authorization", "Bearer " + ADMIN_TOKEN).redirects().follow(false)
+                    .get(path));
+        }
+        String article = "https://example.com/themes/" + UUID.randomUUID();
+        saveItem(article);
+        assertThemePage("/reader/article", given().header("Authorization", "Bearer " + ADMIN_TOKEN)
+                .queryParam("link", article).redirects().follow(false).get("/reader/article"));
+    }
+
+    private static void assertThemePage(String path, Response response) {
+        assertEquals(200, response.statusCode(), path);
+        var page = Jsoup.parse(response.asString());
+        var boot = page.head().expectFirst("script[src=/theme.js]");
+        var styles = page.head().select("link[rel=stylesheet]");
+        assertFalse(boot.hasAttr("async") || boot.hasAttr("defer") || "module".equals(boot.attr("type")), path);
+        assertTrue(boot.elementSiblingIndex() < styles.getFirst().elementSiblingIndex(), path);
+        assertTrue(styles.eachAttr("href").containsAll(List.of("/admin.css", "/theme-control.css")), path);
+        var selectors = page.select("select[data-theme-select]");
+        assertEquals(1, selectors.size(), path);
+        var options = selectors.getFirst().select("option");
+        assertEquals(Set.of("system", "light", "eye-care", "dark"), Set.copyOf(options.eachAttr("value")), path);
+        assertEquals("护眼", selectors.getFirst().expectFirst("option[value=eye-care]").text(), path);
+        assertEquals("夜间", selectors.getFirst().expectFirst("option[value=dark]").text(), path);
     }
 
     @Test

@@ -139,7 +139,7 @@
   border: 1px dashed var(--line-strong);
   border-radius: var(--r);
   color: var(--ink-faint);
-  background: rgba(251, 248, 240, 0.55);
+  background: color-mix(in srgb, var(--paper-soft) 55%, transparent);
   font-size: 15px;
   line-height: 2;
   text-align: center;
@@ -372,6 +372,6 @@
 }
 .bf-nav-today:hover {
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
 }
 

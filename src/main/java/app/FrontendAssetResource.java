@@ -30,7 +30,8 @@ public class FrontendAssetResource {
             "admin.js",
             "ai-settings.css", "ai-settings.js", "alpine.min.js", "article.css", "article.js", "briefing.css",
             "compact-summary.js", "digest.css", "htmx.min.js", "radar.css", "radar.js", "radar-community.js",
-            "reader.css", "reader.js", "reader-page.js", "search.css", "ui-controls.css", "ui.js");
+            "reader.css", "reader.js", "reader-page.js", "search.css", "theme-control.css", "theme.js",
+            "ui-controls.css", "ui.js");
 
     private final Map<String, Asset> cache = new ConcurrentHashMap<>();
 
@@ -47,7 +48,8 @@ public class FrontendAssetResource {
             "/{file:briefing\\.css}", "/{file:compact-summary\\.js}", "/{file:digest\\.css}",
             "/{file:htmx\\.min\\.js}", "/{file:radar\\.css}", "/{file:radar\\.js}",
             "/{file:radar-community\\.js}", "/{file:reader\\.css}", "/{file:reader\\.js}",
-            "/{file:reader-page\\.js}", "/{file:search\\.css}", "/{file:ui-controls\\.css}", "/{file:ui\\.js}"})
+            "/{file:reader-page\\.js}", "/{file:search\\.css}", "/{file:theme-control\\.css}", "/{file:theme\\.js}",
+            "/{file:ui-controls\\.css}", "/{file:ui\\.js}"})
     public ResponseEntity<String> asset(@PathVariable String file) {
         MediaType mediaType = file.endsWith(".css")
                 ? MediaType.valueOf("text/css")

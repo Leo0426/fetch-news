@@ -31,6 +31,12 @@ public final class SearchIndex {
     }
 
     public List<SearchHit> searchHits(String query, int limit) throws SQLException {
+        return searchHits(query, limit, Order.RELEVANCE);
+    }
+
+    public enum Order { RELEVANCE, NEWEST }
+
+    public List<SearchHit> searchHits(String query, int limit, Order order) throws SQLException {
         return store.read(conn -> {
             if (query == null || query.isBlank()) return List.of();
             if (limit < 1) return List.of();
@@ -75,8 +81,13 @@ public final class SearchIndex {
                         + " OR " + containsTerm("coalesce(s.summary, '')", term) + ")\n");
                 parameters.addAll(List.of(term, term, term));
             }
-            sql.append("ORDER BY title_matches DESC, ");
-            if (!words.isEmpty()) sql.append("m.rank, ");
+            if (order == Order.NEWEST) {
+                // Instant.toString() can omit fractional seconds. Remove Z before comparing the UTC text.
+                sql.append("ORDER BY rtrim(fi.first_seen_at, 'Z') DESC, ");
+            } else {
+                sql.append("ORDER BY title_matches DESC, ");
+                if (!words.isEmpty()) sql.append("m.rank, ");
+            }
             sql.append("fi.id DESC LIMIT ?");
             List<SearchHit> result = new ArrayList<>();
             try (PreparedStatement ps = conn.prepareStatement(sql.toString())) {

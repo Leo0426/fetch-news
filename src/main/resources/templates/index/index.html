@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/theme.js"></script>
   <title>路由控制台</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/admin.css">
@@ -19,6 +20,7 @@
   <link rel="stylesheet" href="/admin-stats.css">
   <link rel="stylesheet" href="/ai-settings.css">
   <link rel="stylesheet" href="/admin-users.css">
+  <link rel="stylesheet" href="/theme-control.css">
 </head>
 <body x-data="appShell()" th:attr="data-feed-key=${viewer != null ? viewer.feedKey() : null}">
   <a class="skip-link" href="#main-content">跳至主要内容</a>
@@ -143,6 +145,7 @@
           <h1 class="topbar-title" x-text="pageTitle">数据统计</h1>
         </div>
         <div class="topbar-actions">
+          <label th:replace="~{shared/theme :: selector}"></label>
           <a class="topbar-reader-link" href="/reader"><svg th:replace="~{shared/icons :: icon('book')}"></svg>开始阅读</a>
           <a class="topbar-reader-link console-account" href="/account" th:if="${viewer != null}"
              th:attr="aria-label=${'账户 · ' + viewer.name()}" th:title="${viewer.name()}">

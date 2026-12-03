@@ -20,17 +20,20 @@
       <svg th:replace="~{shared/icons :: icon('search')}"></svg><span>搜索</span>
     </a>
   </div>
-  <details class="reader-tools" th:if="${viewer == null or viewer.admin()}">
-    <summary><svg th:replace="~{shared/icons :: icon('settings')}"></svg>账户与管理</summary>
-    <div class="reader-tools-panel">
-      <a href="/account" th:if="${viewer != null}">
-        <svg th:replace="~{shared/icons :: icon('user')}"></svg><span th:text="${viewer.name()}">我的账户</span>
-      </a>
-      <a href="/index#subscriptions"><svg th:replace="~{shared/icons :: icon('rss')}"></svg>订阅来源</a>
-      <a href="/index"><svg th:replace="~{shared/icons :: icon('settings')}"></svg>管理后台</a>
-    </div>
-  </details>
-  <a class="reader-account" href="/account" th:if="${viewer != null and !viewer.admin()}">
-    <svg th:replace="~{shared/icons :: icon('user')}"></svg><span th:text="${viewer.name()}">我的账户</span>
-  </a>
+  <div class="reader-nav-actions">
+    <label th:replace="~{shared/theme :: selector}"></label>
+    <details class="reader-tools" th:if="${viewer == null or viewer.admin()}">
+      <summary><svg th:replace="~{shared/icons :: icon('settings')}"></svg>账户与管理</summary>
+      <div class="reader-tools-panel">
+        <a href="/account" th:if="${viewer != null}">
+          <svg th:replace="~{shared/icons :: icon('user')}"></svg><span th:text="${viewer.name()}">我的账户</span>
+        </a>
+        <a href="/index#subscriptions"><svg th:replace="~{shared/icons :: icon('rss')}"></svg>订阅来源</a>
+        <a href="/index"><svg th:replace="~{shared/icons :: icon('settings')}"></svg>管理后台</a>
+      </div>
+    </details>
+    <a class="reader-account" href="/account" th:if="${viewer != null and !viewer.admin()}">
+      <svg th:replace="~{shared/icons :: icon('user')}"></svg><span th:text="${viewer.name()}">我的账户</span>
+    </a>
+  </div>
 </nav>

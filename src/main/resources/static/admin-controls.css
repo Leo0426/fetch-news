@@ -45,7 +45,7 @@
   background: var(--black);
   color: var(--paper);
 }
-.btn.primary:hover { background: var(--accent); border-color: var(--accent); color: var(--white); }
+.btn.primary:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn:disabled,
 .btn-small:disabled,
 .btn-small.disabled,
@@ -72,7 +72,7 @@
 .about-table th {
   padding: 10px 14px;
   border-bottom: 1px solid var(--line);
-  background: rgba(239, 229, 210, 0.55);
+  background: var(--paper-deep);
   color: var(--ink-faint);
   font-family: var(--font-ui);
   font-size: 10px;
@@ -87,12 +87,12 @@
 .log-table td,
 .about-table td {
   padding: 12px 14px;
-  border-bottom: 1px solid rgba(216, 201, 173, 0.72);
+  border-bottom: 1px solid var(--line);
   vertical-align: middle;
 }
 .rtable tbody tr:hover td,
 .items-table tbody tr:hover td {
-  background: rgba(180, 55, 36, 0.045);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
 }
 .rtable tbody tr:last-child td,
 .items-table tbody tr:last-child td,
@@ -123,7 +123,7 @@
   padding: 3px 8px;
   border: 1px solid var(--line);
   border-radius: 4px;
-  background: var(--white);
+  background: var(--surface-raised);
   color: var(--black);
   font-size: 12px;
   font-weight: 800;
@@ -224,7 +224,7 @@
   padding: 15px 16px;
   pointer-events: none;
   opacity: 0;
-  background: var(--white);
+  background: var(--surface-raised);
   border: 1px solid var(--line-strong);
   border-radius: var(--r);
   box-shadow: var(--sh-lg);

@@ -23,9 +23,13 @@
   </div>
 
   <div class="subscription-saved">
-    <span th:if="${source.articleCount() >= 0}">已保存 <strong th:text="${source.articleCount()}">0</strong> 篇</span>
+    <a th:if="${source.articleCount() > 0}" class="subscription-read"
+       th:href="|/index#subscription-items=${#uris.escapeQueryParam(source.path())}|"
+       th:attr="aria-label=|查看${source.name()}已保存的 ${source.articleCount()} 篇文章|">
+      已保存 <strong th:text="${source.articleCount()}">1</strong> 篇 <span aria-hidden="true">→</span>
+    </a>
+    <span th:if="${source.articleCount() == 0}">已保存 0 篇</span>
     <span th:if="${source.articleCount() < 0}">保存数量暂不可用</span>
-    <a th:if="${source.articleCount() > 0}" class="subscription-read" href="/reader">去速览 <span aria-hidden="true">→</span></a>
   </div>
 
   <div class="subscription-controls">

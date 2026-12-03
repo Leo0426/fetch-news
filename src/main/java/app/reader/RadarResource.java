@@ -41,9 +41,8 @@ public class RadarResource {
             throws SQLException {
         available();
         String zone = zoneId == null ? config.zoneId() : ZoneId.of(zoneId).getId();
-        String day = date == null
-                ? LocalDate.now(ZoneId.of(zone)).toString()
-                : LocalDate.parse(date).toString();
+        String day = date == null ? store.radar().latestPublishedDate(zone) : LocalDate.parse(date).toString();
+        if (day == null) day = LocalDate.now(ZoneId.of(zone)).toString();
         var latest = store.radar().latestRun(day, zone, false);
         var saved = store.radar().latestRun(day, zone, true);
         var report =

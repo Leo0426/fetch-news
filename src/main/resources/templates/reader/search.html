@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/theme.js"></script>
   <title th:text="${page.query.isEmpty()} ? '搜索' : '搜索：' + ${page.query}">搜索</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/admin.css">
@@ -15,6 +16,7 @@
   <script defer src="/ui.js"></script>
   <script defer src="/article.js"></script>
   <link rel="stylesheet" href="/ui-controls.css">
+  <link rel="stylesheet" href="/theme-control.css">
 </head>
 <body class="reader-page search-page">
 <a class="skip-link" href="#search-content">跳到搜索结果</a>
@@ -34,15 +36,26 @@
       <input id="history-query" class="ui-control rd-search-input" type="search" name="q"
              th:value="${page.query}"
              placeholder="搜索已保存的文章…" pattern=".{2,200}" title="请输入 2–200 个字符" required
-             aria-describedby="history-search-hint" autocomplete="off" th:autofocus="${page.query.isEmpty()}">
+             aria-describedby="history-search-hint" autocomplete="off"
+             th:autofocus="${page.query.isEmpty() and page.topics.isEmpty()}">
       <button type="submit" class="rd-search-submit"><svg th:replace="~{shared/icons :: icon('search')}"></svg>搜索</button>
     </form>
     <p id="history-search-hint" class="reader-toolbar-hint">输入 2–200 个字符。用空格分隔多个关键词，可缩小搜索范围。</p>
+    <details class="search-topics" th:if="${!page.topics.isEmpty()}" th:open="${page.query.isEmpty()}">
+      <summary>我关注的话题 <span th:text="${page.topics.size()}">0</span></summary>
+      <nav class="search-topic-list" aria-label="我关注的话题">
+        <a th:each="topic : ${page.topics}" th:href="${page.topicUrl(topic.query)}" th:text="${topic.query}"
+           th:attr="aria-current=${topic.matchesQuery and page.newestFirst ? 'page' : null}"></a>
+      </nav>
+    </details>
+    <p th:if="${!page.topicsAvailable and page.error == null}" class="reader-toolbar-hint" role="status">
+      关注列表暂时无法加载，请稍后刷新。
+    </p>
   </section>
 
   <section id="search-content" tabindex="-1" aria-label="搜索结果">
     <div th:if="${page.error != null}" class="rd-empty search-error" role="alert">
-      <strong>暂时无法完成搜索</strong>
+      <strong>操作未完成</strong>
       <p th:text="${page.error}">请稍后重试。</p>
       <a href="#history-query" class="reader-empty-action">返回搜索框</a>
     </div>
@@ -58,6 +71,12 @@
           <span th:if="${page.items.isEmpty()}">暂无匹配内容</span>
           <span th:if="${!page.items.isEmpty() and !page.hasMore}">找到 <strong th:text="${page.items.size()}">0</strong> 条结果</span>
           <span th:if="${page.hasMore}">展示前 <strong th:text="${page.items.size()}">100</strong> 条结果</span>
+          <span th:if="${page.newestFirst and !page.items.isEmpty()}">按获取时间从新到旧</span>
+          <form th:if="${page.topicsAvailable}" method="post" action="/reader/search/follow" class="search-follow">
+            <input type="hidden" name="q" th:value="${page.query}">
+            <input type="hidden" name="followed" th:value="${!page.followed()}">
+            <button class="btn" type="submit" th:text="${page.followed()} ? '取消关注' : '关注此搜索'">关注此搜索</button>
+          </form>
         </div>
 
         <div th:if="${page.items.isEmpty()}" class="rd-empty">

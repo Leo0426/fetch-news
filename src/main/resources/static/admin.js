@@ -23,6 +23,7 @@
   let modalReturnCard;
   let navigationVersion = 0;
   let pendingNavigation;
+  let subscriptionFilters = '';
   let loadedTimer;
   let previousOverflow;
 
@@ -227,7 +228,8 @@
       pageTitle: '数据统计',
       get pageGroup() {
         if (['health', 'logs', 'stats'].includes(this.activePage)) return '运行监控';
-        if (this.activePage.startsWith('cat:') || ['items', 'subscriptions'].includes(this.activePage)) return '来源管理';
+        if (this.activePage.startsWith('cat:')
+            || ['items', 'subscription-items', 'subscriptions'].includes(this.activePage)) return '来源管理';
         return '系统设置';
       },
       routeQuery: '',
@@ -287,12 +289,25 @@
         if (hash === 'main-content') return;
         let key = hash || 'stats';
         let page = Object.hasOwn(pages, key) ? pages[key] : null;
-        if (hash.startsWith('items=')) {
+        if (key === 'subscriptions' && this.activePage === 'subscription-items' && subscriptionFilters) {
+          page = [pages.subscriptions[0] + '?' + subscriptionFilters, pages.subscriptions[1]];
+        }
+        const fromSubscriptions = hash.startsWith('subscription-items=');
+        if (hash.startsWith('items=') || fromSubscriptions) {
           try {
-            const path = decodeURIComponent(hash.slice(6));
+            const path = decodeURIComponent(hash.slice(hash.indexOf('=') + 1));
             if (path.startsWith('/')) {
               page = ['/index/items?' + new URLSearchParams({path}), '已存条目'];
-              key = 'items';
+              key = fromSubscriptions ? 'subscription-items' : 'items';
+              if (fromSubscriptions) {
+                const directory = document.getElementById('subscriptions-view');
+                subscriptionFilters = history.state?.subscriptionFilters || '';
+                if (directory) {
+                  const {q = '', category = '', filter = 'all'} = directory.dataset;
+                  subscriptionFilters = new URLSearchParams({q, category, filter}).toString();
+                  history.replaceState({...history.state, subscriptionFilters}, '');
+                }
+              }
             }
           } catch (_) {
             window.FetchNewsUI.notify('条目链接无效，已返回数据统计。', 'error');

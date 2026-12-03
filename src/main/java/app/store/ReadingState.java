@@ -11,7 +11,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Each reader's bookmarks and read state. Every operation names the reader; there is no implicit owner.
+ * Each reader's bookmarks, read marks and followed search topics.
  */
 public final class ReadingState {
     private final FeedStore store;
@@ -38,6 +38,45 @@ public final class ReadingState {
                     read_at   TEXT NOT NULL,
                     PRIMARY KEY (user_id, item_link)
                 )""", "item_link, read_at");
+        s.execute("""
+                CREATE TABLE IF NOT EXISTS followed_topics (
+                    user_id INTEGER NOT NULL,
+                    query TEXT NOT NULL COLLATE NOCASE,
+                    PRIMARY KEY (user_id, query)
+                )""");
+    }
+
+    public record FollowedTopic(String query, boolean matchesQuery) {}
+
+    public List<FollowedTopic> followedTopics(long userId, String currentQuery) throws SQLException {
+        return store.read(conn -> {
+            List<FollowedTopic> topics = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    SELECT query, query = ? AS matches_query FROM followed_topics
+                    WHERE user_id = ? ORDER BY query""")) {
+                ps.setString(1, currentQuery);
+                ps.setLong(2, userId);
+                try (ResultSet rows = ps.executeQuery()) {
+                    while (rows.next()) topics.add(new FollowedTopic(rows.getString(1), rows.getBoolean(2)));
+                }
+            }
+            return topics;
+        });
+    }
+
+    public void setTopicFollowed(long userId, String query, boolean followed) throws SQLException {
+        String sql = followed ? """
+                INSERT INTO followed_topics (query, user_id)
+                SELECT ?, id FROM users WHERE id = ?
+                ON CONFLICT(user_id, query) DO NOTHING
+                """ : "DELETE FROM followed_topics WHERE query = ? AND user_id = ?";
+        synchronized (store) {
+            try (PreparedStatement ps = store.conn.prepareStatement(sql)) {
+                ps.setString(1, query);
+                ps.setLong(2, userId);
+                ps.executeUpdate();
+            }
+        }
     }
 
     private static void migrateToPerUserTable(Statement s, String table, String createSql, String columns)
@@ -218,10 +257,12 @@ public final class ReadingState {
         }
     }
 
-    /** Forgets everything one reader bookmarked or read; used when the account is deleted. */
+    /** Forgets personal reading data when the account is deleted. */
     void deleteAll(long userId) throws SQLException {
         synchronized (store) {
-            for (String sql : List.of("DELETE FROM bookmarks WHERE user_id = ?", "DELETE FROM read_items WHERE user_id = ?")) {
+            for (String sql : List.of("DELETE FROM bookmarks WHERE user_id = ?",
+                    "DELETE FROM read_items WHERE user_id = ?",
+                    "DELETE FROM followed_topics WHERE user_id = ?")) {
                 try (PreparedStatement ps = store.conn.prepareStatement(sql)) {
                     ps.setLong(1, userId);
                     ps.executeUpdate();
