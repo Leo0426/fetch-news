@@ -21,13 +21,12 @@ html:not([data-theme]) .theme-control { display: none; }
 }
 .theme-control select {
   min-height: 36px;
-  padding-inline: 44px 4px;
+  padding-inline: 44px var(--select-end-padding);
   border: 0;
   border-radius: inherit;
-  background: transparent;
+  background-color: transparent;
   color: inherit;
   font: inherit;
-  cursor: pointer;
 }
 .theme-control option { color: var(--ink); background: var(--paper-soft); }
 .reader-nav-actions, .auth-card-heading {

@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.equalTo;
 import static org.hamcrest.CoreMatchers.not;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -17,6 +18,7 @@ import app.core.RouteConfig;
 import app.store.FeedStore;
 import io.restassured.RestAssured;
 import io.restassured.response.Response;
+import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -87,13 +89,53 @@ class AuthIntegrationTest {
         var styles = page.head().select("link[rel=stylesheet]");
         assertFalse(boot.hasAttr("async") || boot.hasAttr("defer") || "module".equals(boot.attr("type")), path);
         assertTrue(boot.elementSiblingIndex() < styles.getFirst().elementSiblingIndex(), path);
-        assertTrue(styles.eachAttr("href").containsAll(List.of("/admin.css", "/theme-control.css")), path);
+        var requiredStyles = "/login".equals(path)
+                ? List.of("/login.css") : List.of("/admin.css", "/theme-control.css");
+        assertTrue(styles.eachAttr("href").containsAll(requiredStyles), path);
         var selectors = page.select("select[data-theme-select]");
         assertEquals(1, selectors.size(), path);
         var options = selectors.getFirst().select("option");
         assertEquals(Set.of("system", "light", "eye-care", "dark"), Set.copyOf(options.eachAttr("value")), path);
         assertEquals("护眼", selectors.getFirst().expectFirst("option[value=eye-care]").text(), path);
         assertEquals("夜间", selectors.getFirst().expectFirst("option[value=dark]").text(), path);
+    }
+
+    @Test
+    void loginAssetsAreAvailableBeforeAuthenticationWithoutCorruptingTheCover() throws IOException {
+        var page = Jsoup.parse(given().redirects().follow(false).get("/login")
+                .then().statusCode(200).extract().asString());
+        String css = page.head().expectFirst("link[href=/login.css]").attr("href");
+        String js = page.expectFirst("script[src=/login.js]").attr("src");
+        String cover = page.expectFirst("img[src=/login-cover.webp]").attr("src");
+        given().redirects().follow(false).get(css).then().statusCode(200).contentType("text/css");
+        given().redirects().follow(false).get(js).then().statusCode(200).contentType("text/javascript");
+        Response image = given().redirects().follow(false).get(cover);
+        image.then().statusCode(200).contentType("image/webp");
+        try (var expected = getClass().getResourceAsStream("/static" + cover)) {
+            assertNotNull(expected);
+            assertArrayEquals(expected.readAllBytes(), image.asByteArray());
+        }
+        assertNotNull(image.header("ETag"));
+        given().header("If-None-Match", image.header("ETag")).get(cover).then().statusCode(304);
+    }
+
+    @Test
+    void switchingLoginMethodsKeepsTheDestinationAndSubmitsOnlyTheActiveCredentials() {
+        String next = "/reader/search?q=model&view=list";
+        var document = Jsoup.parse(given().queryParam("next", next).get("/login")
+                .then().statusCode(200).extract().asString());
+        var form = document.expectFirst("form[method=post][action=/login]");
+        assertEquals(Set.of("next", "username", "password"),
+                Set.copyOf(form.select("input[name]").eachAttr("name")));
+        assertEquals(next, form.expectFirst("input[type=hidden][name=next]").val());
+        assertTrue(document.select("a[href^=/login/sso]").isEmpty());
+        var tokenUrl = document.expectFirst("a[href*=method=token]").attr("href");
+        var tokenPage = Jsoup.parse(given().urlEncodingEnabled(false).get(tokenUrl)
+                .then().statusCode(200).extract().asString());
+        var tokenForm = tokenPage.expectFirst("form[method=post][action=/login]");
+        assertEquals(Set.of("next", "token"), Set.copyOf(tokenForm.select("input[name]").eachAttr("name")));
+        assertEquals(next, tokenForm.expectFirst("input[type=hidden][name=next]").val());
+        assertEquals("password", tokenForm.expectFirst("input[name=token]").attr("type"));
     }
 
     @Test

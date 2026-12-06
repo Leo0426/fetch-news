@@ -5,61 +5,94 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <script src="/theme.js"></script>
-  <title>登录 · fetch-news</title>
+  <title>登录账户 · fetch-news</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/admin.css">
-  <link rel="stylesheet" href="/admin-controls.css">
-  <link rel="stylesheet" href="/admin-views.css">
-  <link rel="stylesheet" href="/reader.css">
-  <link rel="stylesheet" href="/briefing.css">
-  <link rel="stylesheet" href="/ui-controls.css">
-  <link rel="stylesheet" href="/account.css">
-  <link rel="stylesheet" href="/theme-control.css">
+  <link rel="stylesheet" href="/login.css">
+  <script src="/login.js" defer></script>
 </head>
 <body>
-<main class="auth-shell">
-  <section class="auth-card" aria-labelledby="sign-in-title">
-    <div class="auth-card-heading">
-      <div class="auth-brand"><img src="/favicon.svg" width="30" height="30" alt="">fetch-news</div>
+  <div class="page">
+    <header class="masthead">
+      <div class="identity">
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+            <rect width="64" height="64" rx="8" fill="var(--mark)"/>
+            <path d="M16 13h22l11 11H27v7h16v9H27v12H16Z" fill="#fff8eb"/>
+            <path d="M38 13v11h11Z" fill="#ffad91"/>
+            <circle cx="47" cy="47" r="4.5" fill="#fff8eb"/>
+          </svg>
+          <span lang="en">fetch-news</span>
+        </div>
+        <span class="brand-kind">新闻阅读器</span>
+      </div>
       <label th:replace="~{shared/theme :: selector}"></label>
-    </div>
-    <h1 id="sign-in-title">登录账户</h1>
-    <nav class="login-methods" aria-label="登录方式">
-      <a th:href="|/login?method=password&amp;next=${#uris.escapeQueryParam(next)}|"
-         th:attr="aria-current=${!tokenMode ? 'page' : null}">用户名与密码</a>
-      <a th:href="|/login?method=token&amp;next=${#uris.escapeQueryParam(next)}|"
-         th:attr="aria-current=${tokenMode ? 'page' : null}">访问令牌</a>
-    </nav>
-    <p th:if="${changed}" class="acct-banner ok" role="status">密码已保存，请使用新密码登录。</p>
-    <p th:if="${error != null}" class="acct-banner err" role="alert" th:text="${error}"></p>
-    <form method="post" action="/login" class="auth-fields">
-      <input type="hidden" name="next" th:value="${next}">
-      <th:block th:unless="${tokenMode}">
-        <label class="field"><span>用户名</span>
-          <input type="text" name="username" th:value="${username}" autocomplete="username" required maxlength="40"
-                 autocapitalize="none" spellcheck="false" autofocus>
-        </label>
-        <label class="field"><span>密码</span>
-          <input type="password" name="password" autocomplete="current-password" required>
-        </label>
-      </th:block>
-      <label class="field" th:if="${tokenMode}"><span>访问令牌</span>
-        <input type="password" name="token" autocomplete="off" autocapitalize="none" spellcheck="false"
-               placeholder="输入完整令牌" required autofocus>
-      </label>
-      <button class="btn primary" type="submit">登录</button>
-    </form>
-    <div class="auth-sso" th:if="${personalLogin}">
-      <div class="auth-sso-divider" aria-hidden="true">或</div>
-      <a class="auth-sso-link" th:href="|/login/sso?next=${#uris.escapeQueryParam(next)}|">
-        <span class="auth-sso-icon"><svg th:replace="~{shared/icons :: icon('key')}"></svg></span>
-        <span>使用统一账号登录</span>
-        <svg th:replace="~{shared/icons :: icon('right')}"></svg>
-      </a>
-    </div>
-    <p class="acct-muted" th:unless="${tokenMode}">已有令牌的用户可以先用令牌登录，再到「我的账户」设置密码。</p>
-    <p class="acct-muted" th:if="${tokenMode}">使用管理员发给你的令牌，或在「我的账户」中创建的令牌。</p>
-  </section>
-</main>
+    </header>
+    <main class="spread">
+      <figure class="cover" aria-hidden="true">
+        <div class="cover-art">
+          <img src="/login-cover.webp" width="1122" height="1402" alt="">
+        </div>
+      </figure>
+      <section class="login-area" aria-labelledby="sign-in-title">
+        <div class="login">
+          <h1 id="sign-in-title">登录账户</h1>
+          <p class="intro">继续阅读你订阅的新闻。</p>
+          <nav class="tabs" aria-label="登录方式">
+            <a th:href="|/login?method=password&amp;next=${#uris.escapeQueryParam(next)}|"
+               th:attr="aria-current=${!tokenMode ? 'page' : null}">用户名与密码</a>
+            <a th:href="|/login?method=token&amp;next=${#uris.escapeQueryParam(next)}|"
+               th:attr="aria-current=${tokenMode ? 'page' : null}">访问令牌</a>
+          </nav>
+          <p class="notice" role="status" th:if="${changed}">密码已保存，请使用新密码登录。</p>
+          <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+          <form class="auth-fields" method="post" action="/login">
+            <input type="hidden" name="next" th:value="${next}">
+            <div class="field" th:unless="${tokenMode}">
+              <label for="username">用户名</label>
+              <input id="username" type="text" name="username" th:value="${username}" autocomplete="username"
+                     autocapitalize="none" spellcheck="false" maxlength="40" placeholder="输入用户名" required>
+            </div>
+            <div class="field"
+                 th:with="secretId=${tokenMode ? 'token' : 'password'},label=${tokenMode ? '访问令牌' : '密码'}">
+              <label th:for="${secretId}" th:text="${label}"></label>
+              <div class="field-wrap">
+                <input id="password" th:unless="${tokenMode}" type="password" name="password"
+                       autocomplete="current-password" placeholder="输入密码" required>
+                <input id="token" th:if="${tokenMode}" type="password" name="token" autocomplete="off"
+                       autocapitalize="none" spellcheck="false" placeholder="输入完整令牌"
+                       aria-describedby="login-tip" required>
+                <button type="button" class="reveal" hidden th:attr="aria-controls=${secretId},aria-label=|显示${label}|"
+                        aria-pressed="false">
+                  <svg class="icon eye" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="2.8"/>
+                  </svg>
+                  <svg class="icon eye-off" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m3 3 18 18M10 5.2c7.1-1.1 12 6.8 12 6.8a19 19 0 0 1-3.1 4.1"/>
+                    <path d="M6 6.8A21 21 0 0 0 2 12s3.7 7 10 7a12 12 0 0 0 4.8-1.2M10 10a2.8 2.8 0 0 0 4 4"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <button class="submit" type="submit">登录
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+            </button>
+          </form>
+          <div class="auth-sso" th:if="${personalLogin}">
+            <div class="auth-sso-divider" aria-hidden="true">或</div>
+            <a class="sso" th:href="|/login/sso?next=${#uris.escapeQueryParam(next)}|">
+              <svg th:replace="~{shared/icons :: icon('key')}"></svg><span>使用统一账号登录</span>
+            </a>
+          </div>
+          <p class="tip" id="login-tip">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8.5v.1"/>
+            </svg>
+            <span th:unless="${tokenMode}">已有访问令牌？用令牌登录后，可在「我的账户」设置密码。</span>
+            <span th:if="${tokenMode}">使用管理员发给你的令牌，或在「我的账户」中创建的令牌。</span>
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
 </body>
 </html>

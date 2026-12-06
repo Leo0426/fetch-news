@@ -2,7 +2,6 @@ package app;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -29,15 +28,21 @@ public class FrontendAssetResource {
             "account.css", "admin.css", "admin-controls.css", "admin-stats.css", "admin-users.css", "admin-views.css",
             "admin.js",
             "ai-settings.css", "ai-settings.js", "alpine.min.js", "article.css", "article.js", "briefing.css",
-            "compact-summary.js", "digest.css", "htmx.min.js", "radar.css", "radar.js", "radar-community.js",
+            "compact-summary.js", "digest.css", "htmx.min.js", "login.css", "login.js", "login-cover.webp",
+            "radar.css", "radar.js", "radar-community.js",
             "reader.css", "reader.js", "reader-page.js", "search.css", "theme-control.css", "theme.js",
             "ui-controls.css", "ui.js");
 
     private final Map<String, Asset> cache = new ConcurrentHashMap<>();
 
     @GetMapping({"/favicon.svg", "/favicon.ico"})
-    public ResponseEntity<String> favicon() {
-        return serve("favicon.svg", MediaType.valueOf("image/svg+xml"));
+    public ResponseEntity<byte[]> favicon() {
+        return serve("favicon.svg", MediaType.valueOf("image/svg+xml;charset=UTF-8"));
+    }
+
+    @GetMapping("/login-cover.webp")
+    public ResponseEntity<byte[]> loginCover() {
+        return serve("login-cover.webp", MediaType.valueOf("image/webp"));
     }
 
     @GetMapping({
@@ -46,18 +51,19 @@ public class FrontendAssetResource {
             "/{file:admin-views\\.css}", "/{file:admin\\.js}", "/{file:ai-settings\\.css}", "/{file:ai-settings\\.js}",
             "/{file:alpine\\.min\\.js}", "/{file:article\\.css}", "/{file:article\\.js}",
             "/{file:briefing\\.css}", "/{file:compact-summary\\.js}", "/{file:digest\\.css}",
-            "/{file:htmx\\.min\\.js}", "/{file:radar\\.css}", "/{file:radar\\.js}",
+            "/{file:htmx\\.min\\.js}", "/{file:login\\.css}", "/{file:login\\.js}",
+            "/{file:radar\\.css}", "/{file:radar\\.js}",
             "/{file:radar-community\\.js}", "/{file:reader\\.css}", "/{file:reader\\.js}",
             "/{file:reader-page\\.js}", "/{file:search\\.css}", "/{file:theme-control\\.css}", "/{file:theme\\.js}",
             "/{file:ui-controls\\.css}", "/{file:ui\\.js}"})
-    public ResponseEntity<String> asset(@PathVariable String file) {
+    public ResponseEntity<byte[]> asset(@PathVariable String file) {
         MediaType mediaType = file.endsWith(".css")
-                ? MediaType.valueOf("text/css")
-                : MediaType.valueOf("text/javascript");
+                ? MediaType.valueOf("text/css;charset=UTF-8")
+                : MediaType.valueOf("text/javascript;charset=UTF-8");
         return serve(file, mediaType);
     }
 
-    private ResponseEntity<String> serve(String file, MediaType mediaType) {
+    private ResponseEntity<byte[]> serve(String file, MediaType mediaType) {
         Asset asset = cache.computeIfAbsent(file, FrontendAssetResource::readAsset);
         // Spring answers 304 itself when If-None-Match matches. The ETag is weak because Tomcat
         // skips compression for responses with a strong ETag.
@@ -68,7 +74,7 @@ public class FrontendAssetResource {
                 .body(asset.content());
     }
 
-    private record Asset(String content, String etag) {}
+    private record Asset(byte[] content, String etag) {}
 
     private static Asset readAsset(String file) {
         String path = "static/" + file;
@@ -79,7 +85,7 @@ public class FrontendAssetResource {
             byte[] bytes = stream.readAllBytes();
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
             String etag = "W/\"" + HexFormat.of().formatHex(digest, 0, 16) + "\"";
-            return new Asset(new String(bytes, StandardCharsets.UTF_8), etag);
+            return new Asset(bytes, etag);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 unavailable", e);
         } catch (IOException e) {

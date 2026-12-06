@@ -1,13 +1,16 @@
 package app.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.TestPages;
 import app.store.FeedStore;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.jsoup.Jsoup;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -28,11 +31,20 @@ class PersonalLoginTest {
             var auth = new AuthService(store, true);
             var login = new PersonalLogin(auth, json, config.toString());
             var page = new AuthResource(auth, null, TestPages.engine(), login);
-            String html = page.loginPage("/reader/search?q=model", "password", false).getBody();
-            var alternative = Jsoup.parse(html).select("form.auth-fields + .auth-sso > .auth-sso-divider + a");
-            assertEquals(1, alternative.size());
-            assertTrue(alternative.attr("href").startsWith("/login/sso?next="));
-            assertTrue(html.contains("name=\"password\""));
+            String next = "/reader/search?q=model&view=list";
+            for (String method : List.of("password", "token")) {
+                var document = Jsoup.parse(page.loginPage(next, method, false).getBody());
+                var ssoLinks = document.select("a[href^=/login/sso?]");
+                assertEquals(1, ssoLinks.size());
+                assertEquals("使用统一账号登录", ssoLinks.getFirst().text());
+                URI href = URI.create(ssoLinks.getFirst().attr("href"));
+                assertEquals("/login/sso", href.getPath());
+                assertFalse(href.getRawQuery().contains("&"));
+                assertEquals("next=" + next, href.getQuery());
+                var form = document.expectFirst("form[method=post][action=/login]");
+                assertEquals(next, form.expectFirst("input[type=hidden][name=next]").val());
+                assertEquals("password", form.expectFirst("input[name=" + method + "]").attr("type"));
+            }
 
             var request = new MockHttpServletRequest("GET", "/login/sso");
             request.addHeader("Host", "news.example");
