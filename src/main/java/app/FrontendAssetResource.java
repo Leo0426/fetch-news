@@ -29,6 +29,7 @@ public class FrontendAssetResource {
             "admin.js",
             "ai-settings.css", "ai-settings.js", "alpine.min.js", "article.css", "article.js", "briefing.css",
             "compact-summary.js", "digest.css", "htmx.min.js", "login.css", "login.js", "login-cover.webp",
+            "login-wind.js",
             "radar.css", "radar.js", "radar-community.js",
             "reader.css", "reader.js", "reader-page.js", "search.css", "theme-control.css", "theme.js",
             "ui-controls.css", "ui.js");
@@ -51,7 +52,7 @@ public class FrontendAssetResource {
             "/{file:admin-views\\.css}", "/{file:admin\\.js}", "/{file:ai-settings\\.css}", "/{file:ai-settings\\.js}",
             "/{file:alpine\\.min\\.js}", "/{file:article\\.css}", "/{file:article\\.js}",
             "/{file:briefing\\.css}", "/{file:compact-summary\\.js}", "/{file:digest\\.css}",
-            "/{file:htmx\\.min\\.js}", "/{file:login\\.css}", "/{file:login\\.js}",
+            "/{file:htmx\\.min\\.js}", "/{file:login\\.css}", "/{file:login\\.js}", "/{file:login-wind\\.js}",
             "/{file:radar\\.css}", "/{file:radar\\.js}",
             "/{file:radar-community\\.js}", "/{file:reader\\.css}", "/{file:reader\\.js}",
             "/{file:reader-page\\.js}", "/{file:search\\.css}", "/{file:theme-control\\.css}", "/{file:theme\\.js}",

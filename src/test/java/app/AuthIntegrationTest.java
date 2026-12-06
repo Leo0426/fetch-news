@@ -106,9 +106,12 @@ class AuthIntegrationTest {
                 .then().statusCode(200).extract().asString());
         String css = page.head().expectFirst("link[href=/login.css]").attr("href");
         String js = page.expectFirst("script[src=/login.js]").attr("src");
+        String wind = page.expectFirst("script[src=/login-wind.js]").attr("src");
         String cover = page.expectFirst("img[src=/login-cover.webp]").attr("src");
+        assertTrue(page.expectFirst(".cover-art canvas").hasAttr("hidden"));
         given().redirects().follow(false).get(css).then().statusCode(200).contentType("text/css");
         given().redirects().follow(false).get(js).then().statusCode(200).contentType("text/javascript");
+        given().redirects().follow(false).get(wind).then().statusCode(200).contentType("text/javascript");
         Response image = given().redirects().follow(false).get(cover);
         image.then().statusCode(200).contentType("image/webp");
         try (var expected = getClass().getResourceAsStream("/static" + cover)) {

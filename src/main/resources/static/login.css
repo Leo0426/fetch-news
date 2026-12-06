@@ -120,43 +120,16 @@ html:not([data-theme]) .theme-control { display: none; }
 }
 .cover { position: relative; margin: 0; min-height: 604px; background: var(--cover-background); }
 .cover-art { position: absolute; inset: 0; overflow: hidden; }
-.cover-art img {
+.cover-art :is(img, canvas) {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: 50% 58%;
   filter: var(--photo-filter);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .cover-art img {
-    --cover-scale: 1.1;
-    animation: newspaper-in-the-wind 9s ease-in-out infinite;
-    transform-origin: 50% 52%;
-  }
-  @keyframes newspaper-in-the-wind {
-    0%, 100% {
-      transform: perspective(1000px) translate(0, 0) rotateY(0deg) rotateX(0deg)
-                 rotateZ(0deg) scale(var(--cover-scale));
-    }
-    19% {
-      transform: perspective(1000px) translate(-.8%, -1.35%) rotateY(-3.5deg) rotateX(2.5deg)
-                 rotateZ(1.35deg) scale(var(--cover-scale));
-    }
-    34% {
-      transform: perspective(1000px) translate(.6%, -.6%) rotateY(3deg) rotateX(-2deg)
-                 rotateZ(-1.1deg) scale(var(--cover-scale));
-    }
-    51% {
-      transform: perspective(1000px) translate(-.35%, -1.2%) rotateY(-2deg) rotateX(2deg)
-                 rotateZ(.7deg) scale(var(--cover-scale));
-    }
-    74% {
-      transform: perspective(1000px) translate(.35%, .45%) rotateY(1deg) rotateX(-1deg)
-                 rotateZ(-.4deg) scale(var(--cover-scale));
-    }
-  }
+.cover-art img {
+  object-fit: cover;
+  object-position: 50% 58%;
 }
 .cover::before, .cover::after {
   content: "";
@@ -317,7 +290,7 @@ h1::after {
   .theme-control select { min-height: 38px; }
   .spread { display: block; min-height: 0; padding: 16px 0 30px; }
   .cover { min-height: 0; height: clamp(86px, 15svh, 138px); }
-  .cover-art img { --cover-scale: 1.19; object-position: 50% 51%; }
+  .cover-art img { object-position: 50% 51%; }
   .cover::before, .cover::after { display: none; }
   .login-area { display: block; padding: 23px 0 0; }
   .login { width: 100%; }
@@ -336,5 +309,6 @@ h1::after {
   .login-area { padding-top: 5px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .cover-art canvas { display: none; }
   .submit .icon { transition: none; }
 }
