@@ -1,4 +1,7 @@
 (() => {
+  const wavePeriod = 6600;
+  const breezePeriod = 17800;
+
   const vertex = `
     attribute vec2 position;
     varying vec2 screenPoint;
@@ -14,21 +17,24 @@
     uniform sampler2D cover;
     uniform vec2 cropSize;
     uniform vec2 cropOrigin;
-    uniform float time;
+    uniform float wavePhase;
+    uniform float breezePhase;
     varying vec2 screenPoint;
 
     void main() {
       vec2 point = cropOrigin + screenPoint * cropSize;
       // The whole sheet lifts, with the traveling crest growing toward the right edge.
-      float phase = 11.9 * point.x + 1.4 * (point.y - 0.5) - time - 0.9;
+      float travel = wavePhase - 0.16 * sin(wavePhase + 0.35);
+      float phase = 11.9 * point.x + 1.4 * (point.y - 0.5) - travel - 0.9;
       float widthWeight = mix(0.62, 1.0, smoothstep(0.0, 0.92, point.x));
       float lowerEdge = mix(0.86, 0.79, smoothstep(0.24, 0.79, point.x));
       float paperBand = smoothstep(0.045, 0.23, point.y)
                         * (1.0 - smoothstep(lowerEdge - 0.055, lowerEdge + 0.015, point.y));
-      float strength = widthWeight * paperBand;
-      float crest = sin(phase) + 0.25 * sin(2.0 * phase + 0.6);
+      float strength = widthWeight * paperBand * (0.91 + 0.09 * sin(breezePhase + 0.3));
+      float crest = sin(phase) + 0.19 * sin(2.0 * phase + 0.6);
       float horizontalWeight = smoothstep(0.0, 0.08, point.x) * (1.0 - smoothstep(0.91, 1.0, point.x));
-      vec2 lift = paperBand * vec2(0.009 * sin(time + 0.3), 0.019 * sin(time + 0.5));
+      vec2 lift = paperBand * vec2(0.009 * sin(breezePhase + 0.3),
+                                  0.016 * sin(breezePhase + 0.5) + 0.006 * sin(travel + 0.5));
       vec2 bend = lift + strength * vec2(0.020 * cos(phase), 0.057 * crest);
       bend.x *= horizontalWeight;
       vec3 color = texture2D(cover, point - bend).rgb;
@@ -80,7 +86,8 @@
 
     const cropSize = gl.getUniformLocation(program, 'cropSize');
     const cropOrigin = gl.getUniformLocation(program, 'cropOrigin');
-    const time = gl.getUniformLocation(program, 'time');
+    const wavePhase = gl.getUniformLocation(program, 'wavePhase');
+    const breezePhase = gl.getUniformLocation(program, 'breezePhase');
     return {
       resize(width, height) {
         const scale = Math.min(window.devicePixelRatio, 1.5, Math.sqrt(900_000 / (width * height)));
@@ -98,8 +105,9 @@
         gl.uniform2f(cropSize, cropWidth, cropHeight);
         gl.uniform2f(cropOrigin, (1 - cropWidth) * alignX / 100, (1 - cropHeight) * alignY / 100);
       },
-      draw(now) {
-        gl.uniform1f(time, (now % 3400) / 3400 * 2 * Math.PI);
+      draw(elapsed) {
+        gl.uniform1f(wavePhase, (elapsed % wavePeriod) / wavePeriod * 2 * Math.PI);
+        gl.uniform1f(breezePhase, (elapsed % breezePeriod) / breezePeriod * 2 * Math.PI);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       },
     };
