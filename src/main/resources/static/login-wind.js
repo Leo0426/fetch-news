@@ -19,14 +19,18 @@
 
     void main() {
       vec2 point = cropOrigin + screenPoint * cropSize;
-      // The crest travels from the steadier left side toward the free edge.
-      float phase = 11.9 * point.x + 1.4 * (point.y - 0.5) - time;
-      float widthWeight = smoothstep(0.06, 0.91, point.x);
-      float paperBand = smoothstep(0.07, 0.26, point.y) * (1.0 - smoothstep(0.72, 0.85, point.y));
-      float strength = widthWeight * paperBand * (0.9 + 0.1 * sin(time));
+      // The whole sheet lifts, with the traveling crest growing toward the right edge.
+      float phase = 11.9 * point.x + 1.4 * (point.y - 0.5) - time - 0.9;
+      float widthWeight = mix(0.62, 1.0, smoothstep(0.0, 0.92, point.x));
+      float lowerEdge = mix(0.86, 0.79, smoothstep(0.24, 0.79, point.x));
+      float paperBand = smoothstep(0.045, 0.23, point.y)
+                        * (1.0 - smoothstep(lowerEdge - 0.055, lowerEdge + 0.015, point.y));
+      float strength = widthWeight * paperBand;
       float crest = sin(phase) + 0.25 * sin(2.0 * phase + 0.6);
-      float horizontalWeight = 1.0 - smoothstep(0.91, 1.0, point.x);
-      vec2 bend = strength * vec2(0.024 * cos(phase) * horizontalWeight, 0.065 * crest);
+      float horizontalWeight = smoothstep(0.0, 0.08, point.x) * (1.0 - smoothstep(0.91, 1.0, point.x));
+      vec2 lift = paperBand * vec2(0.009 * sin(time + 0.3), 0.019 * sin(time + 0.5));
+      vec2 bend = lift + strength * vec2(0.020 * cos(phase), 0.057 * crest);
+      bend.x *= horizontalWeight;
       vec3 color = texture2D(cover, point - bend).rgb;
 
       // Shade the folds without tinting the red backdrop or the cast shadow.
@@ -80,9 +84,11 @@
     return {
       resize(width, height) {
         const scale = Math.min(window.devicePixelRatio, 1.5, Math.sqrt(900_000 / (width * height)));
-        canvas.width = Math.max(1, Math.round(width * scale));
-        canvas.height = Math.max(1, Math.round(height * scale));
-        gl.viewport(0, 0, canvas.width, canvas.height);
+        const pixelWidth = Math.max(1, Math.round(width * scale));
+        const pixelHeight = Math.max(1, Math.round(height * scale));
+        if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+        if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+        gl.viewport(0, 0, pixelWidth, pixelHeight);
 
         // Match the static image's object-fit and object-position during resize and motion changes.
         const fit = Math.max(width / image.naturalWidth, height / image.naturalHeight);
@@ -107,9 +113,11 @@
   let visible = false;
   let size;
   let frame;
+  let startedAt;
 
   function draw(now) {
-    renderer.draw(now);
+    startedAt ??= now;
+    renderer.draw(now - startedAt);
     canvas.hidden = false;
     frame = requestAnimationFrame(draw);
   }
@@ -128,7 +136,7 @@
     if (renderer === undefined) renderer = createRenderer(canvas, image);
     if (renderer && frame === undefined) {
       renderer.resize(size.width, size.height);
-      frame = requestAnimationFrame(draw);
+      draw(performance.now());
     }
   }
 
@@ -153,5 +161,8 @@
       renderer = undefined;
       sync();
     });
+    size = art.getBoundingClientRect();
+    visible = size.bottom > 0 && size.top < innerHeight && size.right > 0 && size.left < innerWidth;
+    sync();
   }, () => {});
 })();
