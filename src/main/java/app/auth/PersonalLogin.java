@@ -64,6 +64,7 @@ public class PersonalLogin {
     private final AuthService auth;
     private final CentralAccounts accounts;
     private final Config config;
+    private final boolean enrollment;
     private final URI endpoint;
     private final RestClient http;
     private final NimbusJwtDecoder decoder;
@@ -74,22 +75,26 @@ public class PersonalLogin {
 
     public PersonalLogin(AuthService auth, ObjectMapper json,
                          @Value("${fetch-news.oidc.config:}") String configFile,
-                         @Value("${fetch-news.oidc.native:false}") boolean nativeSignIn) throws IOException {
+                         @Value("${fetch-news.oidc.native:false}") boolean nativeSignIn,
+                         @Value("${fetch-news.oidc.enrollment:false}") boolean enrollment) throws IOException {
         this.auth = auth;
+        this.enrollment = enrollment;
+        config = configFile.isBlank() ? null : json.readValue(Path.of(configFile).toFile(), Config.class);
+        if (!configFile.isBlank() && (config == null || !config.valid())) {
+            throw new IllegalStateException("Invalid fetch-news OIDC configuration");
+        }
         accounts = new CentralAccounts(auth, json,
-                configFile.isBlank() ? null : Path.of(configFile).resolveSibling("bindings.json"));
+                config == null ? null : Path.of(configFile).resolveSibling("bindings.json"),
+                config == null ? null : config.issuer().toString());
         sessions = new CentralSessions(auth, accounts, this::refresh);
-        if (configFile.isBlank()) {
-            if (nativeSignIn) throw new IllegalStateException("Native sign-in requires OIDC configuration");
-            config = null;
+        if (config == null) {
+            if (nativeSignIn || enrollment) throw new IllegalStateException("Sign-in options require OIDC configuration");
             endpoint = null;
             http = null;
             decoder = null;
             nativeCredentials = null;
             return;
         }
-        config = json.readValue(Path.of(configFile).toFile(), Config.class);
-        if (config == null || !config.valid()) throw new IllegalStateException("Invalid fetch-news OIDC configuration");
         endpoint = URI.create(config.issuer() + "/protocol/openid-connect/");
         var requests = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5)).build());
@@ -176,7 +181,7 @@ public class PersonalLogin {
         if (role == null || response.refresh_token() == null || response.refresh_token().isBlank()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "此统一账号尚未获准登录 fetch-news");
         }
-        Long userId = accounts.boundAccount(identity.getSubject());
+        Long userId = accounts.loginAccount(identity.getSubject(), identity.getClaimAsString("email"), role, enrollment);
         if (userId == null) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "此统一账号尚未绑定应用账号");
         AuthService.IssuedSession session = sessions.issue(userId, identity.getSubject(),
                 new CentralSessions.Lease(role, response.refresh_token(), identity.getExpiresAt(), started));

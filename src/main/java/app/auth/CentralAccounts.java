@@ -13,13 +13,14 @@ final class CentralAccounts {
     private final AuthService auth;
     private final ObjectMapper json;
     private final Path file;
+    private final String issuer;
     private Map<String, Long> bindings;
-    private Set<Long> managed;
 
-    CentralAccounts(AuthService auth, ObjectMapper json, Path file) throws IOException {
+    CentralAccounts(AuthService auth, ObjectMapper json, Path file, String issuer) throws IOException {
         this.auth = auth;
         this.json = json;
         this.file = file;
+        this.issuer = issuer;
         try {
             reload();
         } catch (SQLException exception) {
@@ -29,12 +30,27 @@ final class CentralAccounts {
 
     synchronized Long boundAccount(String subject) throws SQLException {
         reload();
-        return bindings.get(subject);
+        if (!auth.enabled()) return null;
+        Long manual = bindings.get(subject);
+        Long automatic = issuer == null ? null : auth.centralBinding(issuer, subject);
+        if (manual != null) {
+            if (manual.equals(automatic)) return manual;
+            return automatic == null && !auth.automaticallyBound(manual) ? manual : null;
+        }
+        return automatic != null && !bindings.containsValue(automatic) ? automatic : null;
+    }
+
+    synchronized Long loginAccount(String subject, String email, Role role, boolean enroll) throws SQLException {
+        Long id = boundAccount(subject);
+        if (id != null || !auth.enabled() || issuer == null || !enroll || role != Role.MEMBER
+                || bindings.containsKey(subject)) return id;
+        long member = auth.provisionMember(issuer, subject, email);
+        return bindings.containsValue(member) ? null : member;
     }
 
     synchronized boolean managed(long userId) throws SQLException {
         reload();
-        return managed.contains(userId);
+        return auth.enabled() && auth.centrallyManaged(userId);
     }
 
     private void reload() throws SQLException {
@@ -47,7 +63,7 @@ final class CentralAccounts {
                 throw new IOException("Invalid centrally managed account binding");
             }
             if (!current.equals(bindings)) {
-                managed = !auth.enabled() ? Set.of() : auth.rememberManaged(Set.copyOf(current.values()));
+                if (auth.enabled()) auth.rememberManaged(Set.copyOf(current.values()));
                 bindings = Map.copyOf(current);
             }
         } catch (IOException exception) {

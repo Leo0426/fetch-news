@@ -3,6 +3,7 @@ package app.store;
 import app.auth.AuthTokens;
 import app.auth.Role;
 import app.auth.UserAccount;
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -10,6 +11,7 @@ import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Accounts and their credentials: token hashes, feed keys, roles. Plain tokens never reach this module.
@@ -65,6 +67,15 @@ public final class AccountStore {
             ps.executeUpdate();
         }
         AccountCredentialSchema.migrate(s);
+        s.execute("CREATE TABLE IF NOT EXISTS central_accounts (user_id INTEGER PRIMARY KEY)");
+        // Keep the binding after account deletion so a removed member cannot re-enroll by signing in.
+        s.execute("""
+                CREATE TABLE IF NOT EXISTS central_account_bindings (
+                    issuer TEXT NOT NULL,
+                    subject TEXT NOT NULL,
+                    user_id INTEGER NOT NULL UNIQUE,
+                    PRIMARY KEY (issuer, subject)
+                )""");
     }
 
     public List<UserAccount> listUsers() throws SQLException {
@@ -130,22 +141,95 @@ public final class AccountStore {
             throws SQLException {
         synchronized (store) {
             return store.inTransaction(() -> {
-                try (PreparedStatement ps = store.conn.prepareStatement("""
-                        INSERT INTO users (name, role, password_hash, feed_key, created_at)
-                        VALUES (?, 'MEMBER', ?, ?, ?) ON CONFLICT(name) DO NOTHING RETURNING id""")) {
-                    ps.setString(1, name);
-                    ps.setString(2, passwordHash);
-                    ps.setString(3, feedKey);
-                    ps.setString(4, Instant.now().toString());
-                    long id;
-                    try (ResultSet row = ps.executeQuery()) {
-                        if (!row.next()) throw new IllegalArgumentException("这个账户名称已被使用。");
-                        id = row.getLong(1);
-                    }
-                    if (tokenHash != null) updateUserTokenHash(id, tokenHash);
-                    return findUser(id);
-                }
+                Long id = insertMember(name, passwordHash, feedKey);
+                if (id == null) throw new IllegalArgumentException("这个账户名称已被使用。");
+                if (tokenHash != null) updateUserTokenHash(id, tokenHash);
+                return findUser(id);
             });
+        }
+    }
+
+    private Long insertMember(String name, String passwordHash, String feedKey) throws SQLException {
+        try (var statement = store.conn.prepareStatement("""
+                INSERT INTO users (name, role, password_hash, feed_key, created_at)
+                VALUES (?, 'MEMBER', ?, ?, ?) ON CONFLICT(name) DO NOTHING RETURNING id""")) {
+            statement.setString(1, name);
+            statement.setString(2, passwordHash);
+            statement.setString(3, feedKey);
+            statement.setString(4, Instant.now().toString());
+            try (var row = statement.executeQuery()) {
+                return row.next() ? row.getLong(1) : null;
+            }
+        }
+    }
+
+    public long provisionMember(String issuer, String subject, String name, String feedKey) throws SQLException {
+        synchronized (store) {
+            return store.inTransaction(() -> {
+                Long existing = centralBinding(store.conn, issuer, subject);
+                if (existing != null) return existing;
+                Long id = insertMember(name, null, feedKey);
+                for (int suffix = 2; id == null; suffix++) {
+                    id = insertMember(name + "-" + suffix, null, feedKey);
+                }
+                try (var statement = store.conn.prepareStatement("""
+                        INSERT INTO central_account_bindings(issuer, subject, user_id) VALUES (?, ?, ?)""")) {
+                    statement.setString(1, issuer);
+                    statement.setString(2, subject);
+                    statement.setLong(3, id);
+                    statement.executeUpdate();
+                }
+                rememberManaged(Set.of(id));
+                return id;
+            });
+        }
+    }
+
+    public Long centralBinding(String issuer, String subject) throws SQLException {
+        return store.read(connection -> centralBinding(connection, issuer, subject));
+    }
+
+    private static Long centralBinding(Connection conn, String issuer, String subject) throws SQLException {
+        try (var statement = conn.prepareStatement("""
+                SELECT user_id FROM central_account_bindings WHERE issuer = ? AND subject = ?""")) {
+            statement.setString(1, issuer);
+            statement.setString(2, subject);
+            try (var row = statement.executeQuery()) {
+                return row.next() ? row.getLong(1) : null;
+            }
+        }
+    }
+
+    public boolean automaticallyBound(long id) throws SQLException {
+        return hasId("SELECT 1 FROM central_account_bindings WHERE user_id = ?", id);
+    }
+
+    public boolean centrallyManaged(long id) throws SQLException {
+        return hasId("SELECT 1 FROM central_accounts WHERE user_id = ?", id);
+    }
+
+    private boolean hasId(String query, long id) throws SQLException {
+        return store.read(connection -> {
+            try (var statement = connection.prepareStatement(query)) {
+                statement.setLong(1, id);
+                try (var row = statement.executeQuery()) {
+                    return row.next();
+                }
+            }
+        });
+    }
+
+    public void rememberManaged(Set<Long> boundIds) throws SQLException {
+        if (boundIds.isEmpty()) return;
+        synchronized (store) {
+            try (var statement = store.conn.prepareStatement(
+                    "INSERT OR IGNORE INTO central_accounts(user_id) VALUES (?)")) {
+                for (long id : boundIds) {
+                    statement.setLong(1, id);
+                    statement.addBatch();
+                }
+                statement.executeBatch();
+            }
         }
     }
 

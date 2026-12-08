@@ -31,3 +31,9 @@ jar --update --file providers/native-auth-endpoint.jar -C patched .
 在 Fetch News 的机密客户端配置 `native-auth.enabled=true`、`native-auth.confidential-backend=true` 和 `native-auth.flow-alias=fetch-news-native`。保留标准授权码流程、精确回调地址与 PKCE S256。Direct Access Grants 保持关闭。Realm 的独立登录页继续使用 Browser flow。
 
 如果通过反向代理连接 Keycloak，将新增的转发规则限定到对应 realm 的 `POST /native-auth/challenge`，并要求 HTTP Basic 认证。密钥只供应用后端使用。验证错误密码、验证码重试、缺少应用密钥、已绑定成员权限和独立入口后，再启用应用开关。回退时先撤销应用开关，再移除接口转发和这三个客户端属性，最后恢复原 Keycloak 镜像。
+
+## 新注册账号自动绑定
+
+在入驻使用的 realm 启用邮箱验证，创建 `fetch-news-signups` 组，只映射 Fetch News 客户端的 `login` 和 `member` 角色，再加入 Default Groups。新注册账号从该组取得角色，Fetch News 校验邮箱后才允许登录。已有账号可按原有流程单独授权。
+
+设置 `FETCH_NEWS_OIDC_ENROLLMENT=true` 后，取得成员权限且邮箱已验证的账号在首次成功认证时开户。绑定保存在 Fetch News 自己的数据库中，以统一认证签发者和 subject 为键。停用或删除本地成员可阻止其继续登录。要从认证中心撤销默认组提供的权限，将该成员从组移除，并检查是否还有单独授权。回退时可先从 Default Groups 移除该组，再关闭应用的自动开户开关。现有成员、绑定和阅读记录可以继续保留。

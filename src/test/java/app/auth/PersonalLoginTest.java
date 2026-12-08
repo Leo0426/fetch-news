@@ -29,7 +29,7 @@ class PersonalLoginTest {
         Files.writeString(folder.resolve("bindings.json"), "{}");
         try (var store = new FeedStore(folder.resolve("news.db"), json)) {
             var auth = new AuthService(store, true);
-            var login = new PersonalLogin(auth, json, config.toString(), false);
+            var login = new PersonalLogin(auth, json, config.toString(), false, false);
             var page = new AuthResource(auth, null, TestPages.engine(), login);
             String next = "/reader/search?q=model&view=list";
             var request = new MockHttpServletRequest("GET", "/login");
@@ -54,7 +54,7 @@ class PersonalLoginTest {
             assertTrue(start.getHeaders().getLocation().toString().contains("code_challenge_method=S256"));
             assertTrue(start.getHeaders().getFirst("Set-Cookie").contains("HttpOnly; Secure; SameSite=Lax"));
 
-            var nativeLogin = new PersonalLogin(auth, json, config.toString(), true);
+            var nativeLogin = new PersonalLogin(auth, json, config.toString(), true, false);
             var nativePage = new AuthResource(auth, null, TestPages.engine(), nativeLogin);
             var https = Jsoup.parse(nativePage.loginPage(next, "password", false, request).getBody());
             assertEquals("统一账号", https.expectFirst("label[for=username]").text());
