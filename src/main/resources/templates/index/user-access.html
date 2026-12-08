@@ -22,7 +22,7 @@
       <div><dt>最近访问（UTC）</dt><dd th:text="${account.lastSeenAt() == null ? '从未' : #strings.substring(account.lastSeenAt().toString(), 0, 16).replace('T', ' ')}"></dd></div>
     </dl>
   </section>
-  <section class="card account-section" aria-labelledby="password-title">
+  <section th:if="${localPasswordEnabled}" class="card account-section" aria-labelledby="password-title">
     <h2 id="password-title">登录密码</h2>
     <p class="account-meta" th:text="${account.hasPassword()} ? '已设置密码' : '尚未设置密码'"></p>
     <p class="account-meta" th:unless="${account.admin()}">保存新密码后，成员需要重新登录。</p>
