@@ -17,6 +17,9 @@ services:
       # Time zone for displayed times, "today" and cron schedules (routes, Feishu digests).
       TZ: "Asia/Shanghai"
 
+      # Root URL of an optional self-hosted NewsNow service.
+      FETCH_NEWS_NEWSNOW_URL: "${FETCH_NEWS_NEWSNOW_URL:-}"
+
       # ── Access control ──────────────────────────────────────────────────────
       # Account login is on by default. The first admin token is printed once in the logs
       # on first start; set this to pin it or to reset a lost one (≥16 chars).

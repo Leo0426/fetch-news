@@ -28,6 +28,7 @@ import app.routes.HuxiuRoute;
 import app.routes.JstorDailyRoute;
 import app.routes.KffHealthNewsRoute;
 import app.routes.NasaNewsRoute;
+import app.routes.NewsNowRoute;
 import app.routes.NoaaNewsRoute;
 import app.routes.NprWorldRoute;
 import app.routes.NytChineseRoute;
@@ -51,7 +52,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The curated subscription catalog: verified publisher RSS/Atom feeds offered in /index#subscriptions.
+ * The curated subscription catalog offered in /index#subscriptions.
  * Technology feeds live in {@link CuratedTechRoutes}; this class lists the rest and returns both.
  */
 final class CuratedRoutes {
@@ -262,6 +263,101 @@ final class CuratedRoutes {
                             "游研社 · 游戏报道、行业故事与文化观察",
                             Topic.GAMES, "官方 RSS",
                             "www.yystv.cn/rss/feed；无需密钥，只读取列表；建议每 120 分钟刷新", 120)));
+        routes.addAll(newsNowRoutes(defaultFetchClient, objectMapper, System.getenv("FETCH_NEWS_NEWSNOW_URL")));
         return routes;
+    }
+
+    private static List<Route> newsNowRoutes(FetchClient client, ObjectMapper mapper, String origin) {
+        return List.of(
+                newsNow(client, mapper, origin, "v2ex-share", "V2EX 最新分享",
+                        "https://v2ex.com/", Topic.SOFTWARE, 60),
+                newsNow(client, mapper, origin, "zhihu", "知乎热榜",
+                        "https://www.zhihu.com", Topic.NEWS, 60),
+                newsNow(client, mapper, origin, "weibo", "微博实时热搜",
+                        "https://weibo.com", Topic.NEWS, 60),
+                newsNow(client, mapper, origin, "zaobao", "联合早报",
+                        "https://www.zaobao.com", Topic.NEWS, 60),
+                newsNow(client, mapper, origin, "coolapk", "酷安今日最热",
+                        "https://coolapk.com", Topic.TECH, 60),
+                newsNow(client, mapper, origin, "mktnews-flash", "MKTNews 快讯",
+                        "https://mktnews.net", Topic.BUSINESS, 30),
+                newsNow(client, mapper, origin, "36kr-renqi", "36氪人气榜",
+                        "https://36kr.com", Topic.BUSINESS, 60),
+                newsNow(client, mapper, origin, "douyin", "抖音热榜",
+                        "https://www.douyin.com", Topic.NEWS, 60),
+                newsNow(client, mapper, origin, "hupu", "虎扑主干道热帖",
+                        "https://hupu.com", Topic.GENERAL, 60),
+                newsNow(client, mapper, origin, "dongqiudi", "懂球帝头条",
+                        "https://www.dongqiudi.com", Topic.GENERAL, 60),
+                newsNow(client, mapper, origin, "tieba", "百度贴吧热议",
+                        "https://tieba.baidu.com", Topic.HUMANITIES, 60),
+                newsNow(client, mapper, origin, "toutiao", "今日头条热榜",
+                        "https://www.toutiao.com", Topic.NEWS, 60),
+                newsNow(client, mapper, origin, "thepaper", "澎湃新闻热榜",
+                        "https://www.thepaper.cn", Topic.NEWS, 60),
+                newsNow(client, mapper, origin, "sputniknewscn", "卫星通讯社",
+                        "https://sputniknews.cn", Topic.NEWS, 60),
+                newsNow(client, mapper, origin, "cankaoxiaoxi", "参考消息",
+                        "https://china.cankaoxiaoxi.com", Topic.NEWS, 60),
+                newsNow(client, mapper, origin, "cls-telegraph", "财联社电报",
+                        "https://www.cls.cn", Topic.BUSINESS, 30),
+                newsNow(client, mapper, origin, "cls-depth", "财联社深度",
+                        "https://www.cls.cn", Topic.BUSINESS, 60),
+                newsNow(client, mapper, origin, "cls-hot", "财联社热门",
+                        "https://www.cls.cn", Topic.BUSINESS, 60),
+                newsNow(client, mapper, origin, "xueqiu-hotstock", "雪球热门股票",
+                        "https://xueqiu.com", Topic.BUSINESS, 60),
+                newsNow(client, mapper, origin, "gelonghui", "格隆汇事件",
+                        "https://www.gelonghui.com", Topic.BUSINESS, 30),
+                newsNow(client, mapper, origin, "fastbull-express", "法布财经快讯",
+                        "https://www.fastbull.cn", Topic.BUSINESS, 30),
+                newsNow(client, mapper, origin, "fastbull-news", "法布财经头条",
+                        "https://www.fastbull.cn", Topic.BUSINESS, 60),
+                newsNow(client, mapper, origin, "hackernews", "Hacker News 热榜",
+                        "https://news.ycombinator.com/", Topic.SOFTWARE, 60),
+                newsNow(client, mapper, origin, "producthunt", "Product Hunt 热榜",
+                        "https://www.producthunt.com/", Topic.TECH, 60),
+                newsNow(client, mapper, origin, "github-trending-today", "GitHub 今日热门",
+                        "https://github.com/trending", Topic.SOFTWARE, 60),
+                newsNow(client, mapper, origin, "bilibili-hot-search", "哔哩哔哩热搜",
+                        "https://www.bilibili.com", Topic.NEWS, 60),
+                newsNow(client, mapper, origin, "bilibili-hot-video", "哔哩哔哩热门视频",
+                        "https://www.bilibili.com", Topic.HUMANITIES, 60),
+                newsNow(client, mapper, origin, "bilibili-ranking", "哔哩哔哩排行榜",
+                        "https://www.bilibili.com", Topic.HUMANITIES, 60),
+                newsNow(client, mapper, origin, "kuaishou", "快手热榜",
+                        "https://www.kuaishou.com", Topic.NEWS, 60),
+                newsNow(client, mapper, origin, "jin10", "金十数据快讯",
+                        "https://www.jin10.com", Topic.BUSINESS, 30),
+                newsNow(client, mapper, origin, "baidu", "百度热搜",
+                        "https://www.baidu.com", Topic.NEWS, 60),
+                newsNow(client, mapper, origin, "nowcoder", "牛客热帖",
+                        "https://www.nowcoder.com", Topic.SOFTWARE, 60),
+                newsNow(client, mapper, origin, "sspai", "少数派热门文章",
+                        "https://sspai.com", Topic.TECH, 60),
+                newsNow(client, mapper, origin, "juejin", "稀土掘金热榜",
+                        "https://juejin.cn", Topic.SOFTWARE, 60),
+                newsNow(client, mapper, origin, "ifeng", "凤凰网热点资讯",
+                        "https://www.ifeng.com", Topic.NEWS, 60),
+                newsNow(client, mapper, origin, "chongbuluo-latest", "虫部落最新",
+                        "https://www.chongbuluo.com/forum.php?mod=guide&view=newthread", Topic.TECH, 60),
+                newsNow(client, mapper, origin, "chongbuluo-hot", "虫部落最热",
+                        "https://www.chongbuluo.com/forum.php?mod=guide&view=hot", Topic.TECH, 60),
+                newsNow(client, mapper, origin, "douban", "豆瓣热门电影",
+                        "https://www.douban.com", Topic.HUMANITIES, 60),
+                newsNow(client, mapper, origin, "tencent-hot", "腾讯新闻综合早报",
+                        "https://news.qq.com/tag/aEWqxLtdgmQ=", Topic.NEWS, 60),
+                newsNow(client, mapper, origin, "freebuf", "Freebuf 热榜",
+                        "https://www.freebuf.com/", Topic.SECURITY, 60),
+                newsNow(client, mapper, origin, "qqvideo-tv-hotsearch", "腾讯视频热搜榜",
+                        "https://v.qq.com/channel/tv", Topic.HUMANITIES, 60),
+                newsNow(client, mapper, origin, "iqiyi-hot-ranklist", "爱奇艺热播榜",
+                        "https://www.iqiyi.com", Topic.HUMANITIES, 60));
+    }
+
+    private static Route newsNow(FetchClient client, ObjectMapper mapper, String origin, String id, String name,
+                                 String home, Topic topic, int scheduleMinutes) {
+        return new Route("/newsnow/" + id, new NewsNowRoute(client, mapper, origin, id, name, home),
+                name + " · NewsNow", topic, "JSON API", "NewsNow 列表 API，使用来源提供的原文链接", scheduleMinutes);
     }
 }
