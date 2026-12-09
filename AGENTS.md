@@ -4,6 +4,37 @@ fetch-news — self-hosted news aggregator, RSS proxy and reader.
 Stack: **Spring Boot 4 · Java 25 · SQLite · Thymeleaf + HTMX + Alpine.js**; AI via Ollama, OpenAI- or Anthropic-compatible APIs.
 Domain vocabulary and data flow: `CONTEXT.md`. Decisions: `docs/adr/`. Radar reports: `docs/radar.md`.
 
+## GitHub-first development
+
+Use the Issue for requirements, key decisions and acceptance criteria, the PR for implementation and test evidence,
+and the [Fetch News development board](https://github.com/users/Leo0426/projects/1/views/2) for progress.
+Write decisions back to the Issue as they are made. Redact tokens, private addresses and personal data from logs
+and screenshots before posting to this public repository.
+
+- **Given an Issue number** (e.g. “实现 #42”), read its body, comments and linked PRs before starting.
+  Check its timeline for PRs that reference it and continue an existing implementation where appropriate.
+- **Given a feature, bug or refactor**, search open and closed Issues first. Reuse a matching Issue or create
+  one with the goal and observable acceptance criteria. Track each independently verifiable deliverable in one Issue.
+  Keep smaller steps in its checklist.
+- **Asked what to do next**, read the board, blocked Issues and open PRs. Recommend work in priority order,
+  explaining what can start, what needs review and what would unblock other work. Create an Issue for a
+  discussion idea once the maintainer decides to proceed.
+
+New open Issues enter **待办** through the project's auto-add and initial status workflows. Check the Issue's
+project membership and status. If it is missing, run `gh project item-add 1 --owner Leo0426 --url "$issue_url"`.
+Set **待办** if the new card has no status. Preserve the progress of cards already on the board.
+
+When implementation starts, move the Issue to **开发中** and work on a dedicated branch.
+Use `gh project item-edit 1 --owner Leo0426 --url "$issue_url" --field Status --value "开发中"` to set the status.
+In the PR, link the Issue, describe the change, give test results and list what the maintainer still needs to accept.
+When the PR is ready for review, move the Issue to **待验收** and verify the link and board status on GitHub.
+
+- If merging into the default branch satisfies all acceptance criteria, use `Closes #N` in the PR body.
+  After merge, verify the Issue is closed and its card is **已完成**.
+- If acceptance requires a NAS deployment, use `Refs #N` in the PR body and add the PR link to the Issue.
+  Keep the Issue open in **待验收** through merge. After NAS verification passes, record the result on the Issue,
+  close it and verify its card is **已完成**.
+
 ## Package map
 
 ```
