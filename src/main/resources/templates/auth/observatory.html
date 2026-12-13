@@ -1,0 +1,70 @@
+<svg th:fragment="landscape" viewBox="0 0 800 360" class="landscape" aria-hidden="true"
+     xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r=".72" fill="#171e20"/>
+    </pattern>
+    <pattern id="hatch" width="5" height="6" patternUnits="userSpaceOnUse">
+      <path stroke="#fff3d8" stroke-width="1.4" d="M0 3h5"/>
+    </pattern>
+    <filter id="grain">
+      <feTurbulence baseFrequency=".55" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <g id="dish" fill="#182329">
+      <path d="M-57 152-29 63H29L57 152ZM-45 148H45L0 94ZM-23 75 0 88 23 75Z" fill-rule="evenodd"/>
+      <path d="M-52 144 30 79M52 144-30 79M-36 114H36" fill="none" stroke="#182329" stroke-width="5"/>
+      <path d="M-28 48H28V88H-28Z"/>
+      <g transform="translate(0 56) rotate(32) translate(0 -56)">
+        <path d="M-152-26Q0 171 152-26L88 39 21 70H-21L-88 39Z"/>
+        <path d="M-152-26Q0 149 152-26Z"/>
+        <g stroke="#efe2c6" fill="none">
+          <path d="M-145-23Q0 139 145-23M-113-22Q0 135 113-22M-71-22Q0 136 71-22M-26-22Q0 138 26-22"/>
+          <path d="M-125 0H125M-100 19H100M-71 37H71M-38 52H38"/>
+        </g>
+        <ellipse cy="-26" rx="153" ry="25" stroke="#182329" stroke-width="4" fill="#f5ead1"/>
+        <ellipse cy="-26" rx="151" ry="24" fill="url(#dots)"/>
+        <path d="M-128-12 0-134 128-12M-66-48 0-134 66-48M-44-2 0-134 44-2"
+              stroke="#182329" stroke-width="2.6" fill="none"/>
+        <path d="M-8-142H8V-119H-8ZM-3-155H3V-142H-3Z"/>
+      </g>
+      <circle cy="66" r="13" stroke="#ecdfc1" stroke-width="2"/>
+      <circle cy="66" r="5" fill="#ecdfc1"/>
+    </g>
+    <path id="trees" d="M0 0 4-17 6-7 13-34 21-3 26-21 30-8 33-14 36-5 41-24 44-11 47-16 51-4 54-12 59 1Z"/>
+    <g id="grove">
+      <use href="#trees"/><use href="#trees" transform="translate(55) scale(.65 .76)"/>
+      <use href="#trees" transform="translate(91) scale(1.1 1.35)"/>
+    </g>
+  </defs>
+  <path fill="#efdfbd" d="M0 0H800V360H0Z"/>
+  <circle cx="575" cy="156" r="115" fill="#f04422"/>
+  <g fill="none" stroke="#253135" opacity=".65">
+    <circle cx="575" cy="156" r="135" stroke-dasharray="2 5"/>
+    <path d="M10 146Q360-82 780 81M120 0Q476 15 800 216" stroke-width=".75"/>
+    <circle cx="468" cy="13" r="4" fill="#182329"/>
+  </g>
+  <path fill="#fff4d9" d="M0 98H125L18 94 95 89H0ZM391 138H670L534 135 595 132H466ZM620 105H800V92L681 97H750Z"/>
+  <path fill="#b39f83" d="M0 159 63 130 154 179 302 146 403 193 486 153 505 159 519 151
+    559 179 611 162 646 171 745 123 761 126 800 109V360H0Z"/>
+  <path fill="#f6e8c9" d="M388 211 486 153 505 159 519 151 485 185 502 163 457 185 471 170ZM646 171
+    745 123 691 168 713 143ZM0 159 63 130 14 168Z"/>
+  <path fill="#637275" d="M0 161 152 221 230 197 312 226 356 204 398 219 492 190 559 213
+    626 178 670 191 726 159 753 168 800 148V360H0Z"/>
+  <path fill="url(#dots)" d="M0 161 152 221 230 197 312 226 356 204 398 219 492 190 559 213
+    626 178 670 191 726 159 753 168 800 148V360H0Z"/>
+  <path fill="#38484b" d="M0 209 49 196 172 246 235 223 374 260 538 217 605 235 800 175V360H0Z"/>
+  <path fill="#d6c7a8" d="M0 262H800V360H0Z"/>
+  <path fill="url(#hatch)" d="M0 262H800V360H0Z"/>
+  <use href="#dish" transform="translate(659 245) scale(-.32 .32)"/>
+  <use href="#dish" transform="translate(546 265) scale(-.21 .21)"/>
+  <use href="#dish" transform="translate(279 154)"/>
+  <g fill="#182329">
+    <path d="M0 231 181 298 350 295 507 320 530 294 560 294 630 289 684 290 800 236V360H0Z"/>
+    <use href="#grove" transform="translate(-12 232) rotate(20) scale(1.42)"/>
+    <use href="#grove" transform="translate(108 280) rotate(10) scale(.82)"/>
+    <use href="#grove" transform="translate(338 296) rotate(9) scale(.87)"/>
+    <use href="#grove" transform="translate(665 301) rotate(-23) scale(1.35)"/>
+  </g>
+  <path filter="url(#grain)" opacity=".28" style="mix-blend-mode:overlay" d="M0 0H800V360H0Z"/>
+</svg>

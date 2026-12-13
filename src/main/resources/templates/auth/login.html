@@ -24,17 +24,54 @@
           </svg>
           <span lang="en">fetch-news</span>
         </div>
-        <span class="brand-kind">新闻阅读器</span>
+        <span class="brand-kind">聚合阅读器</span>
       </div>
       <label th:replace="~{shared/theme :: selector}"></label>
     </header>
     <main class="spread">
-      <figure class="cover" aria-hidden="true">
-        <div class="cover-art">
-          <img src="/login-cover.webp" width="1122" height="1402" alt="">
-          <canvas hidden></canvas>
+      <section class="edition" aria-label="订阅示例">
+        <div class="dateline">
+          <strong>订阅头版</strong>
+          <time th:text="${#temporals.format(#temporals.createToday(), 'yyyy 年 MM 月 dd 日')}"></time>
+          <span>示例刊</span>
         </div>
-      </figure>
+        <svg th:replace="~{auth/observatory :: landscape}"></svg>
+        <div class="byline"><b>科学</b>深空手记 · 08:30</div>
+        <h2>群山之间，听见宇宙的回声</h2>
+        <p>天色渐亮，山谷里的射电望远镜缓缓转向。跟随观测员，走进一场持续整夜的深空巡听。</p>
+        <div class="columns">
+          <article>
+            <div class="cover-art" aria-hidden="true">
+              <img src="/login-cover.webp" width="1122" height="1402" alt="">
+              <canvas hidden></canvas>
+            </div>
+            <div>
+              <div class="byline"><b>文化</b>纸上志 · 07:50</div>
+              <h3>一份晨报的城市旅程</h3>
+            </div>
+          </article>
+          <article>
+            <svg class="city" aria-hidden="true" viewBox="0 0 80 80">
+              <defs>
+                <pattern id="windows" width="7" height="6" patternUnits="userSpaceOnUse">
+                  <path fill="#263334" d="M0 0H5V4H0Z"/>
+                </pattern>
+              </defs>
+              <path fill="#92b9be" d="M0 0H80V80H0Z"/>
+              <circle cx="58" cy="21" r="13" fill="#fff1c9"/>
+              <path fill="#233534" d="M0 33 30 8 52 26V80H0Z"/>
+              <path fill="#e3d8b5" d="M0 33 30 8V80H0Z"/>
+              <path fill="url(#windows)" transform="skewY(-38)" d="M0 36H28V106H0Z"/>
+              <path fill="#ec552e" d="M22 65 80 31V80H22Z"/>
+              <path fill="#242926" d="M22 68 80 34V40L22 74ZM38 80 80 55V62L50 80Z"/>
+            </svg>
+            <div>
+              <div class="byline"><b>城市</b>街角周刊 · 07:15</div>
+              <h3>旧厂房里的新图书馆</h3>
+            </div>
+          </article>
+        </div>
+      </section>
       <section class="login-area" aria-labelledby="sign-in-title">
         <div class="login">
           <h1 id="sign-in-title">登录账户</h1>
