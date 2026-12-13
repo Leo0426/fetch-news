@@ -81,6 +81,10 @@ node --test src/test/js/*.test.cjs
 
 可以在路由设置里为来源换一个主题。没有现成路由的网站，用通用路由 `/rss` 加上 `feedUrl` 即可挂载任意 RSS / Atom 源。
 
+在「订阅来源」搜索 `NewsNow` 可以找到微博热搜、财联社电报、V2EX 最新分享等来源。条目保留来源标题和原文链接，按需订阅。
+如果你运行了自己的 [NewsNow](https://github.com/newsnext/newsnow) 服务，在 Fetch News 的运行环境中设置
+`FETCH_NEWS_NEWSNOW_URL` 为其根地址，例如 `http://newsnow:4444`。默认使用 NewsNow 的公共 API。
+
 **需要凭据的来源**：在后台「凭据配置」页保存，或在 `docker-compose.yml` 中设置环境变量。
 
 
