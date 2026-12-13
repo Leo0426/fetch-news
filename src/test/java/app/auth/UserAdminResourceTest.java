@@ -35,7 +35,7 @@ class UserAdminResourceTest {
         store = new FeedStore(directory.resolve("feed.db"), new ObjectMapper());
         var auth = new AuthService(store, true);
         auth.bootstrap(OWNER_TOKEN);
-        mvc = MockMvcBuilders.standaloneSetup(new UserAdminResource(auth, TestPages.engine()))
+        mvc = MockMvcBuilders.standaloneSetup(new UserAdminResource(auth, TestPages.engine(), false))
                 .addFilters(new AuthFilter(auth)).build();
     }
 

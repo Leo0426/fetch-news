@@ -159,8 +159,26 @@ public class AuthService {
         return store.accounts().listUsers();
     }
 
-    Set<Long> rememberManaged(Set<Long> ids) throws SQLException {
-        return store.accounts().sessions().centrallyManaged(ids);
+    void rememberManaged(Set<Long> ids) throws SQLException {
+        store.accounts().rememberManaged(ids);
+    }
+
+    boolean centrallyManaged(long id) throws SQLException {
+        return store.accounts().centrallyManaged(id);
+    }
+
+    boolean automaticallyBound(long id) throws SQLException {
+        return store.accounts().automaticallyBound(id);
+    }
+
+    Long centralBinding(String issuer, String subject) throws SQLException {
+        return store.accounts().centralBinding(issuer, subject);
+    }
+
+    long provisionMember(String issuer, String subject, String email) throws SQLException {
+        String name = email == null ? "" : email.strip();
+        if (name.isEmpty() || name.length() > 29) name = "统一账号";
+        return store.accounts().provisionMember(issuer, subject, name, AuthTokens.newFeedKey());
     }
 
     public UserAccount findUser(long id) throws SQLException {

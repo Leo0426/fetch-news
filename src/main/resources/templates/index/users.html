@@ -17,8 +17,8 @@
             <span th:if="${u.disabled()}" class="pill off">已停用</span>
           </div>
           <p class="account-meta">
-            <span th:text="${u.hasPassword()} ? '已设置密码' : '未设置密码'"></span>
-            <span aria-hidden="true"> · </span>
+            <span th:if="${localPasswordEnabled}" th:text="${u.hasPassword()} ? '已设置密码' : '未设置密码'"></span>
+            <span th:if="${localPasswordEnabled}" aria-hidden="true"> · </span>
             <span th:text="${u.hasToken()} ? '已设置令牌' : '无登录令牌'"></span>
           </p>
           <div class="account-actions">
@@ -32,17 +32,18 @@
     </section>
     <section class="card account-section" aria-labelledby="create-user-title">
       <h2 id="create-user-title">添加成员</h2>
-      <form class="account-create" x-data="{ loginMode: 'password' }" hx-post="/index/users"
+      <form class="account-create" th:x-data="|{ loginMode: '${localPasswordEnabled ? 'password' : 'token'}' }|"
+            hx-post="/index/users"
             hx-target="#main-content" hx-sync="this:drop" hx-disabled-elt="find button">
         <label class="field"><span>账户名</span>
           <input class="ui-control" name="name" required maxlength="40" autocomplete="off">
         </label>
-        <label class="field"><span>登录方式</span>
+        <label th:if="${localPasswordEnabled}" class="field"><span>登录方式</span>
           <select class="ui-control" name="loginMode" x-model="loginMode">
             <option value="password">账户名和密码</option><option value="token">登录令牌</option>
           </select>
         </label>
-        <label class="field" x-show="loginMode === 'password'"><span>初始密码</span>
+        <label th:if="${localPasswordEnabled}" class="field" x-show="loginMode === 'password'"><span>初始密码</span>
           <input class="ui-control" type="password" name="password" autocomplete="new-password" minlength="8"
                  maxlength="128" :disabled="loginMode !== 'password'" :required="loginMode === 'password'"
                  placeholder="8–128 个字符">

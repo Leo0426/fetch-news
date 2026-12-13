@@ -37,7 +37,7 @@
 
   <div class="acct-layout">
     <nav class="acct-index" aria-label="账户设置目录">
-      <a th:if="${authEnabled and !centrallyManaged}" href="#login-password">
+      <a th:if="${localPasswordEnabled}" href="#login-password">
         <svg th:replace="~{shared/icons :: icon('key')}"></svg><span>登录密码</span>
       </a>
       <a th:if="${authEnabled}" href="#access-tokens">
@@ -49,7 +49,7 @@
     </nav>
 
     <div class="acct-panels">
-      <section th:if="${authEnabled and !centrallyManaged}" id="login-password" class="acct-section" aria-labelledby="password-title">
+      <section th:if="${localPasswordEnabled}" id="login-password" class="acct-section" aria-labelledby="password-title">
         <div class="acct-section-head">
           <h2 id="password-title">登录密码</h2>
           <span class="acct-status" th:classappend="${user.hasPassword()} ? 'configured' : 'pending'"

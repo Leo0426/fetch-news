@@ -64,33 +64,43 @@ public class PersonalLogin {
     private final AuthService auth;
     private final CentralAccounts accounts;
     private final Config config;
+    private final boolean enrollment;
     private final URI endpoint;
     private final RestClient http;
     private final NimbusJwtDecoder decoder;
     private final CentralSessions sessions;
+    private final NativeCredentials nativeCredentials;
     private final Cache<String, Flow> pending = Caffeine.newBuilder()
             .maximumSize(2048).expireAfterWrite(FLOW_LIFETIME).build();
 
     public PersonalLogin(AuthService auth, ObjectMapper json,
-                         @Value("${fetch-news.oidc.config:}") String configFile) throws IOException {
+                         @Value("${fetch-news.oidc.config:}") String configFile,
+                         @Value("${fetch-news.oidc.native:false}") boolean nativeSignIn,
+                         @Value("${fetch-news.oidc.enrollment:false}") boolean enrollment) throws IOException {
         this.auth = auth;
+        this.enrollment = enrollment;
+        config = configFile.isBlank() ? null : json.readValue(Path.of(configFile).toFile(), Config.class);
+        if (!configFile.isBlank() && (config == null || !config.valid())) {
+            throw new IllegalStateException("Invalid fetch-news OIDC configuration");
+        }
         accounts = new CentralAccounts(auth, json,
-                configFile.isBlank() ? null : Path.of(configFile).resolveSibling("bindings.json"));
+                config == null ? null : Path.of(configFile).resolveSibling("bindings.json"),
+                config == null ? null : config.issuer().toString());
         sessions = new CentralSessions(auth, accounts, this::refresh);
-        if (configFile.isBlank()) {
-            config = null;
+        if (config == null) {
+            if (nativeSignIn || enrollment) throw new IllegalStateException("Sign-in options require OIDC configuration");
             endpoint = null;
             http = null;
             decoder = null;
+            nativeCredentials = null;
             return;
         }
-        config = json.readValue(Path.of(configFile).toFile(), Config.class);
-        if (config == null || !config.valid()) throw new IllegalStateException("Invalid fetch-news OIDC configuration");
         endpoint = URI.create(config.issuer() + "/protocol/openid-connect/");
         var requests = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5)).build());
         requests.setReadTimeout(Duration.ofSeconds(8));
         http = RestClient.builder().requestFactory(requests).build();
+        nativeCredentials = nativeSignIn ? new NativeCredentials(config, http) : null;
         decoder = NimbusJwtDecoder.withJwkSetUri(endpoint.resolve("certs").toString())
                 .restOperations(new RestTemplate(requests)).build();
         decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(config.issuer().toString()));
@@ -98,6 +108,10 @@ public class PersonalLogin {
 
     boolean configured() {
         return auth.enabled() && config != null;
+    }
+
+    NativeCredentials nativeCredentials() {
+        return nativeCredentials;
     }
 
     @GetMapping("/login/sso")
@@ -131,6 +145,18 @@ public class PersonalLogin {
         Flow flow = browserMatches ? pending.asMap().remove(state) : null;
         if (flow == null || code.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 
+        return complete(code, flow, request, true);
+    }
+
+    ResponseEntity<String> complete(NativeCredentials.Authorized authorization, HttpServletRequest request)
+            throws SQLException {
+        requireOrigin(request);
+        return complete(authorization.code(), new Flow(authorization.nonce(), authorization.verifier(),
+                authorization.next()), request, false);
+    }
+
+    private <T> ResponseEntity<T> complete(String code, Flow flow, HttpServletRequest request, boolean browserFlow)
+            throws SQLException {
         Jwt identity;
         TokenReply response;
         var started = Instant.now();
@@ -138,7 +164,7 @@ public class PersonalLogin {
             var form = new LinkedMultiValueMap<String, String>();
             form.add("grant_type", "authorization_code");
             form.add("code", code);
-            form.add("redirect_uri", config.redirectUri().toString());
+            if (browserFlow) form.add("redirect_uri", config.redirectUri().toString());
             form.add("code_verifier", flow.verifier());
             response = token(form);
             if (response == null || response.id_token() == null) {
@@ -155,7 +181,7 @@ public class PersonalLogin {
         if (role == null || response.refresh_token() == null || response.refresh_token().isBlank()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "此统一账号尚未获准登录 fetch-news");
         }
-        Long userId = accounts.boundAccount(identity.getSubject());
+        Long userId = accounts.loginAccount(identity.getSubject(), identity.getClaimAsString("email"), role, enrollment);
         if (userId == null) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "此统一账号尚未绑定应用账号");
         AuthService.IssuedSession session = sessions.issue(userId, identity.getSubject(),
                 new CentralSessions.Lease(role, response.refresh_token(), identity.getExpiresAt(), started));
@@ -163,7 +189,8 @@ public class PersonalLogin {
         logout(AuthFilter.cookieValue(request));
         auth.logout(AuthFilter.cookieValue(request));
         String next = !session.user().admin() && flow.next().startsWith("/index") ? "/reader" : flow.next();
-        return redirect(next).header(HttpHeaders.SET_COOKIE, flowCookie("", 0),
+        return redirect(next).header(HttpHeaders.SET_COOKIE,
+                browserFlow ? flowCookie("", 0) : NativeCredentials.cookie(""),
                 AuthFilter.cookieHeader(request, session.secret(), AuthService.OIDC_SESSION_LIFETIME.toSeconds()))
                 .build();
     }
@@ -231,13 +258,13 @@ public class PersonalLogin {
         sessions.logout(cookie);
     }
 
+    boolean acceptsOrigin(HttpServletRequest request) {
+        return configured() && config.redirectUri().getRawAuthority().equalsIgnoreCase(request.getHeader("Host"))
+                && (request.isSecure() || "https".equals(request.getHeader("X-Forwarded-Proto")));
+    }
+
     private void requireOrigin(HttpServletRequest request) {
-        if (!configured()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        String expectedAuthority = config.redirectUri().getRawAuthority();
-        if (!expectedAuthority.equalsIgnoreCase(request.getHeader("Host"))
-                || (!request.isSecure() && !"https".equals(request.getHeader("X-Forwarded-Proto")))) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
+        if (!acceptsOrigin(request)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
 
     private static ResponseEntity.BodyBuilder redirect(String location) {
@@ -249,13 +276,13 @@ public class PersonalLogin {
         return FLOW_COOKIE + "=" + value + "; Path=/; Max-Age=" + seconds + "; HttpOnly; Secure; SameSite=Lax";
     }
 
-    private static String randomToken() {
+    static String randomToken() {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    private static String challenge(String verifier) {
+    static String challenge(String verifier) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII));
             return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);

@@ -4,6 +4,7 @@ import java.sql.SQLException;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -27,10 +28,13 @@ public class UserAdminResource {
 
     private final AuthService auth;
     private final TemplateEngine engine;
+    private final boolean localPasswordEnabled;
 
-    public UserAdminResource(AuthService auth, TemplateEngine engine) {
+    public UserAdminResource(AuthService auth, TemplateEngine engine,
+                             @Value("${fetch-news.oidc.native:false}") boolean nativeSignIn) {
         this.auth = auth;
         this.engine = engine;
+        this.localPasswordEnabled = !nativeSignIn;
     }
 
     @GetMapping
@@ -52,6 +56,7 @@ public class UserAdminResource {
         return act(null, () -> {
             String mode = loginMode != null ? loginMode : (password == null ? "token" : "password");
             if ("password".equals(mode)) {
+                if (!localPasswordEnabled) return forbidden("请在统一认证中心管理密码。");
                 var member = auth.createUser(name, password);
                 return section(member.id(), "已创建成员，可使用账号名称和密码登录。", null, null);
             }
@@ -64,6 +69,7 @@ public class UserAdminResource {
     @PostMapping("/{id}/password")
     public ResponseEntity<String> password(@PathVariable long id, @RequestParam(defaultValue = "") String password) {
         return act(id, () -> {
+            if (!localPasswordEnabled) return forbidden("请在统一认证中心管理密码。");
             auth.resetPassword(CurrentUser.id(), id, password);
             return section(id, "已重置成员密码，请将新密码交给本人。", null, null);
         });
@@ -156,6 +162,7 @@ public class UserAdminResource {
             error = "账户信息暂时无法加载。";
         }
         ctx.setVariable("authEnabled", auth.enabled());
+        ctx.setVariable("localPasswordEnabled", localPasswordEnabled);
         ctx.setVariable("message", message);
         ctx.setVariable("error", error);
         ctx.setVariable("issued", issued);

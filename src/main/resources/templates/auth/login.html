@@ -49,12 +49,13 @@
           <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
           <form class="auth-fields" method="post" action="/login">
             <input type="hidden" name="next" th:value="${next}">
-            <div class="field" th:unless="${tokenMode}">
-              <label for="username">用户名</label>
+            <div class="field" th:unless="${tokenMode or otpMode}">
+              <label for="username" th:text="${nativeSignIn ? '统一账号' : '用户名'}">用户名</label>
               <input id="username" type="text" name="username" th:value="${username}" autocomplete="username"
-                     autocapitalize="none" spellcheck="false" maxlength="40" placeholder="输入用户名" required>
+                     autocapitalize="none" spellcheck="false" maxlength="40" th:maxlength="${nativeSignIn ? 254 : 40}"
+                     th:placeholder="${nativeSignIn ? '输入统一账号或邮箱' : '输入用户名'}" required>
             </div>
-            <div class="field"
+            <div class="field" th:unless="${otpMode}"
                  th:with="secretId=${tokenMode ? 'token' : 'password'},label=${tokenMode ? '访问令牌' : '密码'}">
               <label th:for="${secretId}" th:text="${label}"></label>
               <div class="field-wrap">
@@ -75,7 +76,12 @@
                 </button>
               </div>
             </div>
-            <button class="submit" type="submit">登录
+            <div class="field" th:if="${otpMode}">
+              <label for="otp">身份验证器验证码</label>
+              <input id="otp" type="text" name="otp" autocomplete="one-time-code" inputmode="numeric"
+                     pattern="[0-9]{6,8}" maxlength="8" required>
+            </div>
+            <button class="submit" type="submit"><span th:text="${otpMode ? '验证并登录' : '登录'}">登录</span>
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
             </button>
           </form>
@@ -85,11 +91,12 @@
               <svg th:replace="~{shared/icons :: icon('key')}"></svg><span>使用统一账号登录</span>
             </a>
           </div>
-          <p class="tip" id="login-tip">
+          <p class="tip" id="login-tip" th:unless="${otpMode}">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8.5v.1"/>
             </svg>
-            <span th:unless="${tokenMode}">已有访问令牌？用令牌登录后，可在「我的账户」设置密码。</span>
+            <span th:if="${!tokenMode and !nativeSignIn}">已有访问令牌？用令牌登录后，可在「我的账户」设置密码。</span>
+            <span th:if="${!tokenMode and nativeSignIn}">请使用已开通 Fetch News 的统一账号登录。</span>
             <span th:if="${tokenMode}">使用管理员发给你的令牌，或在「我的账户」中创建的令牌。</span>
           </p>
         </div>

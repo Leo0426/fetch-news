@@ -49,9 +49,11 @@ public class AuthResource {
     @ResponseBody
     public ResponseEntity<String> loginPage(@RequestParam(defaultValue = "") String next,
                                             @RequestParam(defaultValue = "password") String method,
-                                            @RequestParam(defaultValue = "false") boolean changed) {
+                                            @RequestParam(defaultValue = "false") boolean changed,
+                                            HttpServletRequest request) {
         if (!auth.enabled()) return redirect(safeNext(next));
-        return page(200, loginPage(safeNext(next), "token".equals(method), "", null, changed));
+        boolean tokenOnly = personalLogin.nativeCredentials() != null && !personalLogin.acceptsOrigin(request);
+        return page(200, loginPage(safeNext(next), tokenOnly || "token".equals(method), "", null, changed));
     }
 
     @PostMapping(value = "/login", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE,
@@ -60,12 +62,17 @@ public class AuthResource {
     public ResponseEntity<String> login(@RequestParam(required = false) String token,
                                         @RequestParam(defaultValue = "") String username,
                                         @RequestParam(defaultValue = "") String password,
+                                        @RequestParam(required = false) String otp,
                                         @RequestParam(defaultValue = "") String next,
                                         HttpServletRequest request) {
         String target = safeNext(next);
         if (!auth.enabled()) return redirect(target);
         boolean useToken = token != null;
         String name = username.strip();
+        if (!useToken && personalLogin.nativeCredentials() != null) {
+            if (!personalLogin.acceptsOrigin(request)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            return nativeLogin(name, password, otp, target, request);
+        }
         if (!useToken && (name.isEmpty() || name.length() > 40 || password.isEmpty() || password.length() > 256)) {
             return page(401, loginPage(target, false, "", "用户名或密码不正确，或账户已停用。", false));
         }
@@ -98,13 +105,72 @@ public class AuthResource {
                 .header(HttpHeaders.CACHE_CONTROL, "no-store").build();
     }
 
+    private ResponseEntity<String> nativeLogin(String name, String password, String otp, String next,
+                                               HttpServletRequest request) {
+        var credentials = personalLogin.nativeCredentials();
+        if (otp != null) return nativeResult(credentials.verify(otp, request), "", next, request);
+        if (name.isEmpty() || name.length() > 254 || password.isEmpty() || password.length() > 4096) {
+            return nativeResult(NativeCredentials.Rejected.CREDENTIALS, "", next, request);
+        }
+        String attempt = request.getRemoteAddr() + "/" + name.toLowerCase(Locale.ROOT);
+        if (!passwordLogins.enter(attempt)) {
+            return ResponseEntity.status(429).header(HttpHeaders.RETRY_AFTER, "60")
+                    .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                    .body(loginPage(next, false, name, "登录尝试较多，请稍后再试。", false));
+        }
+        NativeCredentials.Result result = NativeCredentials.Rejected.UNAVAILABLE;
+        try {
+            result = credentials.start(name, password, next, request);
+            return nativeResult(result, name, next, request);
+        } finally {
+            passwordLogins.finish(attempt, result instanceof NativeCredentials.Authorized
+                    || result instanceof NativeCredentials.NeedOtp);
+        }
+    }
+
+    private ResponseEntity<String> nativeResult(NativeCredentials.Result result, String name, String next,
+                                                HttpServletRequest request) {
+        if (result instanceof NativeCredentials.Authorized authorization) {
+            try {
+                return personalLogin.complete(authorization, request);
+            } catch (ResponseStatusException e) {
+                String reason = e.getReason() == null ? "统一认证未完成，请重新登录。" : e.getReason();
+                return nativePage(e.getStatusCode().value(), authorization.next(), "", reason, null);
+            } catch (SQLException e) {
+                log.warn("Login unavailable ({})", e.getClass().getSimpleName());
+                return nativePage(503, authorization.next(), "", "认证服务暂时不可用，请稍后重试。", null);
+            }
+        }
+        if (result instanceof NativeCredentials.NeedOtp step) {
+            return nativePage(step.retry() ? 401 : 200, step.next(), "",
+                    step.retry() ? "验证码不正确，请重试。" : null, step.ticket());
+        }
+        return switch ((NativeCredentials.Rejected) result) {
+            case CREDENTIALS -> nativePage(401, next, name, "统一账号或密码不正确，或账户不可用。", null);
+            case WEB_REQUIRED -> nativePage(403, next, "", "请先在统一认证中心完成账户验证，再回来登录。", null);
+            case EXPIRED -> nativePage(401, next, "", "登录已过期，请重新输入统一账号和密码。", null);
+            case UNAVAILABLE -> nativePage(503, next, name, "认证服务暂时不可用，请稍后重试。", null);
+        };
+    }
+
+    private ResponseEntity<String> nativePage(int status, String next, String name, String message, String ticket) {
+        return ResponseEntity.status(status).header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .header(HttpHeaders.SET_COOKIE, NativeCredentials.cookie(ticket == null ? "" : ticket))
+                .body(loginPage(next, false, name, message, false, ticket != null));
+    }
+
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest request) throws SQLException {
         personalLogin.logout(AuthFilter.cookieValue(request));
         auth.logout(AuthFilter.cookieValue(request));
-        return ResponseEntity.status(303).header(HttpHeaders.LOCATION, "/login")
+        var response = ResponseEntity.status(303).header(HttpHeaders.LOCATION, "/login")
                 .header(HttpHeaders.SET_COOKIE, AuthFilter.cookieHeader(request, "", 0))
-                .header(HttpHeaders.CACHE_CONTROL, "no-store").build();
+                .header(HttpHeaders.CACHE_CONTROL, "no-store");
+        if (personalLogin.nativeCredentials() != null) {
+            personalLogin.nativeCredentials().discard(request);
+            response.header(HttpHeaders.SET_COOKIE, NativeCredentials.cookie(""));
+        }
+        return response.build();
     }
 
     private static String sessionCookie(HttpServletRequest request, AuthService.IssuedSession session) {
@@ -156,6 +222,9 @@ public class AuthResource {
                                                 @RequestParam String newPassword,
                                                 HttpServletRequest request) throws SQLException {
         requireAuthEnabled();
+        if (personalLogin.nativeCredentials() != null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "请在统一认证中心管理密码");
+        }
         try {
             requireLocalCredentials();
             auth.changePassword(CurrentUser.id(), oldPassword, newPassword);
@@ -210,9 +279,16 @@ public class AuthResource {
     }
 
     private String loginPage(String next, boolean tokenMode, String username, String error, boolean changed) {
+        return loginPage(next, tokenMode, username, error, changed, false);
+    }
+
+    private String loginPage(String next, boolean tokenMode, String username, String error, boolean changed,
+                             boolean otpMode) {
         Context ctx = new Context();
         ctx.setVariable("next", next);
         ctx.setVariable("tokenMode", tokenMode);
+        ctx.setVariable("otpMode", otpMode);
+        ctx.setVariable("nativeSignIn", personalLogin.nativeCredentials() != null);
         ctx.setVariable("username", username);
         ctx.setVariable("changed", changed);
         ctx.setVariable("error", error);
@@ -226,7 +302,10 @@ public class AuthResource {
         if (user == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "账户已不存在。");
         Context ctx = new Context();
         ctx.setVariable("user", viewer);
-        ctx.setVariable("centrallyManaged", auth.enabled() && personalLogin.managed(viewer.id()));
+        boolean centrallyManaged = auth.enabled() && personalLogin.managed(viewer.id());
+        ctx.setVariable("centrallyManaged", centrallyManaged);
+        ctx.setVariable("localPasswordEnabled", auth.enabled() && !centrallyManaged
+                && personalLogin.nativeCredentials() == null);
         ctx.setVariable("viewer", viewer);
         ctx.setVariable("authEnabled", auth.enabled());
         ctx.setVariable("feedKey", user.feedKey());

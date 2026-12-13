@@ -1,0 +1,116 @@
+diff --git a/keycloak-native-auth/native-auth-endpoint/src/main/java/io/phasetwo/keycloak/nativeauth/endpoint/ChallengeFlowDriver.java b/keycloak-native-auth/native-auth-endpoint/src/main/java/io/phasetwo/keycloak/nativeauth/endpoint/ChallengeFlowDriver.java
+index e688d52..31554d2 100644
+--- a/keycloak-native-auth/native-auth-endpoint/src/main/java/io/phasetwo/keycloak/nativeauth/endpoint/ChallengeFlowDriver.java
++++ b/keycloak-native-auth/native-auth-endpoint/src/main/java/io/phasetwo/keycloak/nativeauth/endpoint/ChallengeFlowDriver.java
+@@ -48,6 +48,7 @@ import org.keycloak.protocol.LoginProtocol;
+ import org.keycloak.protocol.oidc.OIDCAdvancedConfigWrapper;
+ import org.keycloak.protocol.oidc.OIDCLoginProtocol;
+ import org.keycloak.protocol.oidc.utils.AcrUtils;
++import org.keycloak.protocol.oidc.utils.AuthorizeClientUtil;
+ import org.keycloak.services.Urls;
+ import org.keycloak.services.managers.AuthenticationManager;
+ import org.keycloak.services.managers.AuthenticationSessionManager;
+@@ -106,12 +107,13 @@ final class ChallengeFlowDriver {
+
+   Response handle(MultivaluedMap<String, String> form) {
+     try {
+-      // An invalid proof fails before anything else; a missing one is fine (spec/03 §8).
++      ClientModel client = authenticatedClient(form);
++      // An invalid proof fails before continuing; a missing one is fine (spec/03 §8).
+       String jkt = DPoPProofChecker.thumbprint(session);
+       checkExtensionParameters(form);
+       String authSessionParam = form.getFirst(Protocol.AUTH_SESSION);
+       if (authSessionParam == null || authSessionParam.isBlank()) {
+-        return start(form, jkt);
++        return start(client, form, jkt);
+       }
+       return resume(authSessionParam, form, jkt);
+     } catch (NativeAuthException e) {
+@@ -126,8 +128,7 @@ final class ChallengeFlowDriver {
+   // ---------------------------------------------------------------------------------------------
+   // Initial request (spec/03 §2.1)
+
+-  private Response start(MultivaluedMap<String, String> form, String jkt) {
+-    ClientModel client = requireClient(form.getFirst(Protocol.CLIENT_ID));
++  private Response start(ClientModel client, MultivaluedMap<String, String> form, String jkt) {
+     requestClient = client;
+     checkInitialParameters(client, form);
+     String nativeFlow = nativeFlow(form);
+@@ -350,7 +351,7 @@ final class ChallengeFlowDriver {
+     }
+     requestClient = client;
+     String requestedClientId = form.getFirst(Protocol.CLIENT_ID);
+-    if (requestedClientId != null && !requestedClientId.equals(client.getClientId())) {
++    if (!client.getClientId().equals(requestedClientId)) {
+       throw invalidSession("client_id does not match auth_session");
+     }
+     if (claims.getJkt() != null && !claims.getJkt().equals(jkt)) {
+@@ -687,8 +688,9 @@ final class ChallengeFlowDriver {
+         .detail(DETAIL_NATIVE_PROTOCOL, Protocol.VERSION);
+   }
+
+-  private ClientModel requireClient(String clientId) {
+-    if (clientId == null || clientId.isBlank()) {
++  private ClientModel authenticatedClient(MultivaluedMap<String, String> form) {
++    String clientId = form.getFirst(Protocol.CLIENT_ID);
++    if (clientId == null || clientId.isBlank() || form.get(Protocol.CLIENT_ID).size() != 1) {
+       throw new NativeAuthException(
+           Response.Status.BAD_REQUEST, Protocol.ERR_INVALID_REQUEST, "client_id is required");
+     }
+@@ -699,11 +701,16 @@ final class ChallengeFlowDriver {
+           Protocol.ERR_INVALID_CLIENT,
+           "Client not found or not enabled for native authentication");
+     }
+-    if (!client.isPublicClient()) {
+-      throw new NativeAuthException(
+-          Response.Status.UNAUTHORIZED,
+-          Protocol.ERR_INVALID_CLIENT,
+-          "Native authentication requires a public client");
++    if (client.isPublicClient() || !"true".equals(client.getAttribute("native-auth.confidential-backend"))) {
++      throw invalidBackend();
++    }
++    // Apply the realm's client authentication flow on every request, including OTP continuations.
++    try {
++      var authenticated = AuthorizeClientUtil.authorizeClient(session,
++          newEvent(client).event(EventType.CLIENT_LOGIN), null).getClient();
++      if (!client.getId().equals(authenticated.getId())) throw invalidBackend();
++    } catch (WebApplicationException exception) {
++      throw invalidBackend();
+     }
+     if (!client.isStandardFlowEnabled()) {
+       throw new NativeAuthException(
+@@ -714,6 +721,11 @@ final class ChallengeFlowDriver {
+     return client;
+   }
+
++  private static NativeAuthException invalidBackend() {
++    return new NativeAuthException(Response.Status.UNAUTHORIZED, Protocol.ERR_INVALID_CLIENT,
++        "Invalid native backend credentials");
++  }
++
+   private void checkPkce(ClientModel client, String codeChallenge, String codeChallengeMethod) {
+     String required = OIDCAdvancedConfigWrapper.fromClientModel(client).getPkceCodeChallengeMethod();
+     boolean clientRequiresPkce = required != null && !required.isBlank();
+diff --git a/keycloak-native-auth/native-auth-endpoint/src/main/java/io/phasetwo/keycloak/nativeauth/endpoint/CodeIssuer.java b/keycloak-native-auth/native-auth-endpoint/src/main/java/io/phasetwo/keycloak/nativeauth/endpoint/CodeIssuer.java
+index 5529985..ce43d26 100644
+--- a/keycloak-native-auth/native-auth-endpoint/src/main/java/io/phasetwo/keycloak/nativeauth/endpoint/CodeIssuer.java
++++ b/keycloak-native-auth/native-auth-endpoint/src/main/java/io/phasetwo/keycloak/nativeauth/endpoint/CodeIssuer.java
+@@ -126,7 +126,7 @@ final class CodeIssuer {
+     // OIDCLoginProtocol.authenticated() equivalent for response_type=code.
+     String redirectUriParam = NativeAuthConfig.codeRedirectUri(realm, client);
+     OAuth2Code codeData =
+-        ServicesCompat.newOAuth2Code(
++        new OAuth2Code(
+             SecretGenerator.getInstance().generateSecureID(),
+             client.getId(),
+             Time.currentTime() + realm.getAccessCodeLifespan(),
+@@ -137,7 +137,8 @@ final class CodeIssuer {
+             codeChallenge,
+             codeChallengeMethod,
+             dpopJkt,
+-            userSession.getId());
++            userSession.getId(),
++            userSession.getUser().getId());
+     String code = OAuth2CodeParser.persistCode(session, clientSession, codeData);
+
+     event.session(userSession).user(userSession.getUser());
