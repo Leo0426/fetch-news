@@ -22,9 +22,9 @@
     </div>
   </div>
 
-  <div class="subscription-saved">
-    <a th:if="${#strings.startsWith(source.path(), '/trending/')}" class="subscription-read"
-       th:href="|/hot?source=${#uris.escapeQueryParam(#strings.substringAfter(source.path(), '/trending/'))}|"
+  <div class="subscription-saved" th:with="origin=${source.config().sourcePath()}">
+    <a th:if="${#strings.startsWith(origin, '/trending/')}" class="subscription-read"
+       th:href="|/hot?source=${#uris.escapeQueryParam(#strings.substringAfter(origin, '/trending/'))}|"
        th:attr="aria-label=|查看${source.name()}榜单|">查看榜单 →</a>
     <a th:if="${source.articleCount() > 0}" class="subscription-read"
        th:href="|/index#subscription-items=${#uris.escapeQueryParam(source.path())}|"
