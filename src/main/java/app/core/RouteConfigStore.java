@@ -17,6 +17,7 @@ import java.util.Map;
 public class RouteConfigStore {
     private final Path configFile;
     private final ObjectMapper objectMapper;
+    private final Map<String, String> legacyPaths = new LinkedHashMap<>();
     private final Map<String, RouteConfig> configs = new LinkedHashMap<>();
 
     /**
@@ -29,6 +30,24 @@ public class RouteConfigStore {
         this.configFile = configFile;
         this.objectMapper = objectMapper;
         load();
+    }
+
+    // Rewrite only registered sources, preserving custom mount names and explicit new configurations.
+    public synchronized void renameSource(String oldPath, String newPath) {
+        RouteConfig old = configs.get(oldPath);
+        if (old == null || old.sourcePath().equals(oldPath)) {
+            legacyPaths.put(oldPath, newPath);
+            if (old != null) {
+                configs.remove(oldPath);
+                configs.putIfAbsent(newPath, old.withPaths(newPath, newPath));
+            }
+        }
+        configs.replaceAll((path, config) -> oldPath.equals(config.sourcePath())
+                ? config.withPaths(path, newPath) : config);
+    }
+
+    public synchronized String canonicalPath(String path) {
+        return legacyPaths.getOrDefault(path, path);
     }
 
     /**

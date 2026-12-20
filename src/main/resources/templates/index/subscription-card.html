@@ -36,7 +36,7 @@
   </div>
 
   <div class="subscription-controls">
-    <form th:unless="${source.subscribed()}" class="subscription-start" data-subscription-action
+    <form th:unless="${source.subscribed() or source.status().kind() == 'external'}" class="subscription-start" data-subscription-action
           hx-post="/index/subscriptions/start" hx-target="closest .subscription-card"
           hx-swap="outerHTML" hx-sync="closest .subscription-card:replace">
       <input type="hidden" name="path" th:value="${source.path()}">
@@ -52,7 +52,7 @@
               th:text="${source.config().hasSchedule()} ? '恢复订阅' : (${source.config().enabled()} ? '开启自动更新' : '订阅并抓取')">订阅并抓取</button>
     </form>
 
-    <div th:if="${source.subscribed()}" class="subscription-active-controls">
+    <div th:if="${source.subscribed() and source.status().kind() != 'external'}" class="subscription-active-controls">
       <p class="subscription-schedule" th:text="${source.scheduleLabel()}">每小时自动更新</p>
       <form data-subscription-action hx-post="/index/subscriptions/refresh" hx-target="closest .subscription-card"
             hx-swap="outerHTML" hx-sync="closest .subscription-card:replace">

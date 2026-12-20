@@ -164,7 +164,8 @@ public final class ReadingState {
         return store.read(conn -> {
             List<BookmarkedItem> result = new ArrayList<>();
             try (PreparedStatement ps = conn.prepareStatement("""
-                    SELECT item_link, title, route_path, bookmarked_at
+                    SELECT item_link, title, route_path, bookmarked_at,
+                           EXISTS (SELECT 1 FROM feed_items f WHERE f.item_link = bookmarks.item_link) AS local_article
                     FROM bookmarks WHERE user_id = ? ORDER BY bookmarked_at DESC
                     """)) {
                 ps.setLong(1, userId);
@@ -175,7 +176,7 @@ public final class ReadingState {
                                 rs.getString("item_link"),
                                 rs.getString("title"),
                                 rs.getString("route_path"),
-                                ts != null ? Instant.parse(ts) : null));
+                                ts != null ? Instant.parse(ts) : null, rs.getBoolean("local_article")));
                     }
                 }
             }

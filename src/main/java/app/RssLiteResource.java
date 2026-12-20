@@ -78,7 +78,7 @@ public class RssLiteResource {
             @PathVariable(required = false) String routePath,
             @RequestParam(required = false) String format,
             @RequestParam(required = false) String limit) {
-        String path = normalizePath(routePath);
+        String path = runtime.routeConfigStore().canonicalPath(normalizePath(routePath));
         // Open the daily reader by default; keep the legacy administration shortcut.
         if ("/".equals(path) || "/admin".equals(path)) {
             return ResponseEntity.status(HttpStatus.FOUND)

@@ -49,6 +49,11 @@ public class AppRuntime {
         this.routeRegistry = new RouteRegistry(BuiltInRoutes.create(defaultFetchClient, feedStore, objectMapper,
                 cacheService, credentialConfigStore));
         this.routeConfigStore = new RouteConfigStore(configPath(), objectMapper);
+        for (String path : routeRegistry.paths()) {
+            if (path.startsWith("/trending/")) {
+                routeConfigStore.renameSource("/newsnow/" + path.substring("/trending/".length()), path);
+            }
+        }
     }
 
     public AppRuntime(ObjectMapper objectMapper) {

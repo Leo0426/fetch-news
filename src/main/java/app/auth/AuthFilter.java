@@ -154,7 +154,8 @@ public class AuthFilter extends OncePerRequestFilter {
         if (path.equals("/index") || path.startsWith("/index/")) return Access.ADMIN;
         // Radar runs spend AI budget for everyone; only admins may start or resume them.
         if (path.startsWith("/reader/radar/runs") && !isSafe(method)) return Access.ADMIN;
-        if (path.equals("/reader") || path.startsWith("/reader/")
+        if (path.equals("/hot") || path.startsWith("/hot/")
+                || path.equals("/reader") || path.startsWith("/reader/")
                 || path.equals("/account") || path.startsWith("/account/")) {
             return Access.READER;
         }
@@ -232,6 +233,12 @@ public class AuthFilter extends OncePerRequestFilter {
                                  String path, Access access) throws IOException {
         String target = path + (request.getQueryString() == null ? "" : "?" + request.getQueryString());
         String login = "/login?next=" + URLEncoder.encode(target, StandardCharsets.UTF_8);
+        if (path.startsWith("/hot/")) {
+            response.setStatus(401);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"error\":\"unauthorized\"}");
+            return;
+        }
         if (request.getHeader("HX-Request") != null) {
             response.setHeader("HX-Redirect", login);
             response.sendError(401, "请先登录");

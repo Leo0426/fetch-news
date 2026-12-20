@@ -105,6 +105,11 @@ public record RouteConfig(
         category     = (category     == null || category.isBlank())     ? null : category.strip();
     }
 
+    public RouteConfig withPaths(String exposed, String source) {
+        return new RouteConfig(exposed, source, enabled, routeCacheTtlSeconds, detailCacheTtlSeconds,
+                scheduleMinutes, scheduleCron, feedUrl, alias, autoSummary, category);
+    }
+
     public RouteConfig withEnabled(boolean value) {
         return new RouteConfig(path, sourcePath, value, routeCacheTtlSeconds, detailCacheTtlSeconds,
                 scheduleMinutes, scheduleCron, feedUrl, alias, autoSummary, category);

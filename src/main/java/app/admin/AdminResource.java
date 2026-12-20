@@ -5,6 +5,7 @@ import app.core.RouteConfig;
 import app.core.RouteError;
 import app.core.RouteException;
 import app.fetch.FetchScheduler;
+import app.routes.hot.HotRoute;
 import app.store.FeedRefreshState;
 import app.store.FeedStore;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -185,6 +186,13 @@ public class AdminResource {
                                               @RequestParam(required = false) String category) {
         RouteConfig cur = runtime.routeConfigStore().get(path);
         if (runtime.isTemplate(cur)) return templateRouteRejected();
+        if (!cur.enabled() && cur.sourcePath().startsWith("/trending/")) {
+            try {
+                validateSourceRoute(cur.withEnabled(true));
+            } catch (RouteException e) {
+                return ResponseEntity.badRequest().contentType(MediaType.TEXT_PLAIN).body(e.getMessage());
+            }
+        }
         runtime.routeConfigStore().save(cur.withEnabled(!cur.enabled()));
         if (category != null && !category.isBlank()) {
             return ResponseEntity.ok(templates.categorySection(routes(), category));
@@ -333,8 +341,16 @@ public class AdminResource {
     }
 
     private void validateSourceRoute(RouteConfig config) {
+        if (!runtime.routeConfigStore().canonicalPath(config.path()).equals(config.path())) {
+            throw new RouteException(RouteError.INVALID_PARAMETER, "旧榜单地址只用于读取，请使用新订阅地址");
+        }
         if (!runtime.routeRegistry().paths().contains(config.sourcePath())) {
             throw new RouteException(RouteError.ROUTE_NOT_FOUND);
+        }
+        if (config.enabled() && config.sourcePath().startsWith("/trending/")
+                && runtime.resolveRoute(config.path(), config.sourcePath()).handler() instanceof HotRoute hot
+                && hot.externalOnly()) {
+            throw new RouteException(RouteError.INVALID_PARAMETER, hot.detail());
         }
     }
 

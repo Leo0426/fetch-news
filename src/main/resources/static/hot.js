@@ -58,14 +58,14 @@
         const id = source.id;
         const anchor = document.createElement('a');
         anchor.href = '/hot?source=' + id;
-        anchor.textContent = source.title;
+        anchor.textContent = source.title + (source.externalOnly ? ' · 仅原站' : '');
         anchor.onclick = event => {
           if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
           event.preventDefault();
           navigate(id);
         };
         section.append(anchor);
-        const option = new Option(source.title, id);
+        const option = new Option(anchor.textContent, id);
         group.append(option);
         sources.set(id, { ...source, anchor, option, category });
       }
@@ -182,7 +182,7 @@
     restore?.focus({ preventScroll: true });
     const time = localTime(board.updatedAt);
     const external = !count && board.error && !home.hidden;
-    current.anchor.textContent = current.title + (external ? ' · 暂无数据' : '');
+    current.anchor.textContent = current.title + (current.externalOnly ? ' · 仅原站' : external ? ' · 暂无数据' : '');
     current.option.textContent = current.anchor.textContent;
     info.textContent = [current.category, count + ' 条', time && time + ' 更新'].filter(Boolean).join(' · ');
     const messages = [board.stale && '当前显示缓存榜单。', board.error];

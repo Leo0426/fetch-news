@@ -11,7 +11,16 @@ public record BookmarkedItem(
         String link,
         String title,
         String routePath,
-        Instant bookmarkedAt) {
+        Instant bookmarkedAt,
+        boolean localArticle) {
+
+    public BookmarkedItem(String link, String title, String routePath, Instant bookmarkedAt) {
+        this(link, title, routePath, bookmarkedAt, true);
+    }
+
+    public boolean showReaderLink() {
+        return localArticle || routePath == null || !routePath.startsWith("/trending/");
+    }
 
     public String formattedAge() {
         if (bookmarkedAt == null) return "—";

@@ -66,9 +66,17 @@ public class ReaderTemplateRenderer {
         return ctx;
     }
 
+    public String hotPage() {
+        return engine.process("reader/hot", readerContext());
+    }
+
     private Map<String, String> sourceLabels() {
         Map<String, String> labels = new LinkedHashMap<>();
+        var descriptions = runtime.routeRegistry().descriptions();
         for (RouteConfig config : runtime.routeConfigStore().list(runtime.routeRegistry().paths())) {
+            if (config.path().startsWith("/trending/")) {
+                labels.put(config.path(), descriptions.get(config.path()));
+            }
             if (config.alias() != null && !config.alias().isBlank()) {
                 labels.put(config.path(), config.alias());
             }

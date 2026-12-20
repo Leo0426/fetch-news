@@ -7,6 +7,7 @@ import app.core.RouteError;
 import app.core.RouteException;
 import app.fetch.FetchProgress;
 import app.fetch.FetchScheduler;
+import app.routes.hot.HotRoute;
 import app.store.FeedRefreshState;
 import app.store.FeedStore;
 import app.store.FetchLogEntry;
@@ -130,12 +131,15 @@ public class SubscriptionService {
             Route route = metadata(config);
             description = Objects.requireNonNullElse(route.description(), config.sourcePath());
             if (config.alias() == null) name = description.split(" · | — ", 2)[0];
+            if (route.handler() instanceof HotRoute hot) description = hot.detail();
             if (config.sourcePath().equals("/rss")) description = "自定义 RSS / Atom 订阅";
             category = Objects.requireNonNullElse(runtime.categoryOf(config), "自定义");
             if (route.path().contains(":")) description = "已配置的" + category + "订阅，可在高级设置中调整来源。";
             recommended = recommendation(route);
             if (feedStore != null) articles = feedStore.items().countItems(config.path());
-            status = status(config);
+            status = route.handler() instanceof HotRoute hot && hot.externalOnly()
+                    ? new Status("external", "仅可前往原站", "暂不提供自动订阅。", null, false)
+                    : status(config);
         } catch (RouteException | IllegalArgumentException e) {
             status = new Status("error", "请检查来源配置", e.getMessage(), null, false);
         } catch (SQLException e) {
@@ -207,6 +211,9 @@ public class SubscriptionService {
     }
 
     private void validateFeed(RouteConfig config) {
+        if (metadata(config).handler() instanceof HotRoute hot && hot.externalOnly()) {
+            throw new IllegalArgumentException(hot.detail());
+        }
         runtime.rssFeedUrl(config);
     }
 
