@@ -35,7 +35,9 @@ public class RouteConfigStore {
     // Rewrite only registered sources, preserving custom mount names and explicit new configurations.
     public synchronized void renameSource(String oldPath, String newPath) {
         RouteConfig old = configs.get(oldPath);
-        if (old == null || old.sourcePath().equals(oldPath)) {
+        RouteConfig current = configs.get(newPath);
+        if ((old == null || old.sourcePath().equals(oldPath))
+                && (current == null || current.sourcePath().equals(newPath))) {
             legacyPaths.put(oldPath, newPath);
             if (old != null) {
                 configs.remove(oldPath);

@@ -55,6 +55,9 @@ class HotBoardsTest {
         assertEquals(items, stale.items());
         assertThrows(RouteException.class, () -> route.handle(null));
         assertEquals(2, calls.get());
+        when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(21590));
+        assertEquals(items, route.board().items());
+        assertEquals(3, calls.get());
         when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(21600));
         assertNull(route.cachedItem("https://example.org/a"));
         assertTrue(route.board().items().isEmpty());

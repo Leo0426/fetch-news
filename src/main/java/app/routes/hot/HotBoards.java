@@ -61,7 +61,13 @@ public final class HotBoards {
     Result load(String id) {
         var slot = slots.computeIfAbsent(id, ignored -> new Slot());
         synchronized (slot) {
-            if (slot.next.isAfter(clock.instant())) return slot.result;
+            Instant now = clock.instant();
+            if (slot.next.isAfter(now)) {
+                if (slot.result.updatedAt() != null && !slot.result.usable(now)) {
+                    slot.result = new Result(List.of(), null, slot.result.failure(), slot.result.error());
+                }
+                return slot.result;
+            }
             if (!permits.tryAcquire()) {
                 return failed(slot, RouteError.UPSTREAM_REQUEST_FAILED, "其他榜单正在刷新，请稍后重试", Duration.ZERO);
             }

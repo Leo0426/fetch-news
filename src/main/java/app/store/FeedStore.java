@@ -354,14 +354,15 @@ public class FeedStore implements Closeable {
      */
     public synchronized List<FeedItem> loadItems(String routePath) throws SQLException {
         List<FeedItem> result = new ArrayList<>();
+        var paths = items.filter(routePath, false);
         try (PreparedStatement ps = conn.prepareStatement("""
                 SELECT item_link,title,description,author,pub_date,categories,image
                 FROM feed_items
-                WHERE route_path=?
+                WHERE route_path %s
                 ORDER BY last_seen_at DESC
                 LIMIT 50
-                """)) {
-            ps.setString(1, routePath);
+                """.formatted(paths.predicate()))) {
+            paths.bind(ps);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     String pubDateStr = rs.getString("pub_date");

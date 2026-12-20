@@ -10,6 +10,9 @@
   const refresh = byId('refresh');
   const home = byId('home');
   const interval = 300000;
+  const maxAge = 6 * 60 * 60 * 1000;
+  let expiresAt = 0;
+  let expiryTimer;
   const featured = ['baidu', 'toutiao', 'zhihu', 'weibo', 'douyin', 'hackernews', 'v2ex-share'];
   const dateFormat = new Intl.DateTimeFormat('zh-CN', {
     month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'
@@ -107,6 +110,8 @@
         current.anchor.offsetTop + current.anchor.offsetHeight > sidebar.scrollTop + sidebar.clientHeight) {
       sidebar.scrollTop = current.anchor.offsetTop - sidebar.clientHeight / 3;
     }
+    clearTimeout(expiryTimer);
+    expiresAt = 0;
     list.replaceChildren();
     byId('title').textContent = source.title;
     document.title = source.title + ' · 热点榜单';
@@ -117,7 +122,7 @@
   }
 
   function mark(button, value) {
-    const action = value ? '取消收藏' : '收藏';
+    const action = value ? '从我的收藏夹移除' : '加入我的收藏夹';
     button.setAttribute('aria-pressed', String(value));
     button.title = action;
     button.setAttribute('aria-label', action + '：' + button.previousElementSibling.firstElementChild.textContent);
@@ -137,7 +142,7 @@
       for (const row of list.querySelectorAll('button')) {
         if (row.dataset.link === link) mark(row, bookmarked);
       }
-      FetchNewsUI.notify(bookmarked ? '已加入收藏夹' : '已取消收藏');
+      FetchNewsUI.notify(bookmarked ? '已加入阅读器收藏夹' : '已从阅读器收藏夹移除');
     } catch (error) {
       FetchNewsUI.notify(error.message?.startsWith('榜单') || error.message?.startsWith('登录')
         ? error.message : '收藏状态未确认，请刷新后重试。', 'error');
@@ -152,6 +157,19 @@
   function localTime(value) {
     const date = new Date(value);
     return value && Number.isFinite(date.getTime()) ? dateFormat.format(date) : '';
+  }
+
+  function expireRows() {
+    clearTimeout(expiryTimer);
+    if (!list.children.length) return;
+    const remaining = expiresAt - Date.now();
+    if (remaining > 0) {
+      expiryTimer = setTimeout(expireRows, Math.min(remaining, maxAge));
+      return;
+    }
+    list.replaceChildren();
+    info.textContent = '';
+    note.textContent = '榜单已过期，请稍后刷新。';
   }
 
   function render(board) {
@@ -189,6 +207,8 @@
     if (!count && !board.error) messages.push('暂无可用数据，请稍后刷新。');
     else if (count < board.items.length) messages.push('已略过无效条目。');
     note.textContent = messages.filter(Boolean).join(' ');
+    expiresAt = Date.parse(board.updatedAt) + maxAge;
+    expireRows();
   }
 
   async function load() {
@@ -214,6 +234,7 @@
       render(board);
     } catch (error) {
       if (controller.signal.aborted) return;
+      expireRows();
       if (!list.children.length) info.textContent = '';
       note.textContent = error.message?.startsWith('登录') ? error.message : list.children.length
         ? '刷新失败，当前显示上次加载的榜单。' : '暂时无法加载，请稍后刷新。';
@@ -240,6 +261,9 @@
   select.onchange = () => navigate(select.value);
   window.addEventListener('popstate', load);
   window.addEventListener('pageshow', event => { if (event.persisted) load(); });
-  document.addEventListener('visibilitychange', schedule);
+  document.addEventListener('visibilitychange', () => {
+    expireRows();
+    schedule();
+  });
   load();
 })();

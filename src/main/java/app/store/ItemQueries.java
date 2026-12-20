@@ -22,6 +22,34 @@ import org.jsoup.Jsoup;
  */
 public final class ItemQueries {
     private final FeedStore store;
+    private Map<String, String> previousPaths = Map.of();
+
+    // A link keeps its first route forever. Read both keys without rewriting articles or touching mount aliases.
+    public void setPreviousPaths(Map<String, String> paths) {
+        synchronized (store) {
+            previousPaths = Map.copyOf(paths);
+        }
+    }
+
+    record PathFilter(String value, String previous, boolean pattern) {
+        String predicate() {
+            if (pattern) return "LIKE ?";
+            return previous == null ? "= ?" : "IN (?, ?)";
+        }
+
+        int bind(PreparedStatement statement) throws SQLException {
+            statement.setString(1, value);
+            if (previous == null) return 2;
+            statement.setString(2, previous);
+            return 3;
+        }
+    }
+
+    PathFilter filter(String path, boolean allowPattern) {
+        String value = allowPattern ? path.replaceAll("/:[^/]+", "/%") : path;
+        boolean pattern = !value.equals(path);
+        return new PathFilter(value, pattern ? null : previousPaths.get(path), pattern);
+    }
 
     ItemQueries(FeedStore store) {
         this.store = store;
@@ -139,13 +167,10 @@ public final class ItemQueries {
      */
     public int countItems(String routePath) throws SQLException {
         synchronized (store) {
-            String likePattern = routePath.replaceAll("/:[^/]+", "/%");
-            boolean exact = likePattern.equals(routePath);
-            String sql = exact
-                    ? "SELECT COUNT(*) FROM feed_items WHERE route_path=?"
-                    : "SELECT COUNT(*) FROM feed_items WHERE route_path LIKE ?";
+            PathFilter paths = filter(routePath, true);
+            String sql = "SELECT COUNT(*) FROM feed_items WHERE route_path " + paths.predicate();
             try (PreparedStatement ps = store.conn.prepareStatement(sql)) {
-                ps.setString(1, exact ? routePath : likePattern);
+                paths.bind(ps);
                 try (ResultSet rs = ps.executeQuery()) {
                     return rs.next() ? rs.getInt(1) : 0;
                 }
@@ -159,15 +184,14 @@ public final class ItemQueries {
      */
     public List<StoredItem> browseItems(String routePath, int offset, int limit) throws SQLException {
         synchronized (store) {
-            String likePattern = routePath.replaceAll("/:[^/]+", "/%");
-            boolean exact = likePattern.equals(routePath);
-            String sql = FeedStore.selectItems("FROM feed_items WHERE route_path " + (exact ? "= ?" : "LIKE ?")
+            PathFilter paths = filter(routePath, true);
+            String sql = FeedStore.selectItems("FROM feed_items WHERE route_path " + paths.predicate()
                     + " ORDER BY first_seen_at DESC LIMIT ? OFFSET ?");
             List<StoredItem> result = new ArrayList<>();
             try (PreparedStatement ps = store.conn.prepareStatement(sql)) {
-                ps.setString(1, exact ? routePath : likePattern);
-                ps.setInt(2, limit);
-                ps.setInt(3, offset);
+                int next = paths.bind(ps);
+                ps.setInt(next, limit);
+                ps.setInt(next + 1, offset);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) result.add(FeedStore.readStoredItem(rs));
                 }

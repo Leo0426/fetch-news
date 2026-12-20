@@ -18,6 +18,7 @@ import app.store.FeedStore;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,11 +50,18 @@ public class AppRuntime {
         this.routeRegistry = new RouteRegistry(BuiltInRoutes.create(defaultFetchClient, feedStore, objectMapper,
                 cacheService, credentialConfigStore));
         this.routeConfigStore = new RouteConfigStore(configPath(), objectMapper);
+        registerRankingPaths(feedStore);
+    }
+
+    void registerRankingPaths(FeedStore store) {
+        Map<String, String> previous = new HashMap<>();
         for (String path : routeRegistry.paths()) {
-            if (path.startsWith("/trending/")) {
-                routeConfigStore.renameSource("/newsnow/" + path.substring("/trending/".length()), path);
-            }
+            if (!path.startsWith("/trending/")) continue;
+            String old = "/newsnow/" + path.substring("/trending/".length());
+            routeConfigStore.renameSource(old, path);
+            if (routeConfigStore.canonicalPath(old).equals(path)) previous.put(path, old);
         }
+        if (store != null) store.items().setPreviousPaths(previous);
     }
 
     public AppRuntime(ObjectMapper objectMapper) {

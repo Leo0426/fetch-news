@@ -9,6 +9,7 @@ import app.core.RouteConfig;
 import app.core.RouteContext;
 import app.core.RouteMatch;
 import app.feishu.FeishuPusher;
+import app.routes.hot.HotRoute;
 import app.store.FeedRefreshState;
 import app.store.FeedStore;
 import app.store.FetchLogEntry;
@@ -114,7 +115,7 @@ public class FetchScheduler {
         for (RouteConfig config : routes) categoryByPath.put(config.path(), runtime.categoryOf(config));
 
         for (RouteConfig config : routes) {
-            if (!config.enabled() || !config.hasSchedule()) continue;
+            if (!config.enabled() || !config.hasSchedule() || externalOnly(config)) continue;
             if (isDue(config, now)) {
                 submit(config);
             }
@@ -177,7 +178,14 @@ public class FetchScheduler {
         if (started != null) execute(started);
     }
 
+    private boolean externalOnly(RouteConfig config) {
+        if (!config.sourcePath().startsWith("/trending/")) return false;
+        return runtime.routeRegistry().routes().stream().anyMatch(route -> route.path().equals(config.sourcePath())
+                && route.handler() instanceof HotRoute hot && hot.externalOnly());
+    }
+
     private FetchProgress begin(RouteConfig config) {
+        if (externalOnly(config)) return null;
         FetchProgress started = new FetchProgress(config, FetchProgress.State.RUNNING, Instant.now(),
                 null, 0, 0, null, null);
         FetchProgress accepted = progressByPath.compute(config.path(), (path, previous) ->
