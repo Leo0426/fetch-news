@@ -296,7 +296,8 @@ class RssLiteResourceTest {
             var navigation = Jsoup.parse(html).selectFirst("nav[aria-label=阅读导航]");
             assertNotNull(navigation);
             assertEquals(List.of(path), navigation.select("a[aria-current=page]").eachAttr("href"));
-            assertEquals(5, navigation.select(".reader-destinations a").size());
+            assertEquals(6, navigation.select(".reader-destinations a").size());
+            assertEquals("热点榜单", navigation.select("a[href=/hot]").text());
         }
     }
 

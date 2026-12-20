@@ -49,7 +49,7 @@ html:not([data-theme]) .theme-control { display: none; }
     opacity: 0;
   }
 }
-@media (max-width: 800px) {
+@media (max-width: 1080px) {
   .reader-nav-actions { grid-area: 1 / 2; }
   .reader-nav { grid-template-columns: auto minmax(0, 1fr); }
 }
@@ -63,4 +63,8 @@ html:not([data-theme]) .theme-control { display: none; }
 }
 @media (pointer: coarse) {
   .theme-control select { min-height: 42px; }
+}
+@media (max-width: 355px) {
+  .reader-brand img { display: none; }
+  .reader-nav .reader-brand { font-size: 20px; }
 }

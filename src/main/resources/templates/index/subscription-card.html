@@ -23,6 +23,9 @@
   </div>
 
   <div class="subscription-saved">
+    <a th:if="${#strings.startsWith(source.path(), '/newsnow/')}" class="subscription-read"
+       th:href="|/hot?source=${#uris.escapeQueryParam(#strings.substringAfter(source.path(), '/newsnow/'))}|"
+       th:attr="aria-label=|查看${source.name()}榜单|">查看榜单 →</a>
     <a th:if="${source.articleCount() > 0}" class="subscription-read"
        th:href="|/index#subscription-items=${#uris.escapeQueryParam(source.path())}|"
        th:attr="aria-label=|查看${source.name()}已保存的 ${source.articleCount()} 篇文章|">

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/theme.js"></script>
+  <title>热点榜单 · fetch-news</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/admin.css">
+  <link rel="stylesheet" href="/admin-controls.css">
+  <link rel="stylesheet" href="/admin-views.css">
+  <link rel="stylesheet" href="/reader.css">
+  <link rel="stylesheet" href="/briefing.css">
+  <link rel="stylesheet" href="/ui-controls.css">
+  <link rel="stylesheet" href="/theme-control.css">
+  <link rel="stylesheet" href="/hot.css">
+  <script defer src="/ui.js"></script>
+  <script defer src="/hot.js"></script>
+</head>
+<body class="reader-page">
+<a class="skip-link" href="#hot-board">跳到当前榜单</a>
+<main class="bm-wrap">
+  <nav th:replace="~{reader/navigation :: bar('hot')}"></nav>
+  <header class="hot-head">
+    <h1 class="bm-title">热点榜单</h1>
+    <span>每 5 分钟自动刷新</span>
+    <button id="hot-refresh" class="btn" type="button">
+      <svg th:replace="~{shared/icons :: icon('refresh')}"></svg>刷新
+    </button>
+  </header>
+  <noscript>请启用 JavaScript 以加载榜单。</noscript>
+  <div class="hot-layout">
+    <nav aria-label="切换榜单" id="hot-platforms">
+      <input class="ui-control" type="search" placeholder="查找平台" aria-label="查找平台" id="hot-search">
+      <div id="hot-sources"></div>
+      <p id="hot-none" hidden>没有匹配的平台</p>
+    </nav>
+    <select id="hot-select" class="ui-control" aria-label="切换榜单" disabled></select>
+    <section id="hot-board" tabindex="-1" aria-label="当前榜单">
+      <header>
+        <div>
+          <h2 id="hot-title"></h2>
+          <p id="hot-info" role="status"></p>
+        </div>
+        <a id="hot-home" target="_blank" rel="noopener noreferrer" hidden>访问官网 ↗</a>
+      </header>
+      <p id="hot-note" role="alert"></p>
+      <ol id="hot-items"></ol>
+    </section>
+  </div>
+</main>
+<template id="hot-row">
+  <li>
+    <span class="hot-rank" aria-hidden="true"></span>
+    <a target="_blank" rel="noopener noreferrer"><bdi></bdi><small></small></a>
+    <button type="button"><svg th:replace="~{shared/icons :: icon('bookmark')}"></svg></button>
+  </li>
+</template>
+</body>
+</html>
