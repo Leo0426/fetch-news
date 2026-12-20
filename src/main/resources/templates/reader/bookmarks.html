@@ -39,7 +39,7 @@
   <section id="bookmark-content" tabindex="-1" aria-label="已收藏文章">
   <div id="bookmark-empty" th:hidden="${not #lists.isEmpty(items)}" class="bm-empty">
     <strong>值得留下的文章，会在这里等你</strong>
-    <p>在速览中点击书签图标，即可随时回来继续阅读。</p>
+    <p>在速览或热点榜单中点击书签图标，即可随时回来继续阅读。</p>
     <div class="reader-source-empty-actions">
       <a href="/reader" class="reader-empty-action">去速览发现内容 →</a>
       <a th:if="${viewer == null or viewer.admin()}" href="/index#subscriptions" class="reader-empty-action">选择订阅来源</a>
@@ -60,7 +60,7 @@
         <span class="bm-date" th:text="${item.formattedAge()}">收藏时间</span>
         <span class="bm-date" data-bookmark-read-state role="status" aria-live="polite"
               th:text="${readStateAvailable ? (#lists.contains(readLinks, item.link()) ? '已读' : '未读') : '状态待确认'}">未读</span>
-        <a class="reader-article-link" th:href="${'/reader/article?link=' + #uris.escapeQueryParam(item.link())}" th:data-article-title="${item.title()}" data-article-link>站内阅读</a>
+        <a th:if="${item.localArticle()}" class="reader-article-link" th:href="${'/reader/article?link=' + #uris.escapeQueryParam(item.link())}" th:data-article-title="${item.title()}" data-article-link>站内阅读</a>
         <form style="display:contents">
           <input type="hidden" name="link" th:value="${item.link()}">
           <button type="button" class="bm-remove"

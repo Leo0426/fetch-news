@@ -10,15 +10,10 @@
   const refresh = byId('refresh');
   const home = byId('home');
   const interval = 300000;
-  const groups = {
-    社会热点: 'zhihu weibo baidu douyin toutiao tieba kuaishou',
-    科技社区: 'hackernews github-trending-today v2ex-share 36kr-renqi sspai juejin coolapk producthunt nowcoder ' +
-      'freebuf chongbuluo-hot chongbuluo-latest',
-    新闻资讯: 'thepaper zaobao cankaoxiaoxi ifeng tencent-hot sputniknewscn',
-    财经市场: 'cls-hot cls-telegraph cls-depth jin10 xueqiu-hotstock gelonghui fastbull-express fastbull-news mktnews-flash',
-    影音体育: 'bilibili-hot-search bilibili-hot-video bilibili-ranking douban qqvideo-tv-hotsearch iqiyi-hot-ranklist ' +
-      'hupu dongqiudi'
-  };
+  const featured = ['baidu', 'toutiao', 'zhihu', 'weibo', 'douyin', 'hackernews', 'v2ex-share'];
+  const dateFormat = new Intl.DateTimeFormat('zh-CN', {
+    month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'
+  });
   let current;
   let request;
   let lastCheck = 0;
@@ -41,19 +36,26 @@
   }
 
   function buildMenu(data) {
-    const remaining = new Map(data.filter(s => /^[a-z0-9-]+$/.test(s.id)).map(s => [s.id, s]));
-    const categories = { ...groups, 其他: [...remaining.keys()].join(' ') };
-    for (const [category, ids] of Object.entries(categories)) {
+    const categories = new Map();
+    function order(source) {
+      const index = featured.indexOf(source.id);
+      return index < 0 ? featured.length : index;
+    }
+    for (const source of data.sort((a, b) => order(a) - order(b))) {
+      if (!/^[a-z0-9-]+$/.test(source.id)) continue;
+      const category = source.category || '其他';
+      if (!categories.has(category)) categories.set(category, []);
+      categories.get(category).push(source);
+    }
+    for (const [category, members] of categories) {
       const section = document.createElement('section');
       const heading = document.createElement('h3');
       heading.textContent = category;
       section.append(heading);
       const group = document.createElement('optgroup');
       group.label = category;
-      for (const id of ids.split(' ')) {
-        if (!remaining.has(id)) continue;
-        const source = remaining.get(id);
-        remaining.delete(id);
+      for (const source of members) {
+        const id = source.id;
         const anchor = document.createElement('a');
         anchor.href = '/hot?source=' + id;
         anchor.textContent = source.title;
@@ -63,8 +65,9 @@
           navigate(id);
         };
         section.append(anchor);
-        group.append(new Option(source.title, id));
-        sources.set(id, { ...source, anchor, category });
+        const option = new Option(source.title, id);
+        group.append(option);
+        sources.set(id, { ...source, anchor, option, category });
       }
       if (group.children.length) {
         sidebar.append(section);
@@ -146,6 +149,11 @@
     }
   }
 
+  function localTime(value) {
+    const date = new Date(value);
+    return value && Number.isFinite(date.getTime()) ? dateFormat.format(date) : '';
+  }
+
   function render(board) {
     const rows = document.createDocumentFragment();
     const focused = document.activeElement;
@@ -159,7 +167,8 @@
       const anchor = row.querySelector('a');
       anchor.href = url.href;
       anchor.querySelector('bdi').textContent = item.title;
-      anchor.querySelector('small').textContent = url.hostname.replace(/^www\./, '') + ' ↗';
+      const domain = url.hostname.replace(/^www\./, '') + ' ↗';
+      anchor.querySelector('small').textContent = [domain, localTime(item.publishedAt)].filter(Boolean).join(' · ');
       const button = row.querySelector('button');
       button.dataset.link = item.link;
       mark(button, request.changes.get(item.link) ?? item.bookmarked);
@@ -171,9 +180,10 @@
     const count = rows.childElementCount;
     list.replaceChildren(rows);
     restore?.focus({ preventScroll: true });
-    const date = new Date(board.updatedAt);
-    const time = board.updatedAt && Number.isFinite(date.getTime())
-      ? date.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    const time = localTime(board.updatedAt);
+    const external = !count && board.error && !home.hidden;
+    current.anchor.textContent = current.title + (external ? ' · 暂无数据' : '');
+    current.option.textContent = current.anchor.textContent;
     info.textContent = [current.category, count + ' 条', time && time + ' 更新'].filter(Boolean).join(' · ');
     const messages = [board.stale && '当前显示缓存榜单。', board.error];
     if (!count && !board.error) messages.push('暂无可用数据，请稍后刷新。');
