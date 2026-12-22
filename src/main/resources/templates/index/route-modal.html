@@ -76,12 +76,10 @@
                  placeholder="0"
                  th:value="${isNew} ? 0 : ${selected.scheduleMinutes}"
                  th:readonly="${!isNew and !selected.isSchedulable()}">
-          <span class="field-hint"
-                th:if="${!isNew and !selected.isSchedulable()}">参数化路由不支持定时抓取</span>
-          <span class="field-hint"
-                th:if="${isNew or selected.isSchedulable()}"
-                th:text="${(!isNew and selected.scheduleCron != null)} ? '已被 Cron 表达式覆盖' : (${(isNew or selected.scheduleMinutes == 0)} ? '0 = 不启用' : '每 ' + ${selected.scheduleMinutes} + ' 分钟')"
-                th:class="${(!isNew and selected.scheduleMinutes > 0 and selected.scheduleCron == null)} ? 'field-hint ok' : 'field-hint'"></span>
+          <th:block th:if="${isNew or selected.isSchedulable()}">
+            <div th:replace="~{index/interval :: presets}"></div>
+            <span class="field-hint">0 关闭间隔更新，使用固定间隔请清空 Cron。</span>
+          </th:block>
         </div>
         <div class="field">
           <label class="field-label" for="modal-scheduleCron">Cron 表达式（优先）</label>
@@ -138,44 +136,11 @@
 
     </form>
 
-    <!-- Bilibili UID Cookie — shown inside modal-body for concrete /bilibili/followings/* routes -->
-    <div th:if="${cookieUid != null}"
-         style="margin-top:16px;border-top:1px solid var(--border-color);padding-top:14px;">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
-        <span style="background:#fb7299;color:#27121a;padding:1px 7px;border-radius:4px;font-size:11px;">B站</span>
-        <span style="font-size:13px;font-weight:600;">Bilibili Cookie</span>
-        <span style="font-size:12px;color:var(--text-secondary);">
-          UID <code th:text="${cookieUid}"></code> 专属凭据
-        </span>
-      </div>
-
-      <form hx-post="/index/credentials/uid-cookie"
-            hx-target="#cookie-save-result"
-            hx-swap="innerHTML">
-        <input type="hidden" name="uid" th:value="${cookieUid}">
-
-        <div class="field" style="margin-bottom:10px;">
-          <textarea class="ui-control" name="cookie" aria-label="Bilibili Cookie" rows="3" autocomplete="off"
-
-                    placeholder="完整 Cookie 字符串（动态路由）或 SESSDATA=xxx（视频/专栏路由）"
-                    th:text="${cookieStored}"></textarea>
-          <span class="field-hint">
-            获取方式：打开
-            <a th:href="'https://api.vc.bilibili.com/dynamic_svr/v1/dynamic_svr/dynamic_new?uid=0&amp;type=8'"
-               target="_blank" style="color:var(--accent);">B站动态 API</a>
-            → DevTools → Network → dynamic_new → 复制 Cookie header
-          </span>
-        </div>
-
-        <div style="display:flex;align-items:center;gap:10px;">
-          <button class="btn primary" type="submit" style="font-size:12px;padding:5px 14px;">
-            保存 Cookie
-          </button>
-          <span id="cookie-save-result" style="font-size:12px;"></span>
-        </div>
-      </form>
-    </div>
-
+    <a th:if="${selected != null and #strings.startsWith(selected.sourcePath(), '/bilibili/')}"
+       class="btn" href="/index#credentials" @click="modal = false">
+      <span th:if="${cookieUid != null}" th:text="|UID ${cookieUid}|"></span>
+      B 站凭据管理 →
+    </a>
   </div>
 
   <!-- fetch log -->

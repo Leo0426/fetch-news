@@ -3,13 +3,13 @@
 
   const pages = {
     stats: ['/index/stats', '数据统计'],
-    subscriptions: ['/index/subscriptions', '订阅来源'],
+    subscriptions: ['/index/subscriptions', '订阅管理'],
     ai: ['/index/ai', 'AI 设置'],
     users: ['/index/users', '用户管理'],
-    credentials: ['/index/credentials', '凭据配置'],
+    credentials: ['/index/credentials', '凭据管理'],
     feishu: ['/index/feishu', '飞书推送'],
-    health: ['/index/health', 'Feed 健康'],
-    logs: ['/index/logs', '抓取日志']
+    health: ['/index/health', '运行诊断'],
+    logs: ['/index/logs', '运行诊断']
   };
   const activeRequests = new Set();
   const failedRequests = new WeakSet();
@@ -211,7 +211,7 @@
     if (xhr) failedRequests.add(xhr);
     if (recoverSummaryRequest(event)) return;
     if (recoverSubscriptionRequest(event)) return;
-    if (event.detail.elt?.closest('[data-ai-settings]') && xhr?.responseText) {
+    if (event.detail.elt?.closest('[data-ai-settings], [data-credentials]') && xhr?.responseText) {
       const error = new DOMParser().parseFromString(xhr.responseText, 'text/html').querySelector('.form-msg.err');
       if (error?.textContent) { window.FetchNewsUI.notify(error.textContent, 'error'); return; }
     }
@@ -231,19 +231,6 @@
         if (this.activePage.startsWith('cat:')
             || ['items', 'subscription-items', 'subscriptions'].includes(this.activePage)) return '来源管理';
         return '系统设置';
-      },
-      routeQuery: '',
-      routeScope: 'all',
-      filterStats(directory, query, scope) {
-        const term = query.trim().toLowerCase();
-        let found = 0;
-        for (const row of directory.querySelectorAll('tr[data-route]')) {
-          const matches = row.dataset.route.toLowerCase().includes(term)
-            && (scope === 'all' || row.dataset[scope] === 'true');
-          row.hidden = !matches;
-          if (matches) found += 1;
-        }
-        return found;
       },
       sbOpen: false,
       isMobile: mobileQuery.matches,
@@ -289,8 +276,24 @@
         if (hash === 'main-content') return;
         let key = hash || 'stats';
         let page = Object.hasOwn(pages, key) ? pages[key] : null;
-        if (key === 'subscriptions' && this.activePage === 'subscription-items' && subscriptionFilters) {
+        const directory = document.getElementById('subscriptions-view');
+        if (directory && key !== 'subscriptions') {
+          const {q = '', category = '', filter = 'all', page} = directory.dataset;
+          const params = new URLSearchParams({q, category, filter});
+          if (page) params.set('page', page);
+          subscriptionFilters = params.toString();
+          history.replaceState({...history.state, subscriptionFilters}, '');
+        } else if (history.state?.subscriptionFilters) {
+          subscriptionFilters = history.state.subscriptionFilters;
+        }
+        if (key === 'subscriptions' && subscriptionFilters)
           page = [pages.subscriptions[0] + '?' + subscriptionFilters, pages.subscriptions[1]];
+        if (hash.startsWith('logs=')) {
+          try {
+            const q = decodeURIComponent(hash.slice(5));
+            key = 'logs';
+            page = ['/index/logs?' + new URLSearchParams({q}), pages.logs[1]];
+          } catch (_) { page = null; }
         }
         const fromSubscriptions = hash.startsWith('subscription-items=');
         if (hash.startsWith('items=') || fromSubscriptions) {
@@ -299,15 +302,6 @@
             if (path.startsWith('/')) {
               page = ['/index/items?' + new URLSearchParams({path}), '已存条目'];
               key = fromSubscriptions ? 'subscription-items' : 'items';
-              if (fromSubscriptions) {
-                const directory = document.getElementById('subscriptions-view');
-                subscriptionFilters = history.state?.subscriptionFilters || '';
-                if (directory) {
-                  const {q = '', category = '', filter = 'all'} = directory.dataset;
-                  subscriptionFilters = new URLSearchParams({q, category, filter}).toString();
-                  history.replaceState({...history.state, subscriptionFilters}, '');
-                }
-              }
             }
           } catch (_) {
             window.FetchNewsUI.notify('条目链接无效，已返回数据统计。', 'error');
@@ -316,9 +310,9 @@
         if (hash.startsWith('cat=')) {
           try {
             const category = decodeURIComponent(hash.slice(4));
-            if (category && Array.from(document.querySelectorAll('[data-cat]')).some(link => link.dataset.cat === category)) {
+            if (category && category.length <= 100) {
               key = 'cat:' + category;
-              page = ['/index/category?name=' + encodeURIComponent(category), category];
+              page = ['/index/category?name=' + encodeURIComponent(category), '高级配置 · ' + category];
             }
           } catch (_) {
             window.FetchNewsUI.notify('分类链接无效，已返回数据统计。', 'error');
@@ -431,6 +425,18 @@
             || (get && element.getAttribute('hx-get') === get)
             || (href && element.getAttribute('href') === href));
           (control || replacement.querySelector('.subscription-name')).focus({preventScroll: true});
+        }
+      }
+    }
+    if (event.detail.target?.id === 'subscriptions-view') {
+      const directory = document.getElementById('subscriptions-view');
+      if (directory) {
+        const {q, category, filter, page} = directory.dataset;
+        subscriptionFilters = new URLSearchParams({q, category, filter, page}).toString();
+        history.replaceState({...history.state, subscriptionFilters}, '');
+        if (event.detail.requestConfig?.elt?.closest('.subscription-pager')) {
+          directory.querySelector('.subscription-pager button:not(:disabled)')?.focus();
+          directory.scrollIntoView({block: 'start'});
         }
       }
     }

@@ -1,5 +1,6 @@
 <div class="logs-view" id="logs-view">
 
+  <nav th:replace="~{index/diagnostics :: tabs('logs')}"></nav>
   <!-- summary cards -->
   <div class="stats-row" style="margin-bottom:20px;">
     <div class="stat-card">
@@ -30,7 +31,7 @@
           class="ui-toolbar">
       <input class="ui-control rt-search"
              type="text"
-             name="q"
+             name="q" aria-label="按路由路径过滤"
              placeholder="按路由路径过滤…"
              th:value="${filter}"
              style="flex:1;max-width:360px">
@@ -40,7 +41,7 @@
          hx-get="/index/logs"
          hx-target="#main-content"
          hx-swap="innerHTML"
-         href="javascript:void(0)"
+         href="/index#logs"
          style="font-size:12px;color:var(--subtle);text-decoration:underline;">清除</a>
     </form>
   </div>
@@ -72,12 +73,8 @@
               th:text="${e.formattedTime()}">—</td>
 
           <td>
-            <span class="stats-path-link"
-                  style="cursor:pointer;"
-                  th:text="${e.routePath()}"
-                  th:hx-get="${'/index/logs?q=' + e.routePath()}"
-                  hx-target="#main-content"
-                  hx-swap="innerHTML">—</span>
+            <a class="stats-path-link" th:text="${e.routePath()}"
+               th:href="|/index#logs=${#uris.escapeQueryParam(e.routePath())}|">—</a>
           </td>
 
           <td>
@@ -115,29 +112,23 @@
 
     <button th:disabled="${page == 0}"
             th:class="${page == 0} ? 'btn-small disabled' : 'btn-small'"
-            hx-get="/index/logs"
-            hx-target="#main-content"
-            hx-swap="innerHTML"
-            th:hx-vals="${'{&quot;page&quot;:' + (page - 1) + (filter != null and !#strings.isEmpty(filter) ? ',&quot;q&quot;:&quot;' + filter + '&quot;' : '') + '}'}"
+            th:hx-get="|/index/logs?page=${page - 1}&amp;q=${#uris.escapeQueryParam(filter ?: '')}|"
+            hx-target="#main-content" hx-swap="innerHTML"
             >← 上一页</button>
 
     <th:block th:each="p : ${pageWindow}">
       <span th:if="${p == -1}" style="padding:4px 2px;color:var(--muted);">…</span>
       <button th:if="${p != -1}"
               th:class="${p == page} ? 'btn-small active' : 'btn-small'"
-              hx-get="/index/logs"
-              hx-target="#main-content"
-              hx-swap="innerHTML"
-              th:hx-vals="${'{&quot;page&quot;:' + p + (filter != null and !#strings.isEmpty(filter) ? ',&quot;q&quot;:&quot;' + filter + '&quot;' : '') + '}'}"
+              th:hx-get="|/index/logs?page=${p}&amp;q=${#uris.escapeQueryParam(filter ?: '')}|"
+            hx-target="#main-content" hx-swap="innerHTML"
               th:text="${p + 1}">1</button>
     </th:block>
 
     <button th:disabled="${page >= totalPages - 1}"
             th:class="${page >= totalPages - 1} ? 'btn-small disabled' : 'btn-small'"
-            hx-get="/index/logs"
-            hx-target="#main-content"
-            hx-swap="innerHTML"
-            th:hx-vals="${'{&quot;page&quot;:' + (page + 1) + (filter != null and !#strings.isEmpty(filter) ? ',&quot;q&quot;:&quot;' + filter + '&quot;' : '') + '}'}"
+            th:hx-get="|/index/logs?page=${page + 1}&amp;q=${#uris.escapeQueryParam(filter ?: '')}|"
+            hx-target="#main-content" hx-swap="innerHTML"
             >下一页 →</button>
   </div>
 

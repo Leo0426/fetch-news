@@ -41,6 +41,7 @@
       <div class="field">
         <label class="field-label" for="modal-scheduleMinutes">定时抓取（分钟）</label>
         <input class="ui-control" id="modal-scheduleMinutes" name="scheduleMinutes" type="number" min="0" step="1" value="0">
+        <div th:replace="~{index/interval :: presets}"></div>
         <span class="field-hint">0 = 不启用</span>
       </div>
 
@@ -126,6 +127,7 @@
       <div class="field">
         <label class="field-label" for="modal-scheduleMinutes">定时抓取（分钟）</label>
         <input class="ui-control" id="modal-scheduleMinutes" name="scheduleMinutes" type="number" min="0" step="1" value="0">
+        <div th:replace="~{index/interval :: presets}"></div>
         <span class="field-hint">0 = 不启用</span>
       </div>
 

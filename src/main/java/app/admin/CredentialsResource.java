@@ -9,12 +9,13 @@ import app.routes.bilibili.BilibiliCookieVerifier;
 import app.routes.twitter.TwitterCookieVerifier;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -59,18 +60,23 @@ public class CredentialsResource {
 
     @GetMapping
     public String page() {
-        return page(runtime.credentialConfigStore().getStored(), null);
+        var store = runtime.credentialConfigStore();
+        synchronized (store) {
+            return page(store.getStored(), null, store.revision());
+        }
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
-    public String save(@RequestParam(defaultValue = "") String bilibiliCookie,
-                       @RequestParam(defaultValue = "") String twitterCookie,
-                       @RequestParam(required = false) List<String> uidKey,
-                       @RequestParam(required = false) List<String> uidCookie,
-                       @RequestParam(required = false) List<String> uidName) {
-        CredentialConfig previous = runtime.credentialConfigStore().getStored();
-        CredentialConfig saved = runtime.credentialConfigStore().save(
-                form(bilibiliCookie, twitterCookie, uidKey, uidCookie, uidName));
+    public String save(@RequestParam MultiValueMap<String, String> fields) {
+        var store = runtime.credentialConfigStore();
+        CredentialConfig previous;
+        CredentialConfig saved;
+        String revision;
+        synchronized (store) {
+            previous = store.getStored();
+            saved = store.save(new CredentialForm(fields).merge(previous, store.revision()));
+            revision = store.revision();
+        }
         int refetched = 0;
         if (!saved.twitterCookie().isBlank() && !saved.twitterCookie().equals(previous.twitterCookie())) {
             refetched += refetch(TWITTER_SOURCES);
@@ -79,17 +85,17 @@ public class CredentialsResource {
                 || !saved.bilibiliUidCookies().equals(previous.bilibiliUidCookies())) {
             refetched += refetch(BILIBILI_SOURCES);
         }
-        return page(saved, refetched == 0 ? "已保存" : "已保存，正在重新抓取 " + refetched + " 个使用该凭据的订阅");
+        return page(saved, refetched == 0 ? "已保存" : "已保存，正在重新抓取 " + refetched + " 个使用该凭据的订阅", revision);
     }
 
     /** Checks the cookies currently in the form without saving them. */
     @PostMapping(value = "/verify", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
-    public String verify(@RequestParam(defaultValue = "") String bilibiliCookie,
-                         @RequestParam(defaultValue = "") String twitterCookie,
-                         @RequestParam(required = false) List<String> uidKey,
-                         @RequestParam(required = false) List<String> uidCookie,
-                         @RequestParam(required = false) List<String> uidName) {
-        CredentialConfig config = form(bilibiliCookie, twitterCookie, uidKey, uidCookie, uidName);
+    public String verify(@RequestParam MultiValueMap<String, String> fields) {
+        var store = runtime.credentialConfigStore();
+        CredentialConfig config;
+        synchronized (store) {
+            config = new CredentialForm(fields).merge(store.getStored(), store.revision());
+        }
         List<CredentialCheck> checks = new ArrayList<>();
         if (!config.twitterCookie().isBlank()) checks.add(twitterVerifier.verify(config.twitterCookie()));
         if (!config.bilibiliCookie().isBlank()) checks.add(bilibiliVerifier.verifyPublic(config.bilibiliCookie()));
@@ -100,16 +106,22 @@ public class CredentialsResource {
         return templates.process("index/credential-checks", context);
     }
 
-    /** Saves a single per-UID Bilibili cookie from the route modal. */
-    @PostMapping(value = "/uid-cookie", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
-    public String saveUidCookie(@RequestParam String uid, @RequestParam(defaultValue = "") String cookie) {
-        runtime.credentialConfigStore().putUidCookie(uid.strip(), cookie.strip());
-        refetch(BILIBILI_SOURCES);
-        return "<span class='form-msg ok'>Cookie 已保存</span>";
+    @PostMapping("/uid-cookie")
+    public ResponseEntity<String> retiredEditor() {
+        return ResponseEntity.status(410).body("请刷新页面并前往凭据管理。");
     }
 
-    private String page(CredentialConfig config, String message) {
+    @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})
+    public ResponseEntity<String> invalid(RuntimeException error) {
+        boolean failed = error instanceof IllegalStateException;
+        String message = failed ? "无法保存凭据，请检查配置文件。" : error.getMessage();
+        return ResponseEntity.status(failed ? 503 : 422)
+                .body("<p class='form-msg err' role='alert'>" + message + "</p>");
+    }
+
+    private String page(CredentialConfig config, String message, String revision) {
         Context context = new Context();
+        context.setVariable("revision", revision);
         context.setVariable("config", config);
         context.setVariable("message", message);
         return templates.process("index/credentials", context);
@@ -126,24 +138,5 @@ public class CredentialsResource {
             }
         }
         return count;
-    }
-
-    private static CredentialConfig form(String bilibiliCookie, String twitterCookie, List<String> uidKey,
-                                         List<String> uidCookie, List<String> uidName) {
-        Map<String, String> cookies = new LinkedHashMap<>();
-        Map<String, String> names = new LinkedHashMap<>();
-        if (uidKey != null && uidCookie != null) {
-            int len = Math.min(uidKey.size(), uidCookie.size());
-            for (int i = 0; i < len; i++) {
-                String uid = uidKey.get(i).strip();
-                String cookie = uidCookie.get(i).strip();
-                if (uid.isBlank() || cookie.isBlank()) continue;
-                cookies.put(uid, cookie);
-                if (uidName != null && i < uidName.size() && !uidName.get(i).isBlank()) {
-                    names.put(uid, uidName.get(i).strip());
-                }
-            }
-        }
-        return new CredentialConfig(bilibiliCookie.strip(), cookies, names, twitterCookie.strip());
     }
 }

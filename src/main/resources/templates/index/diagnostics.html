@@ -1,0 +1,6 @@
+<nav th:fragment="tabs(current)" class="console-links diagnostics" aria-label="运行诊断">
+  <a href="/index#health" @click="navigate($event, 'health')"
+     th:attr="aria-current=${current == 'health' ? 'page' : null}">健康概览</a>
+  <a href="/index#logs" @click="navigate($event, 'logs')"
+     th:attr="aria-current=${current == 'logs' ? 'page' : null}">抓取日志</a>
+</nav>

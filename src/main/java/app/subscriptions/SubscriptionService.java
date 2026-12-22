@@ -11,6 +11,8 @@ import app.routes.hot.HotRoute;
 import app.store.FeedRefreshState;
 import app.store.FeedStore;
 import app.store.FetchLogEntry;
+import app.store.FetchStateStore.History;
+import app.subscriptions.SubscriptionHistory.FeedKey;
 import app.subscriptions.SubscriptionPage.Source;
 import app.subscriptions.SubscriptionPage.Status;
 import java.net.URI;
@@ -19,10 +21,12 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -97,23 +101,42 @@ public class SubscriptionService {
     }
 
     public SubscriptionPage page(String q, String category, String filter) {
+        return page(q, category, filter, 0);
+    }
+
+    public SubscriptionPage page(String q, String category, String filter, int requestedPage) {
         String query = clean(q);
         String selectedCategory = clean(category);
-        String selectedFilter = List.of("subscribed", "attention").contains(clean(filter)) ? clean(filter) : "all";
-        List<Source> all = configurations().stream().filter(this::visible).map(this::source).toList();
+        String selectedFilter = List.of("subscribed", "attention", "enabled", "saved").contains(clean(filter))
+                ? clean(filter) : "all";
+        var configs = configurations();
+        var history = SubscriptionHistory.load(feedStore);
+        List<Source> all = configs.stream().filter(this::visible).map(c -> source(c, history)).toList();
         String search = query.toLowerCase(Locale.ROOT);
         List<Source> selected = all.stream()
                 .filter(source -> selectedCategory.isEmpty() || source.category().equals(selectedCategory))
-                .filter(source -> (source.name() + " " + source.description() + " " + source.path())
+                .filter(source -> (source.name() + " " + source.description() + " " + source.path()
+                        + " " + source.category())
                         .toLowerCase(Locale.ROOT).contains(search))
                 .filter(source -> switch (selectedFilter) {
+                    case "enabled" -> source.config().enabled();
+                    case "saved" -> source.articleCount() > 0;
                     case "subscribed" -> source.subscribed();
                     case "attention" -> (source.config().enabled() && !source.config().hasSchedule())
                             || List.of("error", "waiting", "unknown").contains(source.status().kind());
                     default -> true;
                 }).toList();
-        return new SubscriptionPage(selected, all.stream().map(Source::category).distinct().sorted().toList(),
-                query, selectedCategory, selectedFilter, all.size(), (int) all.stream().filter(Source::subscribed).count());
+        int size = 30;
+        int pages = Math.max(1, Math.ceilDiv(selected.size(), size));
+        int page = Math.clamp(requestedPage, 0, pages - 1);
+        var groups = configs.stream().collect(Collectors.groupingBy(runtime::categoryOf,
+                LinkedHashMap::new, Collectors.counting()));
+        var failing = all.stream().filter(source -> "error".equals(source.status().kind()))
+                .map(Source::category).collect(Collectors.toSet());
+        return new SubscriptionPage(selected.subList(page * size, Math.min(selected.size(), (page + 1) * size)),
+                all.stream().map(Source::category).distinct().sorted().toList(), query, selectedCategory, selectedFilter,
+                all.size(), (int) all.stream().filter(Source::subscribed).count(), page, pages, selected.size(),
+                groups, failing);
     }
 
     public Source source(String path) {
@@ -121,12 +144,17 @@ public class SubscriptionService {
     }
 
     private Source source(RouteConfig config) {
+        return source(config, null);
+    }
+
+    private Source source(RouteConfig config, SubscriptionHistory batch) {
         String name = config.displayName();
         String description = "自定义来源";
         String category = "自定义";
         int recommended = 60;
         Status status;
         int articles = 0;
+        String lastFetched = null;
         try {
             Route route = metadata(config);
             description = Objects.requireNonNullElse(route.description(), config.sourcePath());
@@ -136,20 +164,31 @@ public class SubscriptionService {
             category = Objects.requireNonNullElse(runtime.categoryOf(config), "自定义");
             if (route.path().contains(":")) description = "已配置的" + category + "订阅，可在高级设置中调整来源。";
             recommended = recommendation(route);
-            if (feedStore != null) articles = feedStore.items().countItems(config.path());
+            if (batch != null && batch.unavailable()) throw new SQLException();
+            String path = config.path();
+            History history = null;
+            if (batch != null) {
+                articles = batch.counts().getOrDefault(path, 0);
+                history = batch.histories().get(path);
+            } else if (feedStore != null) {
+                articles = feedStore.items().countItems(path);
+                history = new History(feedStore.fetchState().latestFetchLog(path),
+                        feedStore.fetchState().lastFetchedAt(path));
+            }
+            if (history != null) lastFetched = time(history.lastSuccess());
             status = route.handler() instanceof HotRoute hot && hot.externalOnly()
                     ? new Status("external", "仅可前往原站", "暂不提供自动订阅。", null, false)
-                    : status(config);
+                    : status(config, batch, history == null ? null : history.latest());
         } catch (RouteException | IllegalArgumentException e) {
             status = new Status("error", "请检查来源配置", e.getMessage(), null, false);
         } catch (SQLException e) {
             articles = -1;
             status = new Status("unknown", "暂时无法读取保存结果", "请刷新状态重试，或查看抓取日志。", null, false);
         }
-        return new Source(config.path(), name, description, category, config, recommended, status, articles);
+        return new Source(config.path(), name, description, category, config, recommended, status, articles, lastFetched);
     }
 
-    private Status status(RouteConfig config) throws SQLException {
+    private Status status(RouteConfig config, SubscriptionHistory batch, FetchLogEntry latest) throws SQLException {
         if (scheduler.busyWithDifferentSource(config.path()))
             return new Status("running", "正在结束旧来源的抓取…", "完成后可刷新当前来源，已修改的配置会用于下次抓取。", null, true);
         FetchProgress progress = scheduler.progress(config.path());
@@ -157,7 +196,8 @@ public class SubscriptionService {
             return new Status("running", "正在抓取内容…", "完成后会自动显示结果，也可以稍后回到此页查看。", time(progress.startedAt()), true);
         String feedUrl = runtime.rssFeedUrl(config);
         FeedRefreshState refresh = feedStore == null || feedUrl == null ? null
-                : feedStore.fetchState().loadFeedRefreshState(config.path(), feedUrl);
+                : batch == null ? feedStore.fetchState().loadFeedRefreshState(config.path(), feedUrl)
+                : batch.states().get(new FeedKey(config.path(), feedUrl));
         if (refresh != null && refresh.nextRetryAt() != null && refresh.nextRetryAt().isAfter(Instant.now()))
             return waiting(refresh.nextRetryAt(), refresh.lastError(), refresh.lastCheckedAt(), config);
         if (progress != null && progress.state() == FetchProgress.State.DEFERRED
@@ -165,7 +205,6 @@ public class SubscriptionService {
             return waiting(progress.retryAt(), progress.error(), progress.finishedAt(), config);
         if (refresh != null && refresh.lastError() != null)
             return new Status("error", "当前地址上次抓取失败", refresh.lastError(), time(refresh.lastCheckedAt()), false);
-        FetchLogEntry latest = feedStore == null ? null : feedStore.fetchState().latestFetchLog(config.path());
         if (progress != null && (progress.logId() < 0 || latest == null || latest.id() <= progress.logId())) {
             switch (progress.state()) {
                 case FAILED -> { return new Status("error", "抓取失败", progress.error(), time(progress.finishedAt()), false); }
@@ -201,7 +240,7 @@ public class SubscriptionService {
     }
 
     private boolean visible(RouteConfig config) {
-        return config.isSchedulable() && !(config.sourcePath().equals("/rss") && config.feedUrl() == null);
+        return !runtime.isTemplate(config) && !(config.sourcePath().equals("/rss") && config.feedUrl() == null);
     }
 
     private Route metadata(RouteConfig config) {

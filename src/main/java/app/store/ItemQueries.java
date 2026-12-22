@@ -22,7 +22,7 @@ import org.jsoup.Jsoup;
  */
 public final class ItemQueries {
     private final FeedStore store;
-    private Map<String, String> previousPaths = Map.of();
+    private volatile Map<String, String> previousPaths = Map.of();
 
     // A link keeps its first route forever. Read both keys without rewriting articles or touching mount aliases.
     public void setPreviousPaths(Map<String, String> paths) {
@@ -53,6 +53,31 @@ public final class ItemQueries {
 
     ItemQueries(FeedStore store) {
         this.store = store;
+    }
+
+    public boolean hasItems() throws SQLException {
+        return store.read(conn -> {
+            try (var query = conn.prepareStatement("SELECT 1 FROM feed_items LIMIT 1");
+                 var rows = query.executeQuery()) {
+                return rows.next();
+            }
+        });
+    }
+
+    public Map<String, Integer> articleCounts() throws SQLException {
+        var previous = previousPaths;
+        return store.read(conn -> {
+            Map<String, Integer> counts = new HashMap<>();
+            try (var query = conn.prepareStatement("SELECT route_path, COUNT(*) FROM feed_items GROUP BY route_path");
+                 var rows = query.executeQuery()) {
+                while (rows.next()) counts.put(rows.getString(1), rows.getInt(2));
+            }
+            var result = new HashMap<>(counts);
+            previous.forEach((path, old) -> {
+                if (!path.equals(old)) result.merge(path, counts.getOrDefault(old, 0), Integer::sum);
+            });
+            return result;
+        });
     }
 
     /**

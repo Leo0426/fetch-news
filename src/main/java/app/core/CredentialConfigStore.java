@@ -4,8 +4,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,6 +27,12 @@ public class CredentialConfigStore {
     private final Path filePath;
     private final ObjectMapper mapper;
     private volatile CredentialConfig current;
+    private String revision = UUID.randomUUID().toString();
+    private boolean loadFailed;
+
+    public synchronized String revision() {
+        return revision;
+    }
 
     public CredentialConfigStore(Path filePath, ObjectMapper mapper) {
         this.filePath = filePath;
@@ -72,29 +80,24 @@ public class CredentialConfigStore {
 
     // ── write ─────────────────────────────────────────────────────────────────
 
-    /** Saves a new config and returns it. */
-    public CredentialConfig save(CredentialConfig config) {
+    public synchronized CredentialConfig save(CredentialConfig config) {
+        if (loadFailed) throw new IllegalStateException("Credential file could not be loaded");
         try {
-            Files.createDirectories(filePath.getParent() != null
-                    ? filePath.getParent() : Path.of("."));
-            mapper.writeValue(filePath.toFile(), config);
+            Path parent = filePath.toAbsolutePath().getParent();
+            Files.createDirectories(parent);
+            Path temp = Files.createTempFile(parent, ".credentials-", ".tmp");
+            try {
+                mapper.writeValue(temp.toFile(), config);
+                Files.move(temp, filePath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(temp);
+            }
             current = config;
+            revision = UUID.randomUUID().toString();
+            return config;
         } catch (IOException e) {
-            log.warn("failed to save credential config to {}: {}", filePath, e.getMessage());
+            throw new IllegalStateException("Credential file could not be saved");
         }
-        return config;
-    }
-
-    /**
-     * Updates a single per-UID Bilibili cookie entry and persists the result.
-     * Pass a blank value to remove the entry.
-     */
-    public CredentialConfig putUidCookie(String uid, String cookie) {
-        var map = new HashMap<>(current.bilibiliUidCookies());
-        if (cookie == null || cookie.isBlank()) map.remove(uid);
-        else map.put(uid, cookie);
-        return save(new CredentialConfig(current.bilibiliCookie(), map,
-                current.bilibiliUidNames(), current.twitterCookie()));
     }
 
     // ── persistence ───────────────────────────────────────────────────────────
@@ -104,6 +107,7 @@ public class CredentialConfigStore {
         try {
             // Deserialize; Map<String,String> needs type handling
             var node = mapper.readTree(filePath.toFile());
+            if (node == null || !node.isObject()) throw new IOException();
             String bili = node.path("bilibiliCookie").asText("");
             String twit = node.path("twitterCookie").asText("");
             var uidMap   = new HashMap<String, String>();
@@ -114,7 +118,8 @@ public class CredentialConfigStore {
                     .forEachRemaining(e -> nameMap.put(e.getKey(), e.getValue().asText("")));
             return new CredentialConfig(bili, uidMap, nameMap, twit);
         } catch (IOException e) {
-            log.warn("failed to load credential config from {}: {}", filePath, e.getMessage());
+            loadFailed = true;
+            log.warn("Credential configuration unavailable, writes disabled");
             return CredentialConfig.defaults();
         }
     }

@@ -31,7 +31,7 @@ class HotPageTest {
         var config = new RouteConfig("/my-list", "/trending/baidu", false, 300, 1800);
         var status = new SubscriptionPage.Status("idle", "尚未订阅", "", "", false);
         context.setVariable("source", new SubscriptionPage.Source(config.path(), "百度热搜", "", "时事要闻",
-                config, 60, status, 0));
+                config, 60, status, 0, null));
         var page = Jsoup.parse(TestPages.engine().process("index/subscription-card", context));
         assertEquals("/hot?source=baidu", page.select("a.subscription-read").attr("href"));
         assertEquals(config.path(), page.select("form input[name=path]").val());

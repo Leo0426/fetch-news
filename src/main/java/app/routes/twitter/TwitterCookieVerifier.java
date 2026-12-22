@@ -37,9 +37,9 @@ public class TwitterCookieVerifier {
             }
             return CredentialCheck.ok(LABEL, "有效：已用该 Cookie 读取 @" + PROBE_ACCOUNT + " 的资料");
         } catch (RouteException e) {
-            return CredentialCheck.failed(LABEL, "X 拒绝了请求（" + e.getMessage() + "），Cookie 可能已过期或账号已登出");
+            return CredentialCheck.failed(LABEL, "X 拒绝了请求，Cookie 可能已过期或账号已登出");
         } catch (Exception e) {
-            return CredentialCheck.failed(LABEL, "无法完成验证：" + e.getMessage());
+            return CredentialCheck.failed(LABEL, "无法完成验证，请检查凭据和网络连接");
         }
     }
 

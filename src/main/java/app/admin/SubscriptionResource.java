@@ -29,9 +29,9 @@ public class SubscriptionResource {
 
     @GetMapping
     public String page(@RequestParam(required = false) String q, @RequestParam(required = false) String category,
-                       @RequestParam(required = false) String filter) {
+                       @RequestParam(required = false) String filter, @RequestParam(defaultValue = "0") int page) {
         Context context = new Context();
-        context.setVariable("page", subscriptions.page(q, category, filter));
+        context.setVariable("page", subscriptions.page(q, category, filter, page));
         return templates.process("index/subscriptions", context);
     }
 
@@ -49,7 +49,7 @@ public class SubscriptionResource {
                     .header("HX-Retarget", "#subscriptions-view")
                     .header("HX-Reswap", "outerHTML")
                     .header("HX-Trigger-After-Swap", "{\"subscriptionCreated\":{\"cardId\":\"" + source.cardId() + "\"}}")
-                    .body(page(source.name(), null, null));
+                    .body(page(source.name(), null, null, 0));
         } catch (IllegalArgumentException error) {
             return ResponseEntity.status(422).body(rssForm(name, feedUrl, error.getMessage()));
         } catch (RouteException error) {

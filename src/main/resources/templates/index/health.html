@@ -1,5 +1,6 @@
 <div class="health-view" id="health-view">
 
+  <nav th:replace="~{index/diagnostics :: tabs('health')}"></nav>
   <!-- summary cards -->
   <div class="stats-row" style="margin-bottom:20px;">
     <div class="stat-card">
@@ -99,7 +100,7 @@
           <td style="padding-left:20px;">
             <a th:if="${not #strings.contains(entry.key, ':')}"
                class="stats-path-link"
-               hx-get="/index/items"
+               href="/index#health" hx-get="/index/items"
                hx-target="#main-content"
                hx-swap="innerHTML"
                th:hx-vals="${'{&quot;path&quot;:&quot;' + entry.key + '&quot;}'}"
@@ -111,6 +112,8 @@
 
           <!-- status badge -->
           <td>
+            <a class="diagnostic-log" th:href="|/index#logs=${#uris.escapeQueryParam(entry.key)}|"
+               th:attr="aria-label=|查看 ${entry.key} 抓取日志|">日志</a>
             <span th:if="${!h.everFetched()}"
                   class="pill" style="background:var(--surface2);color:var(--subtle);">—</span>
             <span th:if="${h.everFetched() and h.healthy()}"

@@ -210,7 +210,6 @@ public class AdminResource {
     public ResponseEntity<String> fetchNow(@RequestParam String path, @RequestParam String category) {
         if (runtime.isTemplate(runtime.routeConfigStore().get(path))) return templateRouteRejected();
         fetchScheduler.triggerFetch(path);
-        templates.invalidateHealthCache();
         return ResponseEntity.ok(templates.categorySection(routes(), category));
     }
 
