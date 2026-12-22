@@ -12,12 +12,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Triage labels ({@code item_picks}) and readers' 准/不准 verdicts on them ({@code pick_feedback}).
  */
 public final class PickStore {
+    private static final int PRUNE_BATCH = 512;
     private final FeedStore store;
+    private long pruneCursor;
 
     PickStore(FeedStore store) {
         this.store = store;
@@ -45,6 +48,9 @@ public final class PickStore {
                 CREATE INDEX IF NOT EXISTS current_picks ON item_picks(category)
                 WHERE must_know_reason IS NOT NULL OR quality_reason IS NOT NULL""");
         s.execute("""
+                CREATE INDEX IF NOT EXISTS recent_picks ON item_picks(evaluated_at)
+                WHERE must_know_reason IS NOT NULL OR quality_reason IS NOT NULL""");
+        s.execute("""
                 CREATE TABLE IF NOT EXISTS pick_feedback (
                     user_id    INTEGER NOT NULL,
                     item_link  TEXT NOT NULL,
@@ -53,6 +59,69 @@ public final class PickStore {
                     created_at TEXT NOT NULL,
                     PRIMARY KEY (user_id, item_link, kind)
                 )""");
+    }
+
+    /** Walk a bounded rowid range per scan, including orphaned and unfinished batches. */
+    public void pruneInputs(Instant since) throws SQLException {
+        synchronized (store) {
+            long end;
+            boolean more;
+            try (PreparedStatement ps = store.conn.prepareStatement("""
+                    SELECT max(rowid), count(*) FROM (
+                        SELECT rowid FROM triage_inputs WHERE rowid > ? ORDER BY rowid LIMIT ?
+                    )
+                    """)) {
+                ps.setLong(1, pruneCursor);
+                ps.setInt(2, PRUNE_BATCH);
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    end = rs.getLong(1);
+                    more = rs.getInt(2) == PRUNE_BATCH;
+                }
+            }
+            if (end > pruneCursor) {
+                try (PreparedStatement ps = store.conn.prepareStatement("""
+                        DELETE FROM triage_inputs WHERE rowid > ? AND rowid <= ?
+                          AND NOT EXISTS (SELECT 1 FROM feed_items f
+                                          WHERE f.item_link = triage_inputs.item_link AND f.first_seen_at >= ?)
+                        """)) {
+                    ps.setLong(1, pruneCursor);
+                    ps.setLong(2, end);
+                    ps.setString(3, since.toString());
+                    ps.executeUpdate();
+                }
+            }
+            pruneCursor = more ? end : 0;
+        }
+    }
+
+    public void retireRegrouped(Instant since, Set<String> candidates, Function<String, String> categoryOf)
+            throws SQLException {
+        List<String> displaced = new ArrayList<>();
+        synchronized (store) {
+            try (PreparedStatement ps = store.conn.prepareStatement("""
+                    SELECT p.item_link, p.category, f.route_path
+                    FROM item_picks p JOIN feed_items f ON f.item_link = p.item_link
+                    WHERE (must_know_reason IS NOT NULL OR quality_reason IS NOT NULL)
+                      AND p.evaluated_at >= ? AND f.first_seen_at >= ?
+                    """)) {
+                ps.setString(1, since.toString());
+                ps.setString(2, since.toString());
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        String link = rs.getString(1);
+                        if (!candidates.contains(link) && !rs.getString(2).equals(categoryOf.apply(rs.getString(3)))) {
+                            displaced.add(link);
+                        }
+                    }
+                }
+            }
+            if (displaced.isEmpty()) return;
+            store.inTransaction(() -> {
+                for (String link : displaced) retireWinners("p.item_link", link, since);
+                return null;
+            });
+        }
     }
 
     public record Evaluation(String fingerprint, boolean pending, ItemPick pick) {}
@@ -159,7 +228,10 @@ public final class PickStore {
                         String model, Instant evaluatedAt, Instant since) throws SQLException {
         synchronized (store) {
             store.inTransaction(() -> {
-                if (since != null) retireWinners(category, since);
+                if (since != null) retireWinners("p.category", category, since);
+                // Feedback can commit after the model answered but before publication acquired the store lock.
+                Set<String> noMust = rejected(evaluated, PickKind.MUST_KNOW);
+                Set<String> noQuality = rejected(evaluated, PickKind.QUALITY);
                 try (PreparedStatement ps = store.conn.prepareStatement("""
                         UPDATE triage_inputs SET pending = 0, must_know = NULL, quality = NULL
                         WHERE pending AND item_link IN (%s)
@@ -180,8 +252,8 @@ public final class PickStore {
                         ps.setString(2, category);
                         ps.setString(3, evaluatedAt.toString());
                         ps.setString(4, model);
-                        ps.setString(5, pick == null ? null : pick.mustKnowReason());
-                        ps.setString(6, pick == null ? null : pick.qualityReason());
+                        ps.setString(5, pick == null || noMust.contains(link) ? null : pick.mustKnowReason());
+                        ps.setString(6, pick == null || noQuality.contains(link) ? null : pick.qualityReason());
                         ps.addBatch();
                     }
                     ps.executeBatch();
@@ -193,19 +265,19 @@ public final class PickStore {
 
     // Winners displaced by a scan limit can compete again on re-entry. Never overwrite newer staged input.
     // The publication transaction settles in-window links immediately and leaves displaced winners pending.
-    private void retireWinners(String category, Instant since) throws SQLException {
+    private void retireWinners(String column, String value, Instant since) throws SQLException {
         String recentWinners = """
                 SELECT p.item_link, must_know_reason, quality_reason
                 FROM item_picks p JOIN feed_items f ON f.item_link = p.item_link
-                WHERE category = ? AND (must_know_reason IS NOT NULL OR quality_reason IS NOT NULL)
+                WHERE %s = ? AND (must_know_reason IS NOT NULL OR quality_reason IS NOT NULL)
                   AND first_seen_at >= ?
-                """;
+                """.formatted(column);
         try (PreparedStatement ps = store.conn.prepareStatement("""
                 UPDATE triage_inputs AS t
                 SET pending = 1, must_know = w.must_know_reason, quality = w.quality_reason
                 FROM (%s) AS w WHERE t.item_link = w.item_link AND t.pending = 0
                 """.formatted(recentWinners))) {
-            ps.setString(1, category);
+            ps.setString(1, value);
             ps.setString(2, since.toString());
             ps.executeUpdate();
         }
@@ -213,7 +285,7 @@ public final class PickStore {
                 UPDATE item_picks SET must_know_reason = NULL, quality_reason = NULL
                 WHERE item_link IN (SELECT item_link FROM (%s))
                 """.formatted(recentWinners))) {
-            ps.setString(1, category);
+            ps.setString(1, value);
             ps.setString(2, since.toString());
             ps.executeUpdate();
         }

@@ -21,9 +21,11 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -99,7 +101,14 @@ public class ArticleTriage implements AutoCloseable {
     private void scan() {
         try {
             Instant now = clock.instant();
-            for (var entry : recentByCategory().entrySet()) {
+            var groups = recentByCategory();
+            Instant since = now.minus(WINDOW);
+            store.picks().pruneInputs(since);
+            // A regrouped winner may be outside both scan limits, even if no category needs a model call.
+            Set<String> candidates = groups.values().stream().flatMap(items -> items.stream().limit(MAX_CANDIDATES))
+                    .map(StoredItem::link).collect(Collectors.toSet());
+            store.picks().retireRegrouped(since, candidates, routes::category);
+            for (var entry : groups.entrySet()) {
                 if (closed || !config.get().enabled()) return;
                 String category = entry.getKey();
                 Instant last = lastRun.get(category);
@@ -161,8 +170,6 @@ public class ArticleTriage implements AutoCloseable {
         removeRejected(links, picks);
         if (picks.mustKnow().size() > MAX_PICKS || picks.quality().size() > MAX_PICKS) {
             resolveCompetition(category, pool, picks, taste, settings);
-            // A reader may have rejected a label while the final generation was in flight.
-            removeRejected(links, picks);
         }
 
         Map<String, ItemPick> labels = new HashMap<>();
@@ -209,12 +216,16 @@ public class ArticleTriage implements AutoCloseable {
                             || (quality && picks.quality().containsKey(c.link())))
                     .limit(BATCH_SIZE).toList();
             Picks round = pick(category, finalists, taste, settings);
-            for (Candidate c : finalists) {
-                String link = c.link();
-                if (must) picks.mustKnow().computeIfPresent(link, (k, v) -> round.mustKnow().get(k));
-                if (quality) picks.quality().computeIfPresent(link, (k, v) -> round.quality().get(k));
-            }
+            // Both labels may use any presented ID. Only contested labels are open for replacement.
+            if (must) replaceFinalists(picks.mustKnow(), finalists, round.mustKnow());
+            if (quality) replaceFinalists(picks.quality(), finalists, round.quality());
         }
+    }
+
+    private static void replaceFinalists(Map<String, String> current, List<Candidate> finalists,
+                                         Map<String, String> winners) {
+        for (Candidate finalist : finalists) current.remove(finalist.link());
+        current.putAll(winners);
     }
 
     private Candidate candidate(StoredItem item, String text) {
