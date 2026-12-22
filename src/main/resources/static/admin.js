@@ -262,7 +262,7 @@
           if (page) params.set('page', page);
           subscriptionFilters = params.toString();
           history.replaceState({...history.state, subscriptionFilters}, '');
-        } else if (history.state?.subscriptionFilters) {
+        } else if (key !== 'stats' && history.state?.subscriptionFilters) {
           subscriptionFilters = history.state.subscriptionFilters;
         }
         if (key === 'subscriptions' && subscriptionFilters)
