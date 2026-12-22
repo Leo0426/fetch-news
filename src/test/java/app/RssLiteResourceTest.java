@@ -197,7 +197,7 @@ class RssLiteResourceTest {
             assertEquals(false, configs.getBoolean("find { it.path == '" + path + "' }.enabled"));
             assertEquals(0, configs.getInt("find { it.path == '" + path + "' }.scheduleMinutes"));
         });
-        String html = given().get("/index").then().statusCode(200).extract().asString();
+        String html = given().get("/index/subscriptions").then().statusCode(200).extract().asString();
         sources.values().stream().distinct().forEach(category -> assertTrue(html.contains(category), category));
     }
 

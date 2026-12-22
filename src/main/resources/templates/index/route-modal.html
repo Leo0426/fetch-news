@@ -76,10 +76,10 @@
                  placeholder="0"
                  th:value="${isNew} ? 0 : ${selected.scheduleMinutes}"
                  th:readonly="${!isNew and !selected.isSchedulable()}">
-          <th:block th:if="${isNew or selected.isSchedulable()}">
+          <div th:if="${isNew or selected.isSchedulable()}">
             <div th:replace="~{index/interval :: presets}"></div>
             <span class="field-hint">0 关闭间隔更新，使用固定间隔请清空 Cron。</span>
-          </th:block>
+          </div>
         </div>
         <div class="field">
           <label class="field-label" for="modal-scheduleCron">Cron 表达式（优先）</label>

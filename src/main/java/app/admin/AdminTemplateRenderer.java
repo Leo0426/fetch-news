@@ -206,7 +206,7 @@ public class AdminTemplateRenderer {
                                 List<FeedRefreshState> refreshStates) {
         Map<String, RouteHealth> full = new LinkedHashMap<>(healthMap);
         for (RouteConfig r : routes) {
-            if (r.hasSchedule() && !r.path().contains(":") && !full.containsKey(r.path())) {
+            if (r.hasSchedule() && !runtime.isTemplate(r) && !full.containsKey(r.path())) {
                 full.put(r.path(), RouteHealth.neverFetched(r.path()));
             }
         }

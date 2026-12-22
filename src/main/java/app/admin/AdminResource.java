@@ -246,7 +246,8 @@ public class AdminResource {
         if (feedStore != null) {
             try {
                 total = feedStore.fetchState().countLogs(q);
-                entries = feedStore.fetchState().getAllRecentLogs(q, Math.max(0, page) * pageSize, pageSize);
+                page = Math.clamp(page, 0, Math.max(0, Math.ceilDiv(total, pageSize) - 1));
+                entries = feedStore.fetchState().getAllRecentLogs(q, page * pageSize, pageSize);
                 todayCount = feedStore.fetchState().countLogsToday();
                 errorCount = feedStore.fetchState().countErrorsToday();
             } catch (Exception e) {

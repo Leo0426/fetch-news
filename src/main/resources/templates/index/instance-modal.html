@@ -83,6 +83,9 @@
              th:value="${sourcePath}">
     </div>
 
+    <a th:if="${#strings.startsWith(sourcePath, '/bilibili/')}" class="btn"
+       href="/index#credentials" @click="modal = false">B 站凭据管理 →</a>
+
     <!-- One text input per :param -->
     <template x-for="p in paramNames" :key="p">
       <div class="field">

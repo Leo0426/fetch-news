@@ -21,6 +21,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -125,7 +126,9 @@ public class SubscriptionService {
                     case "attention" -> (source.config().enabled() && !source.config().hasSchedule())
                             || List.of("error", "waiting", "unknown").contains(source.status().kind());
                     default -> true;
-                }).toList();
+                })
+                .sorted(Comparator.comparing(source -> !source.name().equalsIgnoreCase(query)))
+                .toList();
         int size = 30;
         int pages = Math.max(1, Math.ceilDiv(selected.size(), size));
         int page = Math.clamp(requestedPage, 0, pages - 1);

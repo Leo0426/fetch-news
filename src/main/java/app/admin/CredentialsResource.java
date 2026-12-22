@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.util.HtmlUtils;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
@@ -116,7 +117,7 @@ public class CredentialsResource {
         boolean failed = error instanceof IllegalStateException;
         String message = failed ? "无法保存凭据，请检查配置文件。" : error.getMessage();
         return ResponseEntity.status(failed ? 503 : 422)
-                .body("<p class='form-msg err' role='alert'>" + message + "</p>");
+                .body("<p class='form-msg err' role='alert'>" + HtmlUtils.htmlEscape(message) + "</p>");
     }
 
     private String page(CredentialConfig config, String message, String revision) {

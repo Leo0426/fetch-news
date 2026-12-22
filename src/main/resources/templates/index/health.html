@@ -4,11 +4,11 @@
   <!-- summary cards -->
   <div class="stats-row" style="margin-bottom:20px;">
     <div class="stat-card">
-      <div class="stat-label">有定时</div>
+      <div class="stat-label">诊断来源</div>
       <div class="stat-value" th:text="${totalCount}">0</div>
     </div>
     <div class="stat-card">
-      <div class="stat-label">全部正常</div>
+      <div class="stat-label">抓取正常</div>
       <div class="stat-value"
            th:style="${healthyCount == totalCount and totalCount > 0} ? 'color:var(--green)' : ''"
            th:text="${healthyCount}">0</div>
@@ -100,7 +100,7 @@
           <td style="padding-left:20px;">
             <a th:if="${not #strings.contains(entry.key, ':')}"
                class="stats-path-link"
-               href="/index#health" hx-get="/index/items"
+               th:href="|/index#items=${#uris.escapeQueryParam(entry.key)}|" hx-get="/index/items"
                hx-target="#main-content"
                hx-swap="innerHTML"
                th:hx-vals="${'{&quot;path&quot;:&quot;' + entry.key + '&quot;}'}"

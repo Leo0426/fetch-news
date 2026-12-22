@@ -23,6 +23,7 @@
   let navigationVersion = 0;
   let pendingNavigation;
   let subscriptionFilters = '';
+  let logFilters = '';
   let loadedTimer;
   let previousOverflow;
 
@@ -267,6 +268,9 @@
         }
         if (key === 'subscriptions' && subscriptionFilters)
           page = [pages.subscriptions[0] + '?' + subscriptionFilters, pages.subscriptions[1]];
+        if (key === 'logs' && (history.state?.logFilters || logFilters)) {
+          page = ['/index/logs?' + (history.state?.logFilters || logFilters), pages.logs[1]];
+        }
         if (hash.startsWith('logs=')) {
           try {
             const q = decodeURIComponent(hash.slice(5));
@@ -405,6 +409,14 @@
             || (href && element.getAttribute('href') === href));
           (control || replacement.querySelector('.subscription-name')).focus({preventScroll: true});
         }
+      }
+    }
+    if (event.detail.target?.id === 'main-content') {
+      const logs = document.getElementById('logs-view');
+      if (logs) {
+        const {q = '', page} = logs.dataset;
+        logFilters = new URLSearchParams({q, page}).toString();
+        history.replaceState({...history.state, logFilters}, '', '#logs');
       }
     }
     if (event.detail.target?.id === 'subscriptions-view') {
