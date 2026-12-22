@@ -12,20 +12,13 @@ import app.core.RouteConfig;
 import app.core.Topic;
 import app.feishu.FeishuConfigStore;
 import app.feishu.FeishuPusher;
-import app.radar.BuiltInProfiles;
-import app.radar.RadarConfig;
-import app.radar.RadarScheduler;
-import app.radar.RadarService;
-import app.radar.RadarWorker;
 import app.store.FeedStore;
 import app.support.SourceLabels;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Path;
 import java.sql.SQLException;
-import java.time.Clock;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -154,37 +147,4 @@ public class AppConfig {
     public FeishuPusher feishuPusher(FeishuConfigStore feishuConfigStore, ObjectMapper objectMapper) {
         return new FeishuPusher(feishuConfigStore, objectMapper);
     }
-    @Bean
-    public RadarConfig radarConfig() {
-        return RadarConfig.BUILT_IN;
-    }
-
-    @Bean
-    public RadarService radarService(FeedStore store, RadarConfig config, AiConfigStore ai, AppRuntime runtime,
-                                     ObjectMapper mapper) {
-        return new RadarService(store, config, new BuiltInProfiles(mapper), ai, () -> {
-            Map<String,String> categories = new HashMap<>();
-            for (var route : runtime.routeConfigStore().list(runtime.routeRegistry().paths())) {
-                categories.put(route.path(), runtime.categoryOf(route));
-            }
-            return categories;
-        });
-    }
-
-    @Bean(initMethod = "start", destroyMethod = "close")
-    public RadarWorker radarWorker(FeedStore store, RadarConfig config, AiConfigStore ai,
-                                   OllamaClient client, ArticleExtractor extractor, ObjectMapper mapper) throws SQLException {
-        return new RadarWorker(store, config, ai, client, extractor, mapper, Clock.systemUTC());
-    }
-
-    @Bean
-    public RadarScheduler radarScheduler(RadarConfig config, RadarService service) {
-        return new RadarScheduler(config, service, Clock.systemUTC());
-    }
-
-    @Bean(initMethod = "start", destroyMethod = "close")
-    public app.radar.CommunityContextService communityContextService(FeedStore store, AppRuntime runtime, ObjectMapper mapper) throws Exception {
-        return new app.radar.CommunityContextService(store, runtime.fetchClient(), mapper);
-    }
-
 }

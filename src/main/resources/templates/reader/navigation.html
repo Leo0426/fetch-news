@@ -10,9 +10,6 @@
     <a href="/reader/briefing" th:attr="aria-current=${activePage == 'briefing' ? 'page' : null}">
       <svg th:replace="~{shared/icons :: icon('news')}"></svg><span>每日简报</span>
     </a>
-    <a href="/reader/radar" th:attr="aria-current=${activePage == 'radar' ? 'page' : null}">
-      <svg th:replace="~{shared/icons :: icon('radar')}"></svg><span>精选日报</span>
-    </a>
     <a href="/hot" th:attr="aria-current=${activePage == 'hot' ? 'page' : null}">
       <svg th:replace="~{shared/icons :: icon('chart')}"></svg><span>热点榜单</span>
     </a>

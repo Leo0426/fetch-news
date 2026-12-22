@@ -5,13 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.admin.AiSettingsResource;
-import app.radar.RadarTestEnvironment;
 import app.reader.ReaderSummaryResource;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -61,7 +58,7 @@ class AiProviderFailureTest {
     })
     void probeAndReaderIdentifySelectedModelAndUnsupportedOutput(int status, String type, String body, String cause)
             throws Exception {
-        try (var env = new RadarTestEnvironment(directory, "{\"enabled\":true}")) {
+        try (var env = new AiProviderFixture(directory)) {
             var calls = new AtomicInteger();
             String model = "my-model-alias";
             var models = new CopyOnWriteArrayList<String>();
@@ -106,8 +103,8 @@ class AiProviderFailureTest {
     }
 
     @Test
-    void incompatibleModelSurfacesReasonInReaderAndStopsRadarAfterOneArticle() throws Exception {
-        try (var env = new RadarTestEnvironment(directory, "{\"enabled\":true}")) {
+    void incompatibleModelSurfacesReasonWithoutLeakingProviderResponse() throws Exception {
+        try (var env = new AiProviderFixture(directory)) {
             var calls = new AtomicInteger();
             env.server.createContext("/v1/chat/completions", exchange -> {
                 calls.incrementAndGet();
@@ -122,7 +119,6 @@ class AiProviderFailureTest {
             env.ai.save(new AiConfig(host, "custom-embedding", true, "openai", "SECRET", 2048, false, "auto"));
             String link = "https://example.test/first";
             env.save(link);
-            env.save("https://example.test/second");
             try (var summaries = new ArticleSummarizer(new OllamaClient(env.ai, mapper), env.store, null, env.ai)) {
                 var reader = new ReaderSummaryResource(env.store, summaries, env.ai);
                 assertEquals(202, reader.summarize(link, "").getStatusCode().value());
@@ -130,14 +126,13 @@ class AiProviderFailureTest {
                 var progress = reader.summaryStatus(link).getBody();
                 assertEquals("error", progress.state());
                 assertTrue(progress.error().contains("文本生成接口"));
+                assertFalse(progress.error().contains("SECRET"));
+                var status = env.store.summaryQueue().statuses(List.of(link)).get(link);
+                assertEquals("error", status.status());
+                assertFalse(status.errorDetail().contains("SECRET"));
+                assertEquals("custom-embedding", status.model());
                 assertEquals(1, calls.get());
             }
-            var run = env.service.submit(LocalDate.now(ZoneId.of("Asia/Shanghai")).toString(), "Asia/Shanghai", "test");
-            env.worker.processNext();
-            var status = env.service.status(run.runId());
-            assertEquals("failed", status.state());
-            assertTrue(status.error().contains("文本生成接口"));
-            assertEquals(2, calls.get());
         }
     }
 }

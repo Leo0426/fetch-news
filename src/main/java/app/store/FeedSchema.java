@@ -19,8 +19,6 @@ public final class FeedSchema {
         try (Statement s = store.conn.createStatement()) {
             s.execute("CREATE TABLE IF NOT EXISTS feed_item_sources(item_link TEXT NOT NULL, route_path TEXT NOT NULL, first_seen_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, PRIMARY KEY(item_link,route_path))");
             s.execute("INSERT OR IGNORE INTO feed_item_sources SELECT item_link,route_path,first_seen_at,last_seen_at FROM feed_items");
-            RadarStore.createSchema(s);
-            RadarJobs.createSchema(s);
         }
     }
 

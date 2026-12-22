@@ -72,7 +72,7 @@ class AuthIntegrationTest {
         given().redirects().follow(false).get("/theme-control.css").then().statusCode(200).contentType("text/css");
         assertThemePage("/login", given().redirects().follow(false).get("/login"));
         for (String path : List.of("/reader", "/reader/bookmarks", "/reader/search", "/reader/briefing",
-                "/reader/radar", "/account", "/index")) {
+                "/hot", "/account", "/index")) {
             assertThemePage(path, given().header("Authorization", "Bearer " + ADMIN_TOKEN).redirects().follow(false)
                     .get(path));
         }
@@ -233,7 +233,10 @@ class AuthIntegrationTest {
                 .then().statusCode(302).header("Location", "/reader");
         given().cookie(AuthFilter.COOKIE, session).header("HX-Request", "true").when().get("/index/users")
                 .then().statusCode(403);
-        given().cookie(AuthFilter.COOKIE, session).when().post("/reader/radar/runs").then().statusCode(403);
+        given().cookie(AuthFilter.COOKIE, session).header("Origin", "http://localhost:" + port)
+                .post("/index/ai/enabled").then().statusCode(403);
+        given().cookie(AuthFilter.COOKIE, session).header("Origin", "http://localhost:" + port)
+                .post("/reader/radar/runs").then().statusCode(410);
 
         given().cookie(AuthFilter.COOKIE, session).header("Origin", "http://localhost:" + port)
                 .formParam("link", link).formParam("read", true).when().put("/reader/read")

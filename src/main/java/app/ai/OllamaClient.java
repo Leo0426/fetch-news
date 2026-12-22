@@ -50,19 +50,11 @@ public class OllamaClient {
     }
 
     public Generation generateWithMetadata(String prompt) throws Exception {
-        return generateRequest(prompt, null, false, null);
+        return generateRequest(prompt, null, false);
     }
 
     public Generation generateJson(String prompt, AiConfig expected) throws Exception {
-        return generateRequest(prompt, expected, true, null);
-    }
-
-    public Generation generatePinnedJson(String prompt, AiConfig config) throws Exception {
-        return generateRequest(prompt, null, true, config);
-    }
-
-    public Scope withScope(AiConfig expected, BeforeGeneration observer) {
-        return withScope(expected, observer, metrics -> {});
+        return generateRequest(prompt, expected, true);
     }
 
     public Scope withScope(AiConfig expected, BeforeGeneration observer, AfterGeneration after) {
@@ -79,18 +71,18 @@ public class OllamaClient {
         return () -> scope.remove();
     }
 
-    private Generation generateRequest(String prompt, AiConfig expected, boolean json, AiConfig pinned)
+    private Generation generateRequest(String prompt, AiConfig expected, boolean json)
             throws Exception {
         try (var permit = gate.acquire(priority.get())) {
-            AiConfig config = pinned == null ? configStore.get() : pinned;
+            AiConfig config = configStore.get();
             GenerationScope context = scope.get();
             AiConfig locked = context == null ? expected : context.expected();
             BeforeGeneration before = () -> {
                 AiConfig active = configStore.get();
                 if (!active.enabled() || !config.enabled()) throw new IllegalStateException("AI is disabled");
-                if ((locked != null && !locked.sameModel(config)) || (pinned == null && !active.equals(config)))
+                if ((locked != null && !locked.sameModel(config)) || !active.equals(config))
                     throw new IllegalStateException(
-                            "AI configuration changed; resume with the original model or start a new run");
+                            "AI configuration changed during generation");
                 if (context != null) context.observer().before();
             };
             return transport.generate(config, prompt, json, before, context == null ? null : context.after(),
@@ -121,7 +113,7 @@ public class OllamaClient {
     }
     /**
      * Until the returned scope closes, generations on this thread — including article extraction —
-     * wait ahead of background work such as triage or radar. Generations default to background.
+     * wait ahead of background work such as triage. Generations default to background.
      */
     public Scope interactive() {
         priority.set(AiGenerationGate.Priority.INTERACTIVE);

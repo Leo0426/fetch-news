@@ -2,7 +2,7 @@
 
 fetch-news — self-hosted news aggregator, RSS proxy and reader.
 Stack: **Spring Boot 4 · Java 25 · SQLite · Thymeleaf + HTMX + Alpine.js**; AI via Ollama, OpenAI- or Anthropic-compatible APIs.
-Domain vocabulary and data flow: `CONTEXT.md`. Decisions: `docs/adr/`. Radar reports: `docs/radar.md`.
+Domain vocabulary and data flow: `CONTEXT.md`. Decisions: `docs/adr/`.
 
 ## GitHub-first development
 
@@ -45,14 +45,13 @@ app/core/            Feed/FeedItem model, Route, Topic, RouteRegistry, RouteConf
 app/routes/          one RouteHandler per source; GenericRssRoute serves /rss mounts
 app/fetch/           FeedFetcher (fetch → persist → log), FetchScheduler (60 s tick), FeedFetchCoordinator
 app/store/           FeedStore (the only SQLite access) and the modules sharing its connection and lock:
-                     AccountStore, ReadingState, SummaryQueue, PickStore, RadarStore, RadarJobs, … (feedStore.radar() …)
+                     AccountStore, ReadingState, SummaryQueue, PickStore, … (feedStore.picks() …)
 app/admin/           everything under /index: AdminResource, AdminItemsResource, AI/Feishu/subscription
                      settings pages, AdminTemplateRenderer; route blurbs come from resources/route-about.json
-app/reader/          everything under /reader: ReaderResource, ReaderSummaryResource, radar pages,
+app/reader/          everything under /reader: ReaderResource, ReaderSummaryResource, briefing pages,
                      ReaderTemplateRenderer, ReaderItems (builds every reader card) and view models
 app/ai/              OllamaClient (multi-protocol facade), ArticleSummarizer, ArticleExtractor, ArticleTriage
 app/auth/            AuthFilter, AuthService, login/account and user admin
-app/radar/           built-in daily reports (精选日报): RadarConfig.BUILT_IN, BuiltInProfiles, scoring pipeline
 app/feishu/          Feishu push
 app/subscriptions/   subscription catalogue behind /index#subscriptions
 app/support/         parsing, dates, URLs, cover images (builds on app.core; core never imports it)
@@ -133,7 +132,7 @@ Fields are listed in `CONTEXT.md`. Two rules matter for code:
 ## Style
 
 - No source file over 500 lines (Java, templates, JS, CSS; vendored `*.min.js` excepted). `SourceSizeTest` enforces it — split by responsibility, not by line count.
-- New HTTP endpoints go into the package of their audience: `app.admin` for `/index`, `app.reader` for `/reader`; domain logic stays in its feature package (`app.ai`, `app.radar`, …).
+- New HTTP endpoints go into the package of their audience: `app.admin` for `/index`, `app.reader` for `/reader`; domain logic stays in its feature package (`app.ai`, `app.feishu`, …).
 - Records for data types; small single-purpose classes; specific, sorted imports (no wildcards, no inline fully-qualified names); `camelCase`.
 - Format like the surrounding code: one statement per line, spaces around operators, lines ≤ 120 columns. Write prompts and multi-line SQL as text blocks.
 - Comments only for non-obvious constraints or workarounds; no multi-paragraph Javadoc on obvious methods. English for code and comments.

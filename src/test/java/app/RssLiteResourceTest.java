@@ -288,7 +288,8 @@ class RssLiteResourceTest {
 
     @Test
     void readerPagesRenderNavigationAndInteractionAssets() {
-        for (String path : List.of("/reader", "/reader/bookmarks", "/reader/search", "/reader/briefing", "/reader/radar")) {
+        var destinations = List.of("/reader", "/reader/briefing", "/hot", "/reader/bookmarks", "/reader/search");
+        for (String path : destinations) {
             String html = given().when().get(path).then()
                     .statusCode(200)
                     .contentType(containsString("text/html"))
@@ -296,9 +297,26 @@ class RssLiteResourceTest {
             var navigation = Jsoup.parse(html).selectFirst("nav[aria-label=阅读导航]");
             assertNotNull(navigation);
             assertEquals(List.of(path), navigation.select("a[aria-current=page]").eachAttr("href"));
-            assertEquals(6, navigation.select(".reader-destinations a").size());
+            assertEquals(destinations, navigation.select(".reader-destinations a").eachAttr("href"));
+            assertFalse(html.contains("精选日报"));
             assertEquals("热点榜单", navigation.select("a[href=/hot]").text());
         }
+    }
+
+    @Test
+    void retiredReaderPathsNeverReachTheFeedFallbackOrServeCachedAssets() {
+        for (String path : List.of("/reader/radar", "/reader/radar/", "/reader/radar/runs/old",
+                "/reader/radar/runs/old/markdown", "/reader/radar/context", "/reader/radar/context/jobs/old",
+                "/radar.js", "/radar-community.js", "/radar.css")) {
+            given().header("If-None-Match", "W/\"old\"").queryParam("format", "invalid")
+                    .get(path).then().statusCode(410).header("Cache-Control", containsString("no-store"))
+                    .body(equalTo(""));
+        }
+        for (String path : List.of("/reader/radar/runs", "/reader/radar/runs/old/resume", "/reader/radar/context")) {
+            given().post(path).then().statusCode(410).body(equalTo(""));
+        }
+        given().get("/index/ai").then().statusCode(200)
+                .body(not(containsString("日报"))).body(containsString("使用原生 JSON 模式"));
     }
 
     @Test

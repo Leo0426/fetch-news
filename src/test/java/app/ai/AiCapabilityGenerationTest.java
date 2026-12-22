@@ -239,7 +239,7 @@ class AiCapabilityGenerationTest {
     }
 
     @Test
-    void eachAttemptReservesRadarBudgetAndOnlySentRequestsGetMetrics() throws Exception {
+    void eachAttemptReservesBudgetAndOnlySentRequestsGetMetrics() throws Exception {
         handler = request -> new Reply(404, "missing endpoint");
         AiConfig config = config("openai", "chosen", "auto", Map.of());
         store.save(config);

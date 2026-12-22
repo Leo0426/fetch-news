@@ -58,7 +58,7 @@ html[data-theme="dark"] {
 @media (max-width: 1080px) {
   .reader-nav { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; }
   .reader-brand { justify-self: start; }
-  .reader-destinations { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: repeat(6, auto); }
+  .reader-destinations { grid-column: 1 / -1; grid-row: 2; display: grid; grid-auto-flow: column; }
   .reader-destinations a { padding: 8px 0; font-size: 13px; }
   .reader-tools, .reader-account { grid-area: 1 / 2; }
   .reader-account { max-width: 38vw; }

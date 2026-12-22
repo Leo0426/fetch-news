@@ -61,8 +61,6 @@ public class FeedStore implements Closeable {
     private final UserContentStore userContent = new UserContentStore(this);
     private final AccountStore accounts = new AccountStore(this);
     private final ReadingState reading = new ReadingState(this);
-    private final RadarStore radar = new RadarStore(this);
-    private final RadarJobs radarJobs = new RadarJobs(this);
     private final FeedSchema schema = new FeedSchema(this);
     private final ItemQueries items = new ItemQueries(this);
     private final AiCache aiCache = new AiCache(this);
@@ -111,16 +109,6 @@ public class FeedStore implements Closeable {
     /** Creates and migrates the core tables; feature modules add their own tables through their createSchema; shares this store's connection and lock. */
     FeedSchema schema() {
         return schema;
-    }
-
-    /** Radar runs, reports and community context; shares this store's connection and lock. */
-    public RadarStore radar() {
-        return radar;
-    }
-
-    /** Durable radar background jobs; shares this store's connection and lock. */
-    public RadarJobs radarJobs() {
-        return radarJobs;
     }
 
     /** Triage labels and readers' verdicts on them; shares this store's connection and lock. */

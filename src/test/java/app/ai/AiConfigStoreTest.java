@@ -5,8 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import app.radar.RadarJson;
-import app.radar.RadarTypes;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -168,19 +166,18 @@ class AiConfigStoreTest {
     }
 
     @Test
-    void immutableParametersAndStyleAffectRadarIdentityWhileLegacySnapshotsRetainTheirCacheKeys() throws Exception {
+    void immutableParametersAndStyleAffectModelIdentityWhileLegacySettingsKeepTheirKeys() throws Exception {
         var original = new AiConfig(
                 "https://relay.test", "custom", true, "openai", "PRIVATE", 512, false, "max_tokens");
         var expectedIdentity = List.of("openai", "https://relay.test/v1", "custom", 512, false, "max_tokens");
-        assertEquals(RadarJson.hash(expectedIdentity), RadarJson.hash(original.identity()));
+        assertEquals(expectedIdentity, original.identity());
         var stops = new ArrayList<>(List.of("End"));
         var options = new ModelCapabilities(512, false, "max_tokens", "chat", Map.of("stop", stops, "stream", false));
         var configured = original.withCapabilities(options);
         stops.clear();
-        var request = new RadarTypes.RunRequest("2026-01-01", "UTC", "take-1", configured, Map.of());
-        String persisted = mapper.writeValueAsString(request);
+        String persisted = mapper.writeValueAsString(configured.withoutCredentials());
         assertFalse(persisted.contains("PRIVATE"));
-        var pinned = mapper.readValue(persisted, RadarTypes.RunRequest.class).ai();
+        var pinned = mapper.readValue(persisted, AiConfig.class);
         assertTrue(pinned.sameModel(configured));
         assertEquals(List.of("End"), pinned.parameters().get("stop"));
         assertFalse(pinned.sameModel(original));

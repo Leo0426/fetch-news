@@ -22,8 +22,8 @@ class AuthFilterTest {
     void classifiesAdminReaderFeedAndPublicPaths() {
         assertEquals(AuthFilter.Access.ADMIN, AuthFilter.classify("/index", "GET"));
         assertEquals(AuthFilter.Access.ADMIN, AuthFilter.classify("/index/users", "POST"));
-        assertEquals(AuthFilter.Access.ADMIN, AuthFilter.classify("/reader/radar/runs/x/resume", "POST"));
-        assertEquals(AuthFilter.Access.READER, AuthFilter.classify("/reader/radar/runs/x", "GET"));
+        assertEquals(AuthFilter.Access.ADMIN, AuthFilter.classify("/index/ai/enabled", "POST"));
+        assertEquals(AuthFilter.Access.READER, AuthFilter.classify("/reader/briefing", "GET"));
         assertEquals(AuthFilter.Access.READER, AuthFilter.classify("/reader/read", "PUT"));
         assertEquals(AuthFilter.Access.READER, AuthFilter.classify("/account/opml", "GET"));
         assertEquals(AuthFilter.Access.PUBLIC, AuthFilter.classify("/login", "POST"));

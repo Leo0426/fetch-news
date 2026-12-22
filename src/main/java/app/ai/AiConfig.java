@@ -42,7 +42,7 @@ public record AiConfig(
         if (apiKey.chars().anyMatch(c -> c < 33 || c > 126)) {
             throw new IllegalArgumentException("API Key 只能包含可打印 ASCII 字符，请检查是否有空格或换行。");
         }
-        // Old configuration files and radar snapshots did not always specify a token field.
+        // Old configuration files did not always specify a token field.
         tokenLimitParameter = tokenLimitParameter == null ? "max_tokens" : tokenLimitParameter;
         var options = new ModelCapabilities(maxTokens, jsonMode, tokenLimitParameter, apiStyle, parameters);
         options.validateProtocol(protocol);
@@ -117,7 +117,7 @@ public record AiConfig(
     }
 
     public List<Object> identity() {
-        // Preserve existing analysis cache keys and resumable run identities for unchanged legacy settings.
+        // Keep existing triage fingerprints stable for legacy settings.
         if (apiStyle.equals("auto") && parameters.isEmpty()) {
             return List.of(protocol, host, model, maxTokens, jsonMode, tokenLimitParameter);
         }

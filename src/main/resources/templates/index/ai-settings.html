@@ -112,7 +112,7 @@
         </section>
         <section class="ai-fields ai-models" aria-labelledby="ai-models-title">
           <div class="ai-models-head"><h3 id="ai-models-title">模型列表 <span class="ai-model-count" x-text="models.length"></span></h3><button class="btn" type="button" @click="openModelDialog()"><svg th:replace="~{shared/icons :: icon('plus')}"></svg>添加模型</button></div>
-          <p class="field-hint">选中的默认模型用于摘要、正文提取和日报。</p>
+          <p class="field-hint">选中的默认模型用于摘要、正文提取和文章推荐。</p>
           <p class="ai-model-empty" x-show="models.length === 0" x-cloak>请先添加至少一个模型。</p>
           <input type="hidden" name="modelIds" value="" :disabled="models.length > 0">
           <ul class="ai-model-list" aria-label="已添加的模型">
@@ -171,7 +171,7 @@
               </div>
               <label class="field" x-show="protocol !== 'anthropic'">
                 <span><input type="checkbox" x-model="selectedDraft.jsonMode"> 使用原生 JSON 模式</span>
-                <span class="field-hint">用于精选日报等需要结构化输出的任务。</span>
+                <span class="field-hint">用于「必知」和「精选」等需要结构化输出的任务。</span>
               </label>
               <label class="field"><span>附加生成参数（JSON，可选）</span>
                 <textarea class="ui-control" rows="4" spellcheck="false" autocomplete="off"

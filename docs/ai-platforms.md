@@ -1,6 +1,6 @@
 # AI 平台与模型配置
 
-在管理后台的「AI 设置」添加提供商。一个提供商共用 API 基础地址和密钥，可以保存多个模型 ID。每个模型有独立的生成接口、输出上限和附加参数。摘要、全文提取、必知 / 精选和精选日报使用当前提供商的默认模型，输入与结果都是文字。
+在管理后台的「AI 设置」添加提供商。一个提供商共用 API 基础地址和密钥，可以保存多个模型 ID。每个模型有独立的生成接口、输出上限和附加参数。摘要、全文提取和必知 / 精选使用当前提供商的默认模型，输入与结果都是文字。
 
 ## 添加并验证模型
 
@@ -29,7 +29,7 @@ OpenAI、Anthropic 的基础地址可以带中转服务的路径前缀，根地�
 
 - OpenAI 选「自动选择」会先使用 Chat Completions。如果平台明确提示端点不适用，或端点不存在，会在同一地址尝试 Responses。也可以为模型指定固定接口。
 - 对于 Chat 输出上限，自动模式优先发送 `max_completion_tokens`。平台明确拒绝上限字段时，会尝试另一种拼写，并保留该模型的输出额度。Responses 使用 `max_output_tokens`，Anthropic 使用 `max_tokens`，Gemini 使用 `maxOutputTokens`，Ollama 使用 `num_predict`。
-- 结构化任务会提示模型返回 JSON。启用原生 JSON 的接口还会发送协议对应的格式参数。平台明确拒绝这个格式参数时，会继续通过提示词请求 JSON，日报仍会校验结果的字段和类型。
+- 结构化任务会提示模型返回 JSON。启用原生 JSON 的接口还会发送协议对应的格式参数。平台明确拒绝这个格式参数时，会继续通过提示词请求 JSON。
 - 自动协商只调整同一模型的传输细节。成功的组合在内存中暂存，缓存按平台、模型、参数和凭据隔离。模型明确拒绝用户填写的生成参数时，会提示调整该参数。
 - 向量、图像和音频模型可能也出现在模型列表里。如果接口拒绝文本任务或只返回其他类型的结果，任务会报告原因。账号权限、额度、输出截断、拒答、没有正文或连接中断也会产生相应错误。阅读页可以在修正配置后重试。
 - 平台的原始错误可能包含文章或认证信息，页面和任务记录使用本地错误说明。已识别的 HTTP 错误显示状态码、原因，以及平台指出的生成字段。平台未提供可识别原因时，显示可确认的状态和排查方向。
@@ -38,7 +38,7 @@ OpenAI、Anthropic 的基础地址可以带中转服务的路径前缀，根地�
 
 - API Key 存在服务端的 `ai-config.json`。编辑时密钥留空表示沿用原密钥，也可以勾选清除。更换协议或服务器 origin 时需重新输入密钥或明确清除。文件原子替换，在支持 POSIX 的系统上权限为 `0600`。
 - 配置使用 `activeProfile`、全局 `enabled` 和 `profiles`。每个提供商的 `models` 保存 ID 列表，`config.model` 指定默认模型，`modelCapabilities` 按模型 ID 保存参数。旧版提供商级选项会分配给原来的每个模型，更早的单一 host/model 配置按 Ollama 读取。下次保存时写入新格式。
-- 精选日报保存无密钥的配置快照。切换平台、模型或生成设置会使进行中的日报暂停，分析缓存也会区分这些设置。轮换密钥可以沿用原模型身份。已成功生成的文章摘要继续复用。
+- 已成功生成的文章摘要继续复用。
 - 可通过 `-Dfetch-news.ai-config=/path/ai-config.json` 指定文件；Docker 继续使用 `/data/ai-config.json`。
 
 字段与事件格式见各平台文档。[OpenAI Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) · [OpenAI Responses](https://developers.openai.com/api/reference/resources/responses/streaming-events) · [Anthropic Messages](https://platform.claude.com/docs/en/build-with-claude/streaming) · [Gemini generateContent](https://ai.google.dev/api/generate-content) · [Ollama 流式响应](https://docs.ollama.com/api/streaming)

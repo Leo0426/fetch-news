@@ -14,7 +14,7 @@ import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
 /**
- * Renders the reader pages: digest, article, briefing, bookmarks, search and radar.
+ * Renders the reader pages: digest, article, briefing, bookmarks and search.
  */
 @Component
 public class ReaderTemplateRenderer {
@@ -132,11 +132,5 @@ public class ReaderTemplateRenderer {
         ctx.setVariable("page", page);
         ctx.setVariable("sourceLabels", sourceLabels());
         return engine.process("reader/search", ctx);
-    }
-
-    public String radarPage(RadarPageView page) {
-        Context ctx = readerContext();
-        ctx.setVariable("page", page);
-        return engine.process("reader/radar", ctx);
     }
 }

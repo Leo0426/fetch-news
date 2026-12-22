@@ -30,7 +30,6 @@ public class FrontendAssetResource {
             "ai-settings.css", "ai-settings.js", "alpine.min.js", "article.css", "article.js", "briefing.css",
             "compact-summary.js", "digest.css", "hot.css", "hot.js", "htmx.min.js", "login.css", "login.js",
             "login-cover.webp", "login-wind.js",
-            "radar.css", "radar.js", "radar-community.js",
             "reader.css", "reader.js", "reader-page.js", "search.css", "theme-control.css", "theme.js",
             "ui-controls.css", "ui.js");
 
@@ -54,8 +53,7 @@ public class FrontendAssetResource {
             "/{file:briefing\\.css}", "/{file:compact-summary\\.js}", "/{file:digest\\.css}",
             "/{file:hot\\.css}", "/{file:hot\\.js}",
             "/{file:htmx\\.min\\.js}", "/{file:login\\.css}", "/{file:login\\.js}", "/{file:login-wind\\.js}",
-            "/{file:radar\\.css}", "/{file:radar\\.js}",
-            "/{file:radar-community\\.js}", "/{file:reader\\.css}", "/{file:reader\\.js}",
+            "/{file:reader\\.css}", "/{file:reader\\.js}",
             "/{file:reader-page\\.js}", "/{file:search\\.css}", "/{file:theme-control\\.css}", "/{file:theme\\.js}",
             "/{file:ui-controls\\.css}", "/{file:ui\\.js}"})
     public ResponseEntity<byte[]> asset(@PathVariable String file) {

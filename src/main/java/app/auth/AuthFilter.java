@@ -152,8 +152,6 @@ public class AuthFilter extends OncePerRequestFilter {
             return Access.PUBLIC;
         }
         if (path.equals("/index") || path.startsWith("/index/")) return Access.ADMIN;
-        // Radar runs spend AI budget for everyone; only admins may start or resume them.
-        if (path.startsWith("/reader/radar/runs") && !isSafe(method)) return Access.ADMIN;
         if (path.equals("/hot") || path.startsWith("/hot/")
                 || path.equals("/reader") || path.startsWith("/reader/")
                 || path.equals("/account") || path.startsWith("/account/")) {

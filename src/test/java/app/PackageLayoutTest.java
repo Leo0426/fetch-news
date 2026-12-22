@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
  */
 class PackageLayoutTest {
     private static final List<String> DOMAIN =
-            List.of("core", "routes", "store", "support", "ai", "radar", "feishu");
+            List.of("core", "routes", "store", "support", "ai", "feishu");
     private static final Pattern IMPORT = Pattern.compile("^import (app(?:\\.[a-z]+)*)\\.[A-Z][\\w.]*;$", Pattern.MULTILINE);
     private static final List<String> UPPER = List.of("app", "app.fetch", "app.admin", "app.reader");
 
