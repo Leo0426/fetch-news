@@ -145,7 +145,6 @@ public class RouteConfigStore {
                         scheduleCron,
                         feedUrl,
                         alias,
-                        value.path("autoSummary").asBoolean(false),
                         value.path("category").isTextual() ? value.path("category").asText() : null));
             });
         } catch (IOException e) {
@@ -181,9 +180,6 @@ public class RouteConfigStore {
                 }
                 if (config.alias() != null) {
                     node.put("alias", config.alias());
-                }
-                if (config.autoSummary()) {
-                    node.put("autoSummary", true);
                 }
                 if (config.category() != null) {
                     node.put("category", config.category());

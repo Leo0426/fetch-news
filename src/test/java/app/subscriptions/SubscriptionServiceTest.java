@@ -41,7 +41,7 @@ class SubscriptionServiceTest {
         var configs = new RouteConfigStore(directory.resolve("routes.json"), mapper);
         var runtime = TestPages.runtime(configs, route);
         try (var store = new FeedStore(directory.resolve("feeds.db"), mapper)) {
-            var scheduler = new FetchScheduler(runtime, store, null, null, null);
+            var scheduler = new FetchScheduler(runtime, store);
             var service = new SubscriptionService(runtime, store, scheduler);
             try {
                 service.start("/science", null);
@@ -66,7 +66,7 @@ class SubscriptionServiceTest {
                         "News", Topic.NEWS)));
         var configs = new RouteConfigStore(directory.resolve("routes.json"), mapper);
         var runtime = TestPages.runtime(configs, registry);
-        var scheduler = new FetchScheduler(runtime, null, null, null, null);
+        var scheduler = new FetchScheduler(runtime, null);
         try {
             var service = new SubscriptionService(runtime, null, scheduler);
             assertEquals(1, service.page(null, null, null).totalCount());
@@ -88,7 +88,7 @@ class SubscriptionServiceTest {
         configs.save(new RouteConfig("/science", "/science", true, 900, 3600, 0, null, null, "我的科学"));
         var runtime = TestPages.runtime(configs, route);
         try (var store = new FeedStore(directory.resolve("feeds.db"), mapper)) {
-            var scheduler = new FetchScheduler(runtime, store, null, null, null);
+            var scheduler = new FetchScheduler(runtime, store);
             var service = new SubscriptionService(runtime, store, scheduler);
             try {
                 assertEquals(1, service.page(null, null, "attention").sources().size());
@@ -120,7 +120,7 @@ class SubscriptionServiceTest {
                 "0 0 8 * * *", "https://example.test/source.xml", "科学新闻"));
         var runtime = TestPages.runtime(configs, route);
         try (var store = new FeedStore(directory.resolve("feeds.db"), mapper)) {
-            var scheduler = new FetchScheduler(runtime, store, null, null, null);
+            var scheduler = new FetchScheduler(runtime, store);
             var service = new SubscriptionService(runtime, store, scheduler);
             try { service.start("/news/science", 1); }
             finally { scheduler.shutdown(); }
@@ -131,7 +131,7 @@ class SubscriptionServiceTest {
             assertEquals("0 0 8 * * *", saved.scheduleCron());
             assertEquals("/news/:topic", saved.sourcePath());
             assertEquals("https://example.test/source.xml", saved.feedUrl());
-            var restarted = new FetchScheduler(runtime, store, null, null, null);
+            var restarted = new FetchScheduler(runtime, store);
             try {
                 var restored = new SubscriptionService(runtime, store, restarted).source(saved.path());
                 assertEquals("success", restored.status().kind());
@@ -151,14 +151,14 @@ class SubscriptionServiceTest {
                 throw new AssertionError("Retry wait must prevent upstream requests");
             }, store), "RSS");
             var runtime = TestPages.runtime(configs, route);
-            var scheduler = new FetchScheduler(runtime, store, null, null, null);
+            var scheduler = new FetchScheduler(runtime, store);
             Instant now = Instant.now();
             store.fetchState().logFetch("/local", now.minusSeconds(60), 1, 1, 1, null);
             store.fetchState().saveFeedRefreshState(new FeedRefreshState("/local", oldUrl, now, now.minusSeconds(60), null,
                     now.plusSeconds(3600), 1, 429, 0, 1, "Rate limited"));
             try { new SubscriptionService(runtime, store, scheduler).start("/local", null); }
             finally { scheduler.shutdown(); }
-            var restarted = new FetchScheduler(runtime, store, null, null, null);
+            var restarted = new FetchScheduler(runtime, store);
             try {
                 var service = new SubscriptionService(runtime, store, restarted);
                 assertEquals("waiting", service.source("/local").status().kind());

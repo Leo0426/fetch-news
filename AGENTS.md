@@ -46,13 +46,12 @@ app/routes/          one RouteHandler per source; GenericRssRoute serves /rss mo
 app/fetch/           FeedFetcher (fetch → persist → log), FetchScheduler (60 s tick), FeedFetchCoordinator
 app/store/           FeedStore (the only SQLite access) and the modules sharing its connection and lock:
                      AccountStore, ReadingState, SummaryQueue, PickStore, … (feedStore.picks() …)
-app/admin/           everything under /index: AdminResource, AdminItemsResource, AI/Feishu/subscription
+app/admin/           everything under /index: AdminResource, AdminItemsResource, AI/subscription
                      settings pages, AdminTemplateRenderer; route blurbs come from resources/route-about.json
 app/reader/          everything under /reader: ReaderResource, ReaderSummaryResource, briefing pages,
                      ReaderTemplateRenderer, ReaderItems (builds every reader card) and view models
 app/ai/              OllamaClient (multi-protocol facade), ArticleSummarizer, ArticleExtractor, ArticleTriage
 app/auth/            AuthFilter, AuthService, login/account and user admin
-app/feishu/          Feishu push
 app/subscriptions/   subscription catalogue behind /index#subscriptions
 app/support/         parsing, dates, URLs, cover images (builds on app.core; core never imports it)
 templates/           index/ (admin, HTMX), reader/, auth/, shared/
@@ -117,7 +116,7 @@ Fields are listed in `CONTEXT.md`. Two rules matter for code:
 ## AI layer
 
 - AI is opt-in (`AiConfig.enabled()`). `OllamaClient` reads the active platform on every call; all generation shares one permit that admits interactive work before background work. Generations are background unless run inside `ollama.interactive()`.
-- Summaries are on demand. A reader's click is interactive and runs before background work; background tasks (from `autoSummary` routes or admin batch) expire after 24 h or once the item is read. Never enqueue every fetched item.
+- Reader and admin requests queue one saved article at a time. Only interactive requests may run or resume.
 - `ArticleTriage` labels at most three 必知 and three 精选 articles per category over 24 h by asking the model to choose within a batch, never by per-article scoring. Labels live in `item_picks`.
 - Readers rate labels 准/不准 (`pick_feedback`). Recent verdicts become prompt examples, and a rejected label is never re-applied to that article.
 
@@ -132,7 +131,7 @@ Fields are listed in `CONTEXT.md`. Two rules matter for code:
 ## Style
 
 - No source file over 500 lines (Java, templates, JS, CSS; vendored `*.min.js` excepted). `SourceSizeTest` enforces it — split by responsibility, not by line count.
-- New HTTP endpoints go into the package of their audience: `app.admin` for `/index`, `app.reader` for `/reader`; domain logic stays in its feature package (`app.ai`, `app.feishu`, …).
+- New HTTP endpoints go into the package of their audience: `app.admin` for `/index`, `app.reader` for `/reader`; domain logic stays in its feature package (`app.ai`, `app.subscriptions`, …).
 - Records for data types; small single-purpose classes; specific, sorted imports (no wildcards, no inline fully-qualified names); `camelCase`.
 - Format like the surrounding code: one statement per line, spaces around operators, lines ≤ 120 columns. Write prompts and multi-line SQL as text blocks.
 - Comments only for non-obvious constraints or workarounds; no multi-paragraph Javadoc on obvious methods. English for code and comments.

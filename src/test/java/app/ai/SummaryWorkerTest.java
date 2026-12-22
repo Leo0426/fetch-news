@@ -88,7 +88,6 @@ class SummaryWorkerTest {
                     .get(item.link())
                     .errorDetail()
                     .isBlank());
-            assertEquals(0, fixture.service.enqueue(List.of(item)));
             fixture.service.processNext();
             assertEquals(2, calls.get());
             fixture.service.request(item.link());

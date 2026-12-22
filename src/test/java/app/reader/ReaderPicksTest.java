@@ -94,7 +94,7 @@ class ReaderPicksTest {
         assertEquals("时事要闻", Jsoup.parse(resource.reader(24)).select(".reader-source-tag").text());
 
         configs.save(configs.get("/news").withEnabled(true));
-        configs.save(new RouteConfig("/news", "/news", true, 300, 1800, 0, null, null, null, false, "科学"));
+        configs.save(new RouteConfig("/news", "/news", true, 300, 1800, 0, null, null, null, "科学"));
 
         assertEquals("科学", Jsoup.parse(resource.reader(24)).select(".reader-source-tag").text());
     }

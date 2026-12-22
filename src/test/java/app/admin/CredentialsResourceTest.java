@@ -61,7 +61,7 @@ class CredentialsResourceTest {
         configs.save(RouteConfig.defaults("/science").withEnabled(true).withScheduleMinutes(60));
         runtime.credentialConfigStore().save(CredentialConfig.defaults());
         try (var store = new FeedStore(directory.resolve("feeds.db"), mapper)) {
-            var scheduler = new FetchScheduler(runtime, store, null, null, null);
+            var scheduler = new FetchScheduler(runtime, store);
             try {
                 MockMvc mvc = mvc(runtime, scheduler);
                 String page = mvc.perform(post("/index/credentials")
@@ -93,7 +93,7 @@ class CredentialsResourceTest {
         var runtime = TestPages.runtime(configs);
         runtime.credentialConfigStore().save(CredentialConfig.defaults());
         try (var store = new FeedStore(directory.resolve("feeds.db"), mapper)) {
-            var scheduler = new FetchScheduler(runtime, store, null, null, null);
+            var scheduler = new FetchScheduler(runtime, store);
             try {
                 String html = mvc(runtime, scheduler).perform(post("/index/credentials/verify")
                                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)

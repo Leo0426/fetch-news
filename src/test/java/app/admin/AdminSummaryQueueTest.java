@@ -69,6 +69,7 @@ class AdminSummaryQueueTest {
         assertNull(store.aiCache().loadSummary(link));
 
         Document page = Jsoup.parse(admin.browseItems("/news", 0));
+        assertTrue(page.select("[hx-post=/index/items/summarize-batch]").isEmpty());
         assertEquals("every 2s", page.select(".item-summary-gen").attr("hx-trigger"));
         assertEquals(link, pollLink(page));
         assertFalse(page.select(".item-summary-gen").hasAttr("hx-post"));
@@ -108,28 +109,6 @@ class AdminSummaryQueueTest {
     }
 
     @Test
-    void batchOnlyEnqueuesEligibleNewItemsAndNeverClaimsFailedItemsCompleted() throws Exception {
-        String cached = "https://example.com/cached";
-        String pending = "https://example.com/pending";
-        String failed = "https://example.com/failed";
-        String fresh = "https://example.com/fresh";
-        for (String link : List.of(cached, pending, failed, fresh)) save(link);
-        store.aiCache().saveSummary(cached, "Existing summary", "test");
-        summarizer.request(pending);
-        store.summaryQueue().markFinished(failed, Instant.EPOCH, Instant.EPOCH.plusSeconds(1), "test", "private failure");
-        assertTrue(Jsoup.parse(admin.summarizeBatch("/news")).text().contains("已加入队列 1 条"));
-        assertEquals("queued", summarizer.progress(fresh).state());
-        assertEquals("error", summarizer.progress(failed).state());
-        String repeated = Jsoup.parse(admin.summarizeBatch("/news")).text();
-        assertTrue(repeated.contains("没有新增任务"));
-        assertFalse(repeated.contains("全部条目已有摘要"));
-        assertEquals(1, Jsoup.parse(admin.summaryStatus(failed)).select("[hx-post]").size());
-        Document initial = Jsoup.parse(admin.browseItems("/news", 0));
-        assertFalse(initial.text().contains("private failure"));
-        assertTrue(initial.text().contains("请检查 AI Provider 配置或文章内容后重试"));
-    }
-
-    @Test
     void interruptedTaskHasTheSameRecoverableMessageInInitialAndPolledViews() throws Exception {
         String link = "https://example.com/interrupted";
         save(link);
@@ -144,7 +123,6 @@ class AdminSummaryQueueTest {
     void storageFailureOffersStatusCheckInsteadOfAnotherGenerationRequest() throws Exception {
         var unavailable = new AdminItemsResource(null, null, config, null);
         assertTrue(Jsoup.parse(unavailable.summarizeItem("x", "y")).text().contains("存储不可用"));
-        assertTrue(Jsoup.parse(unavailable.summarizeBatch("/news")).text().contains("存储不可用"));
         String link = "https://example.com/a";
         save(link);
         store.close();

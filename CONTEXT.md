@@ -18,7 +18,6 @@ The project is intentionally smaller than RSSHub. Core mechanics:
 - local AI summarisation (Ollama)
 - reader UI (Thymeleaf + HTMX + Alpine.js)
 - read state, bookmarks, FTS5 search, and daily briefings
-- optional Feishu immediate and scheduled digest delivery
 - route config UI at `/index`
 
 ---
@@ -66,7 +65,7 @@ The project is intentionally smaller than RSSHub. Core mechanics:
 - **Roles** — `ADMIN` reaches everything; `MEMBER` reaches `/reader/**`, `/account/**`, and feeds. `/index/**` is admin-only. Members opening `/` or `/index` are redirected to `/reader`.
 - **Bootstrap** — when the owner has neither password nor token, startup generates a token and logs it once. `FETCH_NEWS_ADMIN_TOKEN` (property `fetch-news.admin-token`, ≥16 cookie-safe characters) pins the owner’s primary access token and provides a recovery path.
 - **Hardening** — browser writes using a session cookie or HTTP Basic credentials validate the origin’s scheme, hostname and port, including forwarded values behind a reverse proxy; the cookie is `SameSite=Lax`, `HttpOnly`, and `Secure` behind HTTPS (`X-Forwarded-Proto`). Paths with matrix parameters, dot segments, or encoded separators are rejected so filter and handler mapping cannot disagree. Redirects are relative so they stay correct behind TLS-terminating tunnels. Feed responses are `Cache-Control: private`.
-- **Per-user state** — reader controllers use `CurrentUser.id()` for bookmarks, read marks and pick feedback. The owner can inspect or edit these records for a selected account at `/index/users/{id}/content`, including disabled members.
+- **Per-user state** — reader controllers use `CurrentUser.id()` for bookmarks, read marks and pick feedback. Only the account holder manages these records.
 
 ### UI behavior
 
@@ -107,7 +106,7 @@ The project is intentionally smaller than RSSHub. Core mechanics:
 
 **RouteRegistry** — explicit registry mapping route path patterns to RouteHandlers. Registered manually in `BuiltInRoutes` (the curated catalog in `CuratedRoutes`, its AI, software, security and tech feeds in `CuratedTechRoutes`).
 
-**RouteConfig** — persisted per-route configuration: enabled flag, cache TTLs, schedule (minutes or cron), sourcePath alias, feedUrl, alias, autoSummary and topic. Stored in `route-config.json`.
+**RouteConfig** — persisted per-route configuration: enabled flag, cache TTLs, schedule (minutes or cron), sourcePath alias, feedUrl, alias and topic. Stored in `route-config.json`.
 
 **Subscription** — an enabled, concrete RouteConfig with an update schedule. “添加 RSS 订阅” collects a name and HTTP(S) RSS/Atom URL in a modal, validates them, and saves a disabled, unscheduled mount before showing its source card. The user then subscribes and fetches from that card. `SubscriptionService` applies a chosen interval (or the registered Route's structured recommendation) only when no schedule exists, preserves existing settings on resume, and uses FetchScheduler for initial refresh. Browsing sources never enables or fetches them. Pausing preserves the schedule and stored articles. Source templates with unresolved parameters remain in the advanced category configuration.
 
@@ -119,7 +118,7 @@ The project is intentionally smaller than RSSHub. Core mechanics:
 
 **Generic RSS route** — the `/rss` route accepts an HTTP(S) RSS 2.0 or Atom feed URL via `RouteConfig.feedUrl`. It keeps valid public response bodies and validators in SQLite, reuses them after a `304`, and persists failure backoff across restarts.
 
-**FetchClient** — shared source HTTP abstraction. `get()` returns a body with bounded transient retries; `fetch()` returns `FetchResponse(statusCode, headers, body)` for caller-managed policy. The default client limits each hostname to two active requests, including redirect destinations. It follows at most five redirects, strips extra headers across origins, and refuses HTTPS-to-HTTP redirects. Ollama model calls and Feishu delivery own separate HTTP clients; article extraction shares this source client.
+**FetchClient** — shared source HTTP abstraction. `get()` returns a body with bounded transient retries; `fetch()` returns `FetchResponse(statusCode, headers, body)` for caller-managed policy. The default client limits each hostname to two active requests, including redirect destinations. It follows at most five redirects, strips extra headers across origins, and refuses HTTPS-to-HTTP redirects. Ollama model calls use a separate HTTP client; article extraction shares this source client.
 
 **CacheService** — Caffeine-based in-memory TTL cache. Two levels: route-level feed cache and detail-page cache. Each is bounded by estimated text size (16 M and 32 M characters) rather than entry count, and entries are removed when their own TTL passes.
 
@@ -127,25 +126,23 @@ The project is intentionally smaller than RSSHub. Core mechanics:
 
 **FeedFetchCoordinator** — owned by `AppRuntime`; shares an in-progress fetch, including item persistence and logging, between HTTP and scheduler callers with the same handler and full route context. It does not cache completed results. Changed source URLs use independent fetches.
 
-**FetchScheduler** — checks per-route cron or minute-interval schedules every 60 seconds. Manual and scheduled fetches share an in-flight guard per route path. RSS retry deadlines take precedence over normal schedules, and manual refresh respects the same persisted backoff. Other routes back off on the same 1-minute-doubling-to-1-hour schedule, counted from the consecutive failures at the head of their fetch log; manual refresh bypasses it. Different paths can run concurrently. Fetching never waits for model inference and queues summaries only for `autoSummary` routes.
+**FetchScheduler** — checks per-route cron or minute-interval schedules every 60 seconds. Manual and scheduled fetches share an in-flight guard per route path. RSS retry deadlines take precedence over normal schedules, and manual refresh respects the same persisted backoff. Other routes back off on the same 1-minute-doubling-to-1-hour schedule, counted from the consecutive failures at the head of their fetch log; manual refresh bypasses it. Different paths can run concurrently. Fetching never queues article summaries.
 
 `FetchProgress` reserves each path before queuing work and records running, saved, failed, deferred, or unconfirmed outcomes. Success requires a new successful persistence log; a returned feed alone does not prove storage succeeded. Subscription cards poll only while running, use persistent logs and current-feed retry state after restart, and link each source’s saved count to its article history in the admin console. Changing a source while its old fetch is running requires waiting for that fetch to end before refreshing the new source.
 
 **FeedStore** — SQLite persistence: opening, transactions, and saving fetched articles. Everything else lives in modules reached through it that share its single connection and lock: `items()` article queries, `reading()` bookmarks and read state, `accounts()` users, `aiCache()` summaries and extracts, `summaryQueue()` the summary queue, `picks()` triage labels and feedback, `searchIndex()` FTS5 search, and `fetchState()` fetch logs, health, HTTP snapshots and refresh state. `FeedSchema` creates and migrates the core tables. Deleting an account clears its reading state in the same transaction. Page queries that run outside a transaction (recent and dated items, excerpts, search, summaries, labels, read state, fetch logs and health) use `store.read(conn -> …)`, a small pool of read-only connections that WAL lets read the last committed state without the lock, so concurrent pages and background writes do not queue behind each other.
 
-**FeishuPusher** — optionally sends items immediately per route or as scheduled category digests. Progress advances only after every page is confirmed by HTTP and business status. Partial failure can repeat already delivered pages on retry; cursors are in memory and restart uses a 24-hour lookback.
-
 **OllamaClient** — shared generation facade for Ollama, OpenAI Chat Completions and Responses, Anthropic Messages and Gemini generateContent. Each saved model has its own generation settings. Wire compatibility is negotiated within that model and credential scope. Only completed text enters news tasks. The admin generation probe exercises the same transport and checks a structured reply. The active platform is read from `AiConfigStore` on every call; all generation shares one interruptible permit. `ai-config.json` stores multiple named platforms and one global AI switch. Old host/model/enabled files migrate in memory and are written in the new format at the next save. Model identity includes protocol, endpoint and generation options, while credentials are excluded from model identity. See [AI platform configuration](docs/ai-platforms.md).
 
 **ArticleExtractor** — used by article summarization when saved article content is insufficient. Reuses cached extracts; otherwise fetches HTML through the shared `FetchClient` and removes navigation and active content with JSoup. Specific article-body containers take precedence over broad article/main regions. A recognized container with more than 200 Unicode code points supplies text directly with paragraph breaks, capped at 4,000 code points and cached in SQLite with model marker `html`. Only when no qualifying container is found does the existing AI cleanup run; its output is cached with the generating model's identity.
 
-**ArticleSummarizer** — owns a single worker for the durable queue in `ai_summary_runs`. Summaries are on demand: a reader's click is *interactive* priority and runs before *background* work, which comes only from routes with `autoSummary` (at most 5 new items per scheduled fetch) or the admin batch action. Background tasks are dropped after 24 hours or once anyone reads the article. Only saved article URLs can enter the queue; duplicate queued/running work and cached summaries are skipped, and asking for a queued background task promotes it. It reuses substantial saved descriptions, then cached/model-assisted extracts, before generating a 2–3 sentence Chinese summary. Interactive tasks also run their model calls ahead of background AI work through `OllamaClient.interactive()`. Network errors and AI 5xx responses are retried once; other errors require manual retry. Disabling AI pauses queued work. At startup interrupted interactive tasks are requeued and interrupted background tasks become retryable errors. This queue assumes one application instance.
+**ArticleSummarizer** — a single worker processes explicit reader and admin requests for saved articles in `ai_summary_runs`. It skips duplicates and cached results, reuses substantial descriptions or cached/model-assisted extracts, and generates a 2–3 sentence Chinese summary via `OllamaClient.interactive()`. Network errors and AI 5xx responses are retried once. Disabling AI pauses queued requests. On startup the store retires unfinished legacy background jobs and preserves cached summaries. The worker resumes interrupted interactive requests unless the result was already saved. This queue assumes one application instance.
 
 **ArticleTriage** — labels at most three 必知 (must-know) and three 精选 (worth reading) articles per category over the last 24 hours. The model chooses within a batch of titles and excerpts rather than scoring articles one by one; each scan ranks the newest 500 discoveries plus active checkpoints globally before admitting up to 90 fresh candidates per category. [Local ranking and daily limits](docs/triage.md) govern admission. SQLite `triage_usage` and `triage_seen` charge attempts before dispatch, including wire retries. `triage_pause` preserves provider backoff across restarts. Every five minutes (at most once per 30 minutes per active category), it screens only new or changed inputs in batches of 30. SQLite `triage_inputs` checkpoints each successful batch, including empty choices, by link and fingerprint of the model, policy version, category and visible article fields. Bump `ArticleTriage.POLICY` when selection rules change. Feedback informs future calls without invalidating the window. Only labels with more than three contenders need a runoff between nominees and current winners. Each contested label can select any presented finalist. Publication checks reader vetoes and replaces labels atomically in `item_picks`. Each scan checks up to 512 cached inputs for expired or missing articles, preserving active inputs outside the scan limits and all historical labels and feedback. Legacy databases rebuild fingerprints once within the candidate window because earlier passes also marked unscreened links.
 
 **Pick feedback** — readers rate each label 准/不准 in `pick_feedback`, keyed by user. A category's recent verdicts are shown to the model as examples of the readers' taste, a label any reader rejected is never re-applied to that article, and the reader page shows the reader's 30-day agreement rate.
 
-**Topic (category)** — every route belongs to one `app.core.Topic` such as 时事要闻 or 软件开发; labels are what users see and config files store. A route or mount may set its own `category`; otherwise it inherits the category of the registered route serving it. `AppRuntime.categoryOf` is the only resolver, used by the reader, triage and Feishu. `Topic.RENAMED` records the regrouping from language/platform categories to topics; Feishu rules saved under an old name move to its successors on load.
+**Topic (category)** — every route belongs to one `app.core.Topic` such as 时事要闻 or 软件开发; labels are what users see and config files store. A route or mount may set its own `category`; otherwise it inherits the category of the registered route serving it. `AppRuntime.categoryOf` is the only resolver, used by the reader and triage. `Topic.RENAMED` records the regrouping from language/platform categories to topics.
 
 ---
 
@@ -166,13 +163,10 @@ HTTP Request
 
 Background
   → FetchScheduler       — ticks every 60 s, triggers FeedFetcher per schedule
-    → FeishuPusher       — immediate delivery after persistence
-    → ArticleSummarizer.enqueueLinks — only for autoSummary routes, at most 5 new items
-  → ArticleSummarizer worker — claims one queued article at a time, interactive first
+  → ArticleSummarizer worker — claims one requested article at a time
     → saved description or ArticleExtractor cache/extraction
     → model summary → SQLite cache and terminal status
   → ArticleTriage        — every 5 min, labels 必知/精选 per topic → item_picks
-  → FeishuPusher         — checks category digest schedules each tick
 ```
 
 ---
@@ -216,7 +210,6 @@ record FeedItem(
 | `scheduleMinutes` | int | Background fetch interval in minutes; 0 = disabled |
 | `scheduleCron` | string | Spring 6-field cron expression (takes precedence over scheduleMinutes) |
 | `feedUrl` | string | External feed URL; only used when sourcePath is `/rss` |
-| `autoSummary` | boolean | Queue background summaries for up to 5 new items per scheduled fetch (default false) |
 | `category` | string | Topic override; absent inherits the source route's category |
 
 ---
@@ -265,7 +258,6 @@ The container is stateless; the file is host-mounted at `./data/feed-store.db` i
 | `fetch-news.db` | `./feed-store.db` | SQLite database path |
 | `fetch-news.route-config` | `./route-config.json` | Route configuration file |
 | `fetch-news.ai-config` | `./ai-config.json` | AI platforms and the global AI switch |
-| `fetch-news.feishu-config` | `./feishu-config.json` | Feishu webhook and per-category delivery settings |
 | `fetch-news.credential-config` | `./data/credential-config.json` | Saved Bilibili / X cookies |
 | `fetch-news.auth.enabled` | `true` | Account authentication (`FETCH_NEWS_AUTH_ENABLED`) |
 | `fetch-news.admin-token` | — | Pins/resets the owner login token (`FETCH_NEWS_ADMIN_TOKEN`) |

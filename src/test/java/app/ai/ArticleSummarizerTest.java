@@ -38,7 +38,6 @@ class ArticleSummarizerTest {
             store.saveItems("/articles", List.of(item));
             assertEquals("queued", service.request(item.link()).state());
             service.request(item.link());
-            assertEquals(0, service.enqueue(List.of(item)));
             service.processNext();
             service.processNext();
             assertEquals("本地摘要", store.aiCache().loadSummary(item.link()));

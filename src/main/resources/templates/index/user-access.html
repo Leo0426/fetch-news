@@ -14,8 +14,6 @@
           <span th:text="${account.disabled()} ? '已停用' : '已启用'"></span>
         </p>
       </div>
-      <button class="btn" type="button" th:attr="hx-get='/index/users/' + ${account.id()} + '/content'"
-              hx-target="#main-content">管理内容</button>
     </div>
     <dl class="account-dates">
       <div><dt>创建时间（UTC）</dt><dd th:text="${account.createdAt() == null ? '—' : #strings.substring(account.createdAt().toString(), 0, 16).replace('T', ' ')}"></dd></div>

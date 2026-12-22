@@ -212,6 +212,9 @@ class RssLiteResourceTest {
                 .statusCode(200)
                 .contentType(containsString("text/html"))
                 .body(containsString("路由控制台"))
+                .body(containsString("开始阅读"))
+                .body(not(containsString("今日速览")))
+                .body(not(containsString("#feishu")))
                 .body(containsString("数据统计"))
                 .body(containsString("/htmx.min.js"))
                 .body(containsString("/alpine.min.js"))
@@ -230,6 +233,7 @@ class RssLiteResourceTest {
                 .statusCode(200)
                 .contentType(containsString("text/html"))
                 .body(containsString("挂载路径"))
+                .body(not(containsString("autoSummary")))
                 .body(containsString("来源路由"))
                 .body(containsString("data-source-path=\"/microsoft/devops\""))
                 .body(not(containsString("[[${")))
@@ -314,9 +318,15 @@ class RssLiteResourceTest {
         var retired = List.of("/reader/radar", "/reader/radar/", "/reader/radar/runs", "/reader/radar/runs/old",
                 "/reader/radar/runs/old/markdown", "/reader/radar/runs/old/resume", "/reader/radar/context",
                 "/reader/radar/context/jobs/old", "/reader/radar/context/", "/reader/radar/runs/old/markdown/",
-                "/reader/radar/context/jobs/old/", "/radar.js", "/radar-community.js", "/radar.css");
+                "/reader/radar/context/jobs/old/", "/radar.js", "/radar-community.js", "/radar.css",
+                "/index/feishu", "/index/feishu/", "/index/feishu/category", "/index/feishu/test",
+                "/index/items/summarize-batch", "/index/items/summarize-batch/",
+                "/index/users/42/content", "/index/users/42/content/", "/index/users/42/content/bookmarks",
+                "/index/users/42/content/read", "/index/users/42/content/feedback/");
         var controls = List.of("/reader/radar-news", "/reader/radar2", "/radar.css.map", "/rss/radar",
-                "/radar.js/", "/radar-community.js/", "/radar.css/");
+                "/radar.js/", "/radar-community.js/", "/radar.css/",
+                "/index/feishu-news", "/index/feishu/archive", "/index/items/summarize-batch2",
+                "/index/users/42/content-news", "/index/users/42/content/archive", "/rss/feishu");
         var hits = new AtomicInteger();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
@@ -351,6 +361,12 @@ class RssLiteResourceTest {
             for (String method : List.of("HEAD", "GET")) {
                 given().urlEncodingEnabled(false).request(method, "/reader/%72adar/context?format=json")
                         .then().statusCode(410);
+            }
+            for (String path : List.of("/index/%66eishu/test", "/index/items/%73ummarize-batch",
+                    "/index/users/42/%63ontent/read")) {
+                given().urlEncodingEnabled(false).head(path + "?format=json").then().statusCode(410);
+                given().urlEncodingEnabled(false).contentType("application/x-www-form-urlencoded")
+                        .body("action=delete&link=fixture").post(path).then().statusCode(410);
             }
             assertNull(store.fetchState().latestFetchLog("/reader/radar/context"));
             assertEquals(0, hits.get());
@@ -400,6 +416,7 @@ class RssLiteResourceTest {
                 .formParam("path", "/microsoft/devops")
                 .formParam("sourcePath", "/microsoft/devops")
                 .formParam("enabled", "false")
+                .formParam("autoSummary", "true")
                 .formParam("routeCacheTtlSeconds", "120")
                 .formParam("detailCacheTtlSeconds", "900")
                 .when().post("/index/routes")

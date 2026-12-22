@@ -5,7 +5,6 @@ import app.ai.AiSettingsPage;
 import app.ai.OllamaClient;
 import app.auth.CurrentUser;
 import app.core.RouteConfig;
-import app.feishu.FeishuConfig;
 import app.store.FeedRefreshState;
 import app.store.FeedStore;
 import app.store.FetchLogEntry;
@@ -201,14 +200,6 @@ public class AdminTemplateRenderer {
         ctx.setVariable("defaultRouteTtl", RouteConfig.DEFAULT_ROUTE_CACHE_TTL_SECONDS);
         ctx.setVariable("defaultDetailTtl", RouteConfig.DEFAULT_DETAIL_CACHE_TTL_SECONDS);
         return engine.process("index/instance-modal", ctx);
-    }
-
-    public String feishuSettings(FeishuConfig config, List<String> allCategories, String message) {
-        Context ctx = new Context();
-        ctx.setVariable("config", config);
-        ctx.setVariable("allCategories", allCategories);
-        ctx.setVariable("message", message);
-        return engine.process("index/feishu-settings", ctx);
     }
 
     public String aiSettings(AiSettingsPage page, int extractCount, int summaryCount, String message) {
