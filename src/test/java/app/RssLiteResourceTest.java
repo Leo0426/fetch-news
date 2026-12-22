@@ -7,13 +7,19 @@ import static org.hamcrest.CoreMatchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.core.RouteConfig;
+import app.store.FeedStore;
+import com.sun.net.httpserver.HttpServer;
 import io.restassured.RestAssured;
 import io.restassured.path.json.JsonPath;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.jsoup.Jsoup;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -304,17 +310,65 @@ class RssLiteResourceTest {
     }
 
     @Test
-    void retiredReaderPathsNeverReachTheFeedFallbackOrServeCachedAssets() {
-        for (String path : List.of("/reader/radar", "/reader/radar/", "/reader/radar/runs/old",
-                "/reader/radar/runs/old/markdown", "/reader/radar/context", "/reader/radar/context/jobs/old",
-                "/radar.js", "/radar-community.js", "/radar.css")) {
-            given().header("If-None-Match", "W/\"old\"").queryParam("format", "invalid")
-                    .get(path).then().statusCode(410).header("Cache-Control", containsString("no-store"))
-                    .body(equalTo(""));
+    void retiredPathsCannotFetchMatchingSubscriptions(@Autowired FeedStore store) throws Exception {
+        var retired = List.of("/reader/radar", "/reader/radar/", "/reader/radar/runs", "/reader/radar/runs/old",
+                "/reader/radar/runs/old/markdown", "/reader/radar/runs/old/resume", "/reader/radar/context",
+                "/reader/radar/context/jobs/old", "/reader/radar/context/", "/reader/radar/runs/old/markdown/",
+                "/reader/radar/context/jobs/old/", "/radar.js", "/radar-community.js", "/radar.css");
+        var controls = List.of("/reader/radar-news", "/reader/radar2", "/radar.css.map", "/rss/radar",
+                "/radar.js/", "/radar-community.js/", "/radar.css/");
+        var hits = new AtomicInteger();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            try (exchange) {
+                hits.incrementAndGet();
+                byte[] feed = """
+                        <rss version="2.0"><channel><title>Local feed</title><item>
+                        <title>Control</title><link>https://example.test/control</link>
+                        </item></channel></rss>
+                        """.getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, feed.length);
+                exchange.getResponseBody().write(feed);
+            }
+        });
+        server.start();
+        try {
+            String host = "http://127.0.0.1:" + server.getAddress().getPort();
+            for (var paths : List.of(retired, controls)) {
+                for (String path : paths) {
+                    runtime.routeConfigStore().save(new RouteConfig(path, "/rss", true, 300, 1800, 0,
+                            null, host + path, null));
+                }
+            }
+            for (String path : retired) {
+                for (String method : List.of("HEAD", "GET", "POST")) {
+                    var response = given().header("If-None-Match", "W/\"old\"").request(method, path);
+                    assertEquals(410, response.statusCode(), method + " " + path);
+                    response.then().header("Cache-Control", containsString("no-store")).body(equalTo(""));
+                }
+                assertNull(store.fetchState().latestFetchLog(path), path);
+            }
+            for (String method : List.of("HEAD", "GET")) {
+                given().urlEncodingEnabled(false).request(method, "/reader/%72adar/context?format=json")
+                        .then().statusCode(410);
+            }
+            assertNull(store.fetchState().latestFetchLog("/reader/radar/context"));
+            assertEquals(0, hits.get());
+            for (String path : controls) {
+                given().head(path).then().statusCode(200);
+                given().get(path).then().statusCode(200).body(containsString("Local feed"));
+                assertNotNull(store.fetchState().latestFetchLog(path));
+            }
+            assertEquals(controls.size(), hits.get());
+        } finally {
+            server.stop(0);
+            retired.forEach(runtime.routeConfigStore()::remove);
+            controls.forEach(runtime.routeConfigStore()::remove);
         }
-        for (String path : List.of("/reader/radar/runs", "/reader/radar/runs/old/resume", "/reader/radar/context")) {
-            given().post(path).then().statusCode(410).body(equalTo(""));
-        }
+    }
+
+    @Test
+    void aiSettingsStillOfferStructuredGeneration() {
         given().get("/index/ai").then().statusCode(200)
                 .body(not(containsString("日报"))).body(containsString("使用原生 JSON 模式"));
     }

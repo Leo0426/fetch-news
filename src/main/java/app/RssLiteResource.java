@@ -33,6 +33,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -68,8 +69,10 @@ public class RssLiteResource {
         this(runtime, objectMapper, null);
     }
 
-    // Retired UI paths must never fall through to a configured feed mount.
-    @RequestMapping({"/reader/radar", "/reader/radar/**", "/radar.css", "/radar.js", "/radar-community.js"})
+    // Explicit HEAD prevents Spring from preferring the GET feed catch-all for retired subpaths.
+    @RequestMapping(
+            path = {"/reader/radar", "/reader/radar/**", "/radar.css", "/radar.js", "/radar-community.js"},
+            method = {RequestMethod.GET, RequestMethod.HEAD, RequestMethod.POST})
     public ResponseEntity<Void> retiredPaths() {
         return ResponseEntity.status(HttpStatus.GONE).cacheControl(CacheControl.noStore()).build();
     }
