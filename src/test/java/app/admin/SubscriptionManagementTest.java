@@ -15,6 +15,7 @@ import app.core.RouteConfigStore;
 import app.core.Topic;
 import app.fetch.FetchScheduler;
 import app.store.FeedStore;
+import app.store.FetchLogEntry;
 import app.subscriptions.SubscriptionService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Path;
@@ -50,6 +51,24 @@ class SubscriptionManagementTest {
         assertEquals("健康概览", health.select(".diagnostics [aria-current]").text());
         assertEquals("抓取日志", logs.select(".diagnostics [aria-current]").text());
         assertEquals("/index/logs?page=1&q=x%26y", logs.select("button[hx-get]").last().attr("hx-get"));
+    }
+
+    @Test
+    void onlyLogPaginationBringsTheNewResultsIntoView() {
+        var runtime = TestPages.runtime(new RouteConfigStore(directory.resolve("routes.json"), mapper));
+        var renderer = new AdminTemplateRenderer(TestPages.engine(), null, runtime, new AppInfo());
+        var entry = new FetchLogEntry(1, "/demo", Instant.EPOCH, 10, 0, 0, "error", "long error ".repeat(50));
+        for (int page : List.of(0, 1)) {
+            var logs = Jsoup.parse(renderer.logsPage(List.of(entry), 63, page, 50, "/demo", 63, 63));
+            assertEquals(1, logs.select("#log-results tbody tr").size());
+            var buttons = logs.select("button[hx-get]");
+            assertEquals(4, buttons.size());
+            for (var button : buttons) {
+                assertEquals("innerHTML show:#log-results:top", button.closest("[hx-swap]").attr("hx-swap"));
+            }
+            assertEquals("innerHTML", logs.select("form[hx-get]").attr("hx-swap"));
+            assertEquals("innerHTML", logs.select("a[hx-get]").attr("hx-swap"));
+        }
     }
 
     @Test

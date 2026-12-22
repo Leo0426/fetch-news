@@ -52,7 +52,8 @@
     暂无抓取记录
   </div>
 
-  <div th:if="${not #lists.isEmpty(entries)}" class="card" style="padding:0;">
+  <div th:if="${not #lists.isEmpty(entries)}" id="log-results" class="card"
+       style="padding:0;scroll-margin-top:calc(var(--top-h) + 12px);">
     <table class="rtable diagnostic-table" aria-label="抓取日志" role="table" style="margin:0;">
       <thead role="rowgroup">
         <tr role="row">
@@ -106,13 +107,12 @@
   </div>
 
   <!-- pagination -->
-  <div th:if="${totalPages > 1}"
+  <div th:if="${totalPages > 1}" hx-target="#main-content" hx-swap="innerHTML show:#log-results:top"
        style="display:flex;gap:6px;justify-content:center;margin-top:18px;flex-wrap:wrap;">
 
     <button th:disabled="${page == 0}"
             th:class="${page == 0} ? 'btn-small disabled' : 'btn-small'"
             th:hx-get="|/index/logs?page=${page - 1}&amp;q=${#uris.escapeQueryParam(filter ?: '')}|"
-            hx-target="#main-content" hx-swap="innerHTML"
             >← 上一页</button>
 
     <th:block th:each="p : ${pageWindow}">
@@ -120,14 +120,12 @@
       <button th:if="${p != -1}"
               th:class="${p == page} ? 'btn-small active' : 'btn-small'"
               th:hx-get="|/index/logs?page=${p}&amp;q=${#uris.escapeQueryParam(filter ?: '')}|"
-            hx-target="#main-content" hx-swap="innerHTML"
              th:text="${p + 1}">1</button>
     </th:block>
 
     <button th:disabled="${page >= totalPages - 1}"
             th:class="${page >= totalPages - 1} ? 'btn-small disabled' : 'btn-small'"
             th:hx-get="|/index/logs?page=${page + 1}&amp;q=${#uris.escapeQueryParam(filter ?: '')}|"
-            hx-target="#main-content" hx-swap="innerHTML"
             >下一页 →</button>
   </div>
 
