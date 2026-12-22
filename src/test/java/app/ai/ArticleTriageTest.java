@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -310,18 +311,20 @@ class ArticleTriageTest {
             store.saveItems("/news", items);
             var window = store.items().loadRecentItems(ArticleTriage.WINDOW);
             var links = window.stream().map(i -> i.link()).toList();
+            // Anchor lateClock at 23:00 after ingestion so the first scan cannot roll into the next quota day.
+            Instant now = window.getFirst().firstSeenAt().truncatedTo(ChronoUnit.HOURS).plus(Duration.ofHours(1));
             var prompts = new ArrayList<String>();
             var triage = triage(store, prompt -> {
                 prompts.add(prompt);
                 return EMPTY;
-            }, Instant.now());
-            triage.process(Map.of("新闻", window), Instant.now().plus(Duration.ofMinutes(30)));
+            }, now);
+            triage.process(Map.of("新闻", window), now.plus(Duration.ofMinutes(30)));
             assertEquals(90, store.picks().triagedLinks(links, "新闻").size());
             assertTrue(store.picks().triagedLinks(List.of(link("x0")), "新闻").isEmpty());
-            triage.process(Map.of("新闻", window.reversed()), Instant.now().plus(Duration.ofMinutes(60)));
-            triage.process(Map.of("新闻", window), Instant.now().plus(Duration.ofMinutes(90)));
+            triage.process(Map.of("新闻", window.reversed()), now.plus(Duration.ofMinutes(60)));
+            triage.process(Map.of("新闻", window), now.plus(Duration.ofMinutes(90)));
             assertEquals(List.of(30, 30, 30, 1), prompts.stream().map(ArticleTriageTest::countArticles).toList());
-            triage.process(Map.of("科技", window.subList(0, 1)), Instant.now().plus(Duration.ofMinutes(120)));
+            triage.process(Map.of("科技", window.subList(0, 1)), now.plus(Duration.ofMinutes(120)));
             assertEquals(5, prompts.size());
         }
     }
