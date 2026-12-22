@@ -34,6 +34,17 @@ public final class PickStore {
                     quality_reason   TEXT
                 )""");
         s.execute("""
+                CREATE TABLE IF NOT EXISTS triage_inputs (
+                    item_link TEXT PRIMARY KEY,
+                    fingerprint TEXT NOT NULL,
+                    pending INTEGER NOT NULL,
+                    must_know TEXT,
+                    quality TEXT
+                )""");
+        s.execute("""
+                CREATE INDEX IF NOT EXISTS current_picks ON item_picks(category)
+                WHERE must_know_reason IS NOT NULL OR quality_reason IS NOT NULL""");
+        s.execute("""
                 CREATE TABLE IF NOT EXISTS pick_feedback (
                     user_id    INTEGER NOT NULL,
                     item_link  TEXT NOT NULL,
@@ -42,6 +53,54 @@ public final class PickStore {
                     created_at TEXT NOT NULL,
                     PRIMARY KEY (user_id, item_link, kind)
                 )""");
+    }
+
+    public record Evaluation(String fingerprint, boolean pending, ItemPick pick) {}
+
+    /** Completed inputs compete only through their published labels. A losing nomination stays retired. */
+    public Map<String, Evaluation> evaluations(List<String> links) throws SQLException {
+        synchronized (store) {
+            Map<String, Evaluation> result = new HashMap<>();
+            String placeholders = String.join(",", Collections.nCopies(links.size(), "?"));
+            try (PreparedStatement ps = store.conn.prepareStatement("""
+                    SELECT t.item_link, fingerprint, pending,
+                           CASE WHEN pending THEN must_know ELSE must_know_reason END,
+                           CASE WHEN pending THEN quality ELSE quality_reason END
+                    FROM triage_inputs t LEFT JOIN item_picks p USING(item_link)
+                    WHERE t.item_link IN (%s)
+                    """.formatted(placeholders))) {
+                for (int i = 0; i < links.size(); i++) ps.setString(i + 1, links.get(i));
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        result.put(rs.getString(1), new Evaluation(rs.getString(2), rs.getBoolean(3),
+                                new ItemPick(rs.getString(4), rs.getString(5))));
+                    }
+                }
+            }
+            return result;
+        }
+    }
+
+    public void stageBatch(Map<String, Evaluation> batch) throws SQLException {
+        synchronized (store) {
+            store.inTransaction(() -> {
+                try (PreparedStatement ps = store.conn.prepareStatement("""
+                        INSERT OR REPLACE INTO triage_inputs(item_link, fingerprint, pending, must_know, quality)
+                        VALUES (?, ?, 1, ?, ?)
+                        """)) {
+                    for (var entry : batch.entrySet()) {
+                        Evaluation evaluation = entry.getValue();
+                        ps.setString(1, entry.getKey());
+                        ps.setString(2, evaluation.fingerprint());
+                        ps.setString(3, evaluation.pick().mustKnowReason());
+                        ps.setString(4, evaluation.pick().qualityReason());
+                        ps.addBatch();
+                    }
+                    ps.executeBatch();
+                }
+                return null;
+            });
+        }
     }
 
     /**
@@ -93,8 +152,21 @@ public final class PickStore {
      */
     public void saveTriage(String category, List<String> evaluated, Map<String, ItemPick> picks,
                                         String model, Instant evaluatedAt) throws SQLException {
+        publish(category, evaluated, picks, model, evaluatedAt, null);
+    }
+
+    public void publish(String category, List<String> evaluated, Map<String, ItemPick> picks,
+                        String model, Instant evaluatedAt, Instant since) throws SQLException {
         synchronized (store) {
             store.inTransaction(() -> {
+                if (since != null) retireWinners(category, since);
+                try (PreparedStatement ps = store.conn.prepareStatement("""
+                        UPDATE triage_inputs SET pending = 0, must_know = NULL, quality = NULL
+                        WHERE pending AND item_link IN (%s)
+                        """.formatted(String.join(",", Collections.nCopies(evaluated.size(), "?"))))) {
+                    for (int i = 0; i < evaluated.size(); i++) ps.setString(i + 1, evaluated.get(i));
+                    ps.executeUpdate();
+                }
                 try (PreparedStatement ps = store.conn.prepareStatement("""
                         INSERT INTO item_picks(item_link, category, evaluated_at, model, must_know_reason, quality_reason)
                         VALUES (?, ?, ?, ?, ?, ?)
@@ -116,6 +188,34 @@ public final class PickStore {
                 }
                 return null;
             });
+        }
+    }
+
+    // Winners displaced by a scan limit can compete again on re-entry. Never overwrite newer staged input.
+    // The publication transaction settles in-window links immediately and leaves displaced winners pending.
+    private void retireWinners(String category, Instant since) throws SQLException {
+        String recentWinners = """
+                SELECT p.item_link, must_know_reason, quality_reason
+                FROM item_picks p JOIN feed_items f ON f.item_link = p.item_link
+                WHERE category = ? AND (must_know_reason IS NOT NULL OR quality_reason IS NOT NULL)
+                  AND first_seen_at >= ?
+                """;
+        try (PreparedStatement ps = store.conn.prepareStatement("""
+                UPDATE triage_inputs AS t
+                SET pending = 1, must_know = w.must_know_reason, quality = w.quality_reason
+                FROM (%s) AS w WHERE t.item_link = w.item_link AND t.pending = 0
+                """.formatted(recentWinners))) {
+            ps.setString(1, category);
+            ps.setString(2, since.toString());
+            ps.executeUpdate();
+        }
+        try (PreparedStatement ps = store.conn.prepareStatement("""
+                UPDATE item_picks SET must_know_reason = NULL, quality_reason = NULL
+                WHERE item_link IN (SELECT item_link FROM (%s))
+                """.formatted(recentWinners))) {
+            ps.setString(1, category);
+            ps.setString(2, since.toString());
+            ps.executeUpdate();
         }
     }
 

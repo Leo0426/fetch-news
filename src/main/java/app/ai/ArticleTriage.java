@@ -4,22 +4,23 @@ import app.store.FeedStore;
 import app.store.ItemPick;
 import app.store.PickFeedback;
 import app.store.PickKind;
+import app.store.PickStore.Evaluation;
 import app.store.StoredItem;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -30,8 +31,8 @@ import org.slf4j.LoggerFactory;
  * Labels the most important ("必知") and most worthwhile ("精选") articles of each category.
  *
  * <p>The model chooses among a batch instead of scoring articles one by one: relative picks are
- * steadier on small local models and one call covers a whole batch. Each pass re-ranks the
- * category's last 24 hours, so at most {@link #MAX_PICKS} articles per label stay current.
+ * steadier on small local models and one call covers a whole batch. Fresh nominations compete
+ * with the current winners only when a label exceeds {@link #MAX_PICKS} articles.
  */
 public class ArticleTriage implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(ArticleTriage.class);
@@ -40,6 +41,7 @@ public class ArticleTriage implements AutoCloseable {
     static final int MAX_PICKS = 3;
     static final int BATCH_SIZE = 30;
     static final int MAX_CANDIDATES = 90;
+    private static final String POLICY = "triage-v1";
     private static final int EXCERPT_LENGTH = 160;
     private static final int REASON_LENGTH = 120;
     static final Duration FEEDBACK_WINDOW = Duration.ofDays(30);
@@ -51,7 +53,7 @@ public class ArticleTriage implements AutoCloseable {
     private final Routes routes;
     private final ObjectMapper mapper;
     private final Clock clock;
-    private final Map<String, Instant> lastRun = new ConcurrentHashMap<>();
+    private final Map<String, Instant> lastRun = new HashMap<>();
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().daemon().name("article-triage").factory());
     private boolean started;
@@ -88,6 +90,13 @@ public class ArticleTriage implements AutoCloseable {
     /** Triages every category that has unseen articles and was not triaged in the last 30 minutes. */
     public void runDue() {
         if (closed || store == null || config == null || !config.get().enabled()) return;
+        // Serialize scans sharing this store without holding the SQLite lock during generation.
+        synchronized (store.picks()) {
+            scan();
+        }
+    }
+
+    private void scan() {
         try {
             Instant now = clock.instant();
             for (var entry : recentByCategory().entrySet()) {
@@ -95,9 +104,6 @@ public class ArticleTriage implements AutoCloseable {
                 String category = entry.getKey();
                 Instant last = lastRun.get(category);
                 if (last != null && last.plus(MIN_INTERVAL).isAfter(now)) continue;
-                List<String> links = entry.getValue().stream().map(StoredItem::link).toList();
-                if (store.picks().triagedLinks(links, category).size() == links.size()) continue;
-                lastRun.put(category, now);
                 try {
                     triage(category, entry.getValue(), now);
                 } catch (Exception e) {
@@ -123,37 +129,92 @@ public class ArticleTriage implements AutoCloseable {
         Map<String, String> texts = store.items().loadDescriptionTexts(
                 newest.stream().map(StoredItem::link).toList(), 1, Integer.MAX_VALUE);
         List<Candidate> pool = newest.stream().map(item -> candidate(item, texts.get(item.link()))).toList();
+        AiConfig settings = config.get();
         String model = ollama.model();
-        String taste = taste(store.picks().feedbackExamples(category, now.minus(FEEDBACK_WINDOW), EXAMPLES_PER_BUCKET));
+        List<String> links = pool.stream().map(Candidate::link).toList();
+        var evaluations = store.picks().evaluations(links);
+        var changed = changedInputs(category, model, settings, pool, evaluations);
+        if (changed.isEmpty() && evaluations.values().stream().noneMatch(Evaluation::pending)) return;
 
-        Picks picks;
-        if (pool.size() <= BATCH_SIZE) {
-            picks = pick(category, pool, taste);
-        } else {
-            // Tournament: each batch nominates finalists, one final call ranks them together.
-            Set<Candidate> finalists = new LinkedHashSet<>();
-            for (int from = 0; from < pool.size(); from += BATCH_SIZE) {
-                List<Candidate> batch = pool.subList(from, Math.min(pool.size(), from + BATCH_SIZE));
-                Picks round = pick(category, batch, taste);
-                batch.stream().filter(c -> round.mustKnow().containsKey(c.link()) || round.quality().containsKey(c.link()))
-                        .forEach(finalists::add);
+        lastRun.put(category, now);
+        String taste = taste(store.picks().feedbackExamples(category, now.minus(FEEDBACK_WINDOW), EXAMPLES_PER_BUCKET));
+        List<Candidate> fresh = pool.stream().filter(c -> changed.containsKey(c.link())).toList();
+        for (int from = 0; from < fresh.size(); from += BATCH_SIZE) {
+            List<Candidate> batch = fresh.subList(from, Math.min(fresh.size(), from + BATCH_SIZE));
+            Picks round = pick(category, batch, taste, settings);
+            Map<String, Evaluation> staged = new HashMap<>();
+            for (Candidate c : batch) {
+                String link = c.link();
+                ItemPick pick = new ItemPick(round.mustKnow().get(link), round.quality().get(link));
+                staged.put(link, new Evaluation(changed.get(link), true, pick));
             }
-            picks = finalists.isEmpty() ? new Picks(new LinkedHashMap<>(), new LinkedHashMap<>()) : pick(category, List.copyOf(finalists), taste);
+            store.picks().stageBatch(staged);
+            evaluations.putAll(staged);
         }
-        // A label a reader rejected never comes back, whatever the model says on a later pass.
-        List<String> poolLinks = pool.stream().map(Candidate::link).toList();
-        picks.mustKnow().keySet().removeAll(store.picks().rejected(poolLinks, PickKind.MUST_KNOW));
-        picks.quality().keySet().removeAll(store.picks().rejected(poolLinks, PickKind.QUALITY));
+
+        Picks picks = new Picks(new LinkedHashMap<>(), new LinkedHashMap<>());
+        for (Candidate c : pool) {
+            ItemPick pick = evaluations.get(c.link()).pick();
+            if (pick.mustKnow()) picks.mustKnow().put(c.link(), pick.mustKnowReason());
+            if (pick.quality()) picks.quality().put(c.link(), pick.qualityReason());
+        }
+        removeRejected(links, picks);
+        if (picks.mustKnow().size() > MAX_PICKS || picks.quality().size() > MAX_PICKS) {
+            resolveCompetition(category, pool, picks, taste, settings);
+            // A reader may have rejected a label while the final generation was in flight.
+            removeRejected(links, picks);
+        }
 
         Map<String, ItemPick> labels = new HashMap<>();
-        for (Candidate c : pool) {
-            String must = picks.mustKnow().get(c.link());
-            String quality = picks.quality().get(c.link());
-            if (must != null || quality != null) labels.put(c.link(), new ItemPick(must, quality));
+        for (String link : links) {
+            String must = picks.mustKnow().get(link);
+            String quality = picks.quality().get(link);
+            if (must != null || quality != null) labels.put(link, new ItemPick(must, quality));
         }
-        store.picks().saveTriage(category, items.stream().map(StoredItem::link).toList(), labels, model, now);
-        log.info("triage {}: {} articles, {} must-know, {} quality", category, items.size(),
+        store.picks().publish(category, links, labels, model, now, now.minus(WINDOW));
+        log.info("triage {}: {} new or changed, {} must-know, {} quality", category, fresh.size(),
                 picks.mustKnow().size(), picks.quality().size());
+    }
+
+    private Map<String, String> changedInputs(String category, String model, AiConfig settings,
+                                             List<Candidate> pool, Map<String, Evaluation> evaluations)
+            throws Exception {
+        Map<String, String> changed = new LinkedHashMap<>();
+        var writer = mapper.writer().with(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
+        var digest = MessageDigest.getInstance("SHA-256");
+        for (Candidate candidate : pool) {
+            byte[] input = writer.writeValueAsBytes(List.of(POLICY, category, model, settings.identity(), candidate));
+            String fingerprint = HexFormat.of().formatHex(digest.digest(input));
+            Evaluation prior = evaluations.get(candidate.link());
+            if (prior == null || !fingerprint.equals(prior.fingerprint())) {
+                changed.put(candidate.link(), fingerprint);
+            }
+        }
+        return changed;
+    }
+
+    private void removeRejected(List<String> links, Picks picks) throws Exception {
+        picks.mustKnow().keySet().removeAll(store.picks().rejected(links, PickKind.MUST_KNOW));
+        picks.quality().keySet().removeAll(store.picks().rejected(links, PickKind.QUALITY));
+    }
+
+    private void resolveCompetition(String category, List<Candidate> pool, Picks picks, String taste,
+                                    AiConfig settings) throws Exception {
+        while (picks.mustKnow().size() > MAX_PICKS || picks.quality().size() > MAX_PICKS) {
+            boolean must = picks.mustKnow().size() > MAX_PICKS;
+            boolean quality = picks.quality().size() > MAX_PICKS;
+            // Repeated failed finals with new arrivals can leave more than one batch of nominations.
+            List<Candidate> finalists = pool.stream()
+                    .filter(c -> (must && picks.mustKnow().containsKey(c.link()))
+                            || (quality && picks.quality().containsKey(c.link())))
+                    .limit(BATCH_SIZE).toList();
+            Picks round = pick(category, finalists, taste, settings);
+            for (Candidate c : finalists) {
+                String link = c.link();
+                if (must) picks.mustKnow().computeIfPresent(link, (k, v) -> round.mustKnow().get(k));
+                if (quality) picks.quality().computeIfPresent(link, (k, v) -> round.quality().get(k));
+            }
+        }
     }
 
     private Candidate candidate(StoredItem item, String text) {
@@ -178,7 +239,7 @@ public class ArticleTriage implements AutoCloseable {
         return text.toString();
     }
 
-    Picks pick(String category, List<Candidate> batch, String taste) throws Exception {
+    Picks pick(String category, List<Candidate> batch, String taste, AiConfig settings) throws Exception {
         List<Map<String, Object>> articles = new ArrayList<>();
         for (int i = 0; i < batch.size(); i++) {
             Candidate c = batch.get(i);
@@ -200,7 +261,7 @@ public class ArticleTriage implements AutoCloseable {
                 文章：
                 %s
                 """.formatted(category, MAX_PICKS, taste, mapper.writeValueAsString(articles));
-        return parsePicks(ollama.generateJson(prompt, null).text(), batch);
+        return parsePicks(ollama.generateJson(prompt, settings).text(), batch);
     }
 
     Picks parsePicks(String text, List<Candidate> batch) {
@@ -222,13 +283,16 @@ public class ArticleTriage implements AutoCloseable {
         Map<String, String> picks = new LinkedHashMap<>();
         for (JsonNode entry : node) {
             if (picks.size() == MAX_PICKS) break;
-            int id = entry.path("id").asInt(0);
+            if (!entry.path("id").isIntegralNumber() || !entry.path("id").canConvertToInt()
+                    || !entry.path("reason").isTextual()) continue;
+            int id = entry.path("id").intValue();
             String reason = entry.path("reason").asText("").strip();
             if (id < 1 || id > batch.size() || reason.isEmpty()) continue;
             int length = reason.codePointCount(0, reason.length());
             if (length > REASON_LENGTH) reason = reason.substring(0, reason.offsetByCodePoints(0, REASON_LENGTH));
             picks.putIfAbsent(batch.get(id - 1).link(), reason);
         }
+        if (!node.isEmpty() && picks.isEmpty()) throw new IllegalArgumentException("No valid nominations");
         return picks;
     }
 
