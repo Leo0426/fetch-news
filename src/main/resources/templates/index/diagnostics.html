@@ -4,3 +4,10 @@
   <a href="/index#logs" @click="navigate($event, 'logs')"
      th:attr="aria-current=${current == 'logs' ? 'page' : null}">抓取日志</a>
 </nav>
+
+<th:block th:fragment="timestamp(value)">
+  <span th:if="${value == '—'}">—</span>
+  <time th:unless="${value == '—'}" th:datetime="${value}"><span
+        th:text="${#strings.substringBefore(value, 'T')}"></span><wbr><span
+        th:text="|T${#strings.substringAfter(value, 'T')}|"></span></time>
+</th:block>

@@ -78,6 +78,11 @@ class AdminRefreshHealthTest {
         Document document = Jsoup.parse(html);
         String status = document.select("#rss-refresh-status").text();
 
+        var table = document.selectFirst("#rss-refresh-status table");
+        assertEquals(11, table.select("th[scope=col]").size());
+        assertEquals(table.select("th").eachText(), table.select("td").stream()
+                .map(cell -> cell.attr("data-label")).toList());
+        assertEquals(CHECKED_AT.toString(), table.selectFirst("time").attr("datetime"));
         assertTrue(status.contains("内容未变化"));
         assertTrue(status.contains("2026-10-03T10:15:30Z"));
         assertTrue(status.contains("2026-10-02T08:00:00Z"));

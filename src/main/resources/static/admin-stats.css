@@ -111,3 +111,51 @@
   .subscription-advanced .btn, .subscription-pager .btn { min-height: 44px; }
 }
 .credential-actions { margin-block: 14px; }
+
+.diagnostic-table { table-layout: fixed; min-width: 0; width: 100%; }
+.diagnostic-table :is(th, td) {
+  white-space: normal; overflow-wrap: anywhere; padding: 12px 8px;
+  font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.diagnostic-table th { letter-spacing: normal; font-size: 11px; color: var(--ink-soft); }
+.diagnostic-table :is(th, td):first-child { padding-inline-start: 16px; }
+.diagnostic-table .health-err-text { display: block; overflow: visible; cursor: text; }
+.diagnostic-table :is(.stats-path-link, .stats-path-tpl, .stats-time) {
+  white-space: normal; overflow-wrap: anywhere; color: var(--ink-soft);
+}
+.diagnostic-table time span { display: inline-block; max-width: 100%; }
+#rss-refresh-status th:first-child { width: 15%; }
+#rss-refresh-status th:is(:nth-child(3), :nth-child(4), :nth-child(5), :nth-child(10)) { width: 10%; }
+#rss-refresh-status th:is(:nth-child(8), :nth-child(9)) { width: 6.5%; }
+#rss-refresh-status th:nth-child(6) { width: 8%; }
+#rss-refresh-status th:nth-child(2) { width: 9%; }
+.logs-view .diagnostic-table th:nth-child(2) { width: 24%; }
+.logs-view .diagnostic-table th:last-child { width: 22%; }
+.health-view .diagnostics, .logs-view .diagnostics { margin-bottom: 0; }
+
+@media (max-width: 1180px) {
+  .diagnostic-table, .diagnostic-table tbody { display: block; }
+  .diagnostic-table thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .diagnostic-table tbody tr {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
+    gap: 12px 14px; padding: 16px;
+  }
+  .diagnostic-table tbody tr + tr { border-top: 1px solid var(--line-strong); }
+  .diagnostic-table tbody tr :is(td, td:first-child) {
+    display: block; padding: 0; border: none; min-width: 0; text-align: left !important;
+  }
+  .diagnostic-table tbody tr:hover td { background: transparent; }
+  .diagnostic-table td::before {
+    content: attr(data-label); display: block; margin-bottom: 3px; color: var(--ink-soft); font-size: 11px;
+  }
+  .diagnostic-table td:is([data-label="路径"], [data-label="路由"]) {
+    grid-column: 1 / -1; grid-row: 1; font-size: 14px; color: var(--ink); font-weight: 650;
+  }
+  .diagnostic-table td:is([data-label="路径"], [data-label="路由"])::before { display: none; }
+  .diagnostic-table td[data-label="错误信息"]:has(.health-err-text) { grid-column: 1 / -1; }
+  .logs-view .diagnostic-table td[data-label="错误信息"]:not(:has(span)) { display: none; }
+  .health-view .card-head { flex-wrap: wrap; gap: 6px; }
+  .diagnostic-log { padding-block: 10px; }
+}
