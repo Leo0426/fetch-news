@@ -7,7 +7,6 @@
     ai: ['/index/ai', 'AI 设置'],
     users: ['/index/users', '用户管理'],
     credentials: ['/index/credentials', '凭据管理'],
-    feishu: ['/index/feishu', '飞书推送'],
     health: ['/index/health', '运行诊断'],
     logs: ['/index/logs', '运行诊断']
   };
@@ -82,12 +81,6 @@
 
   function summaryRequest(elt) {
     if (!elt) return null;
-    if (elt.getAttribute('hx-post') === '/index/items/summarize-batch') {
-      const view = elt.closest('.items-view');
-      return {kind: 'batch', button: elt, view,
-        path: view?.dataset.path || elt.closest('form')?.querySelector('input[name="path"]')?.value,
-        page: Number(view?.dataset.page || 0)};
-    }
     const region = elt.closest('.item-summary-gen');
     if (!region) return null;
     const post = elt.getAttribute('hx-post');
@@ -103,7 +96,7 @@
         return null;
       }
     }
-    return {kind: 'item', region, link};
+    return {region, link};
   }
 
   function replaceRequestElement(previous, replacement) {
@@ -121,13 +114,9 @@
     button.textContent = label;
     button.setAttribute('hx-get', url);
     button.setAttribute('hx-target', target);
-    button.setAttribute('hx-swap', target === '#main-content' ? 'innerHTML' : 'outerHTML');
+    button.setAttribute('hx-swap', 'outerHTML');
     button.setAttribute('hx-disabled-elt', 'this');
     return button;
-  }
-
-  function batchItemsUrl(request) {
-    return '/index/items?' + new URLSearchParams({path: request.path || '', page: request.page});
   }
 
   function recoverSummaryRequest(event) {
@@ -135,16 +124,6 @@
     if (!request) return false;
     const content = contentRequests.get(event.detail.xhr);
     if (content && content.version !== navigationVersion) return true;
-    if (request.kind === 'batch') {
-      if (!request.button.isConnected || (request.view && !request.view.isConnected)) return true;
-      const message = request.button.closest('.items-header')?.querySelector('#batch-sum-msg');
-      if (message) {
-        message.textContent = '提交结果暂时无法确认，请刷新列表查看已排队任务。';
-        message.setAttribute('role', 'alert');
-      }
-      replaceRequestElement(request.button, statusCheckButton(batchItemsUrl(request), '刷新列表确认', '#main-content', 'btn'));
-      return true;
-    }
     if (!request.region.isConnected) return true;
     const replacement = document.createElement('div');
     replacement.className = 'item-summary-gen';
@@ -438,20 +417,6 @@
           directory.querySelector('.subscription-pager button:not(:disabled)')?.focus();
           directory.scrollIntoView({block: 'start'});
         }
-      }
-    }
-    const summary = summaryRequests.get(event.detail.xhr);
-    if (summary?.kind === 'batch' && event.detail.target?.id === 'batch-sum-msg'
-        && summary.button.isConnected && (!summary.view || summary.view.isConnected)
-        && (!request || request.version === navigationVersion)) {
-      summaryRequests.delete(event.detail.xhr);
-      const result = event.detail.target;
-      if (result.querySelector('.sum-status.ok')) {
-        window.FetchNewsUI.notify(result.textContent.trim());
-        replaceRequestElement(summary.button, statusCheckButton(batchItemsUrl(summary), '刷新列表确认', '#main-content', 'btn'));
-        htmx.ajax('GET', batchItemsUrl(summary), {source: '#main-content', target: '#main-content', swap: 'innerHTML'}).catch(() => {});
-      } else if (result.querySelector('.sum-status.err')) {
-        replaceRequestElement(summary.button, statusCheckButton(batchItemsUrl(summary), '刷新列表确认', '#main-content', 'btn'));
       }
     }
     if (event.detail.target?.id === 'main-content' && request?.navigation && request.version === navigationVersion) {

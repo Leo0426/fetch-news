@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import app.auth.UserAccount;
 import app.core.FeedItem;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Path;
@@ -39,7 +38,7 @@ class SummaryQueueStoreTest {
             assertNull(queued.completedAt());
             assertEquals("—", queued.formattedDuration());
 
-            assertEquals(item, store.summaryQueue().claimNext(startedAt, "local-model").item());
+            assertEquals(item, store.summaryQueue().claimNext(startedAt, "local-model"));
             SummaryStatus running = status(store, item.link());
             assertTrue(running.running());
             assertEquals(startedAt, running.startedAt());
@@ -76,7 +75,7 @@ class SummaryQueueStoreTest {
             assertNull(retried.errorDetail());
             assertFalse(store.summaryQueue().enqueue(item.link(), queuedAt.plusSeconds(11), true));
 
-            assertEquals(item, store.summaryQueue().claimNext(queuedAt.plusSeconds(12), "new-model").item());
+            assertEquals(item, store.summaryQueue().claimNext(queuedAt.plusSeconds(12), "new-model"));
             store.summaryQueue().markFinished(item.link(), queuedAt.plusSeconds(12), queuedAt.plusSeconds(15),
                     "new-model", null);
             assertFalse(store.summaryQueue().enqueue(item.link(), queuedAt.plusSeconds(20), true));
@@ -103,7 +102,7 @@ class SummaryQueueStoreTest {
             assertTrue(store.summaryQueue().enqueue(blankSummary.link(), time.plusSeconds(1), false));
             store.aiCache().saveSummary(blankSummary.link(), " \n\t\r", "old-model");
 
-            assertEquals(blankSummary, store.summaryQueue().claimNext(time.plusSeconds(2), "local-model").item());
+            assertEquals(blankSummary, store.summaryQueue().claimNext(time.plusSeconds(2), "local-model"));
             assertNull(store.summaryQueue().claimNext(time.plusSeconds(3), "local-model"));
         }
     }
@@ -124,7 +123,7 @@ class SummaryQueueStoreTest {
 
             List<FeedItem> claimed = new ArrayList<>();
             for (int index = 0; index < 4; index++) {
-                claimed.add(store.summaryQueue().claimNext(time.plusSeconds(10), "local-model").item());
+                claimed.add(store.summaryQueue().claimNext(time.plusSeconds(10), "local-model"));
             }
             assertEquals(List.of(first, second, third, fourth), claimed);
             assertNull(store.summaryQueue().claimNext(time.plusSeconds(10), "local-model"));
@@ -132,7 +131,7 @@ class SummaryQueueStoreTest {
     }
 
     @Test
-    void pendingQueueSurvivesRestartAndInterruptedRunsBecomeRetryable() throws Exception {
+    void pendingAndInterruptedRequestsSurviveRestart() throws Exception {
         Path database = tempDir.resolve("feed.db");
         Instant time = Instant.parse("2026-10-05T01:00:00Z");
         FeedItem queued = item("queued");
@@ -160,10 +159,7 @@ class SummaryQueueStoreTest {
             assertEquals(queuedStatus, status(store, queued.link()));
             assertEquals(finishedStatus, status(store, finished.link()));
             SummaryStatus recovered = status(store, interrupted.link());
-            assertTrue(recovered.error());
-            assertEquals(time.plusSeconds(20), recovered.completedAt());
-            assertEquals("old-model", recovered.model());
-            assertEquals("Task interrupted by application restart; retry to continue.", recovered.errorDetail());
+            assertTrue(recovered.queued());
             assertNull(recovered.durationMs());
             SummaryStatus success = status(store, persisted.link());
             assertTrue(success.success());
@@ -172,10 +168,8 @@ class SummaryQueueStoreTest {
             store.summaryQueue().recoverInterrupted(time.plusSeconds(30));
             assertEquals(recovered, status(store, interrupted.link()));
             assertEquals(success, status(store, persisted.link()));
-            assertEquals(queued, store.summaryQueue().claimNext(time.plusSeconds(40), "new-model").item());
-            assertFalse(store.summaryQueue().enqueue(interrupted.link(), time.plusSeconds(50), false));
-            assertTrue(store.summaryQueue().enqueue(interrupted.link(), time.plusSeconds(50), true));
-            assertEquals(interrupted, store.summaryQueue().claimNext(time.plusSeconds(60), "new-model").item());
+            assertEquals(queued, store.summaryQueue().claimNext(time.plusSeconds(40), "new-model"));
+            assertEquals(interrupted, store.summaryQueue().claimNext(time.plusSeconds(60), "new-model"));
         }
     }
 
@@ -202,76 +196,57 @@ class SummaryQueueStoreTest {
     }
 
     @Test
-    void interactiveRequestsJumpAheadAndPromotePendingBackgroundTasks() throws Exception {
-        try (FeedStore store = new FeedStore(tempDir.resolve("feed.db"), new ObjectMapper())) {
-            FeedItem a = item("a"), b = item("b"), c = item("c"), d = item("d");
-            Instant time = Instant.parse("2026-10-05T01:00:00Z");
-            store.saveItems("/articles", List.of(a, b, c, d));
-            store.summaryQueue().enqueue(a.link(), time, false);
-            store.summaryQueue().enqueue(b.link(), time.plusSeconds(1), false);
-            store.summaryQueue().enqueue(c.link(), time.plusSeconds(2), false);
-            assertTrue(store.summaryQueue().enqueue(b.link(), time.plusSeconds(3), true, SummaryQueue.Priority.INTERACTIVE));
-            store.summaryQueue().enqueue(d.link(), time.plusSeconds(4), true, SummaryQueue.Priority.INTERACTIVE);
-
-            assertEquals(List.of(b, d, a, c), claimAll(store, new CountDownLatch(0), time.plusSeconds(5)));
-        }
-    }
-
-    @Test
-    void dropsStaleOrAlreadyReadBackgroundTasksButKeepsInteractiveOnes() throws Exception {
-        try (FeedStore store = new FeedStore(tempDir.resolve("feed.db"), new ObjectMapper())) {
-            FeedItem stale = item("stale"), read = item("read"), fresh = item("fresh"), asked = item("asked");
-            Instant time = Instant.parse("2026-10-05T01:00:00Z");
-            Instant claimAt = time.plus(SummaryQueue.BACKGROUND_TTL).plusSeconds(60);
-            store.saveItems("/articles", List.of(stale, read, fresh, asked));
-            store.summaryQueue().enqueue(stale.link(), time, false);
-            store.summaryQueue().enqueue(asked.link(), time, false, SummaryQueue.Priority.INTERACTIVE);
-            store.summaryQueue().enqueue(read.link(), claimAt, false);
-            store.summaryQueue().enqueue(fresh.link(), claimAt, false);
-            store.reading().markRead(UserAccount.OWNER_ID, read.link());
-
-            assertEquals(List.of(asked, fresh), claimAll(store, new CountDownLatch(0), claimAt));
-            assertNull(status(store, stale.link()));
-            assertNull(status(store, read.link()));
-        }
-    }
-
-    @Test
     void retriesARunningTaskOnlyOnce() throws Exception {
         try (FeedStore store = new FeedStore(tempDir.resolve("feed.db"), new ObjectMapper())) {
             FeedItem item = item("flaky");
             Instant time = Instant.parse("2026-10-05T01:00:00Z");
             store.saveItems("/articles", List.of(item));
-            store.summaryQueue().enqueue(item.link(), time, true, SummaryQueue.Priority.INTERACTIVE);
+            store.summaryQueue().enqueue(item.link(), time, true);
             store.summaryQueue().claimNext(time, "local-model");
 
             assertTrue(store.summaryQueue().retryOnce(item.link(), time.plusSeconds(1)));
             assertTrue(status(store, item.link()).queued());
-            assertEquals(item, store.summaryQueue().claimNext(time.plusSeconds(2), "local-model").item());
+            assertEquals(item, store.summaryQueue().claimNext(time.plusSeconds(2), "local-model"));
             assertFalse(store.summaryQueue().retryOnce(item.link(), time.plusSeconds(3)));
         }
     }
 
     @Test
-    void restartRequeuesInteractiveTasksAndFailsBackgroundOnes() throws Exception {
-        try (FeedStore store = new FeedStore(tempDir.resolve("feed.db"), new ObjectMapper())) {
-            FeedItem asked = item("asked"), auto = item("auto");
-            Instant time = Instant.parse("2026-10-05T01:00:00Z");
-            store.saveItems("/articles", List.of(asked, auto));
-            store.summaryQueue().enqueue(asked.link(), time, true, SummaryQueue.Priority.INTERACTIVE);
-            store.summaryQueue().enqueue(auto.link(), time, false);
-            store.summaryQueue().claimNext(time, "local-model");
-            store.summaryQueue().claimNext(time, "local-model");
-
-            store.summaryQueue().recoverInterrupted(time.plusSeconds(10));
-
-            assertTrue(status(store, asked.link()).queued());
-            assertTrue(status(store, auto.link()).error());
+    void upgradeRetiresOnlyBackgroundWorkAndPreservesCachedContent() throws Exception {
+        Path database = tempDir.resolve("mixed.db");
+        FeedItem queued = item("queued");
+        FeedItem running = item("running");
+        FeedItem cached = item("cached");
+        FeedItem asked = item("asked");
+        Instant time = Instant.EPOCH;
+        try (FeedStore store = new FeedStore(database, new ObjectMapper())) {
+            store.saveItems("/articles", List.of(queued, running, cached, asked));
+            try (var sql = store.conn.createStatement()) {
+                sql.execute("""
+                        INSERT INTO ai_summary_runs(item_link, status, started_at, priority)
+                        SELECT item_link, CASE WHEN item_link LIKE '%queued' THEN 'queued' ELSE 'running' END,
+                               '2026-10-05T01:00:00Z', 1 FROM feed_items WHERE item_link NOT LIKE '%asked'
+                        """);
+            }
+            store.aiCache().saveSummary(cached.link(), "旧摘要", "fixture");
+            assertNull(store.summaryQueue().claimNext(time, "fixture"));
+            store.summaryQueue().enqueue(asked.link(), time, true);
+        }
+        try (FeedStore store = new FeedStore(database, new ObjectMapper())) {
+            store.summaryQueue().recoverInterrupted(time);
+            assertNull(status(store, queued.link()));
+            assertNull(status(store, running.link()));
+            assertTrue(status(store, cached.link()).success());
+            assertEquals("旧摘要", store.aiCache().loadSummary(cached.link()));
+            assertEquals(asked, store.summaryQueue().claimNext(time, "fixture"));
+            assertNull(store.summaryQueue().claimNext(time, "fixture"));
+            assertTrue(store.summaryQueue().enqueue(queued.link(), time, true));
+            assertEquals(queued, store.summaryQueue().claimNext(time, "fixture"));
         }
     }
 
     @Test
-    void upgradingFromUnprioritizedQueueDropsPendingAndFailedTasks() throws Exception {
+    void upgradingFromUnprioritizedQueueRetiresOnlyPendingTasks() throws Exception {
         Path database = tempDir.resolve("legacy.db");
         try (var conn = DriverManager.getConnection("jdbc:sqlite:" + database);
              var statement = conn.createStatement()) {
@@ -289,7 +264,7 @@ class SummaryQueueStoreTest {
             store.saveItems("/articles", List.of(queued, failed, done));
 
             assertNull(status(store, queued.link()));
-            assertNull(status(store, failed.link()));
+            assertTrue(status(store, failed.link()).error());
             assertTrue(status(store, done.link()).success());
         }
     }
@@ -297,8 +272,8 @@ class SummaryQueueStoreTest {
     private static List<FeedItem> claimAll(FeedStore store, CountDownLatch start, Instant time) throws Exception {
         start.await();
         List<FeedItem> result = new ArrayList<>();
-        SummaryQueue.Claim claim;
-        while ((claim = store.summaryQueue().claimNext(time, "local-model")) != null) result.add(claim.item());
+        FeedItem claim;
+        while ((claim = store.summaryQueue().claimNext(time, "local-model")) != null) result.add(claim);
         return result;
     }
 

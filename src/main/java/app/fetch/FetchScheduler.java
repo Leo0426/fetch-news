@@ -1,25 +1,20 @@
 package app.fetch;
 
 import app.AppRuntime;
-import app.ai.AiConfigStore;
-import app.ai.ArticleSummarizer;
 import app.core.Feed;
 import app.core.FetchDeferredException;
 import app.core.RouteConfig;
 import app.core.RouteContext;
 import app.core.RouteMatch;
-import app.feishu.FeishuPusher;
 import app.routes.hot.HotRoute;
 import app.store.FeedRefreshState;
 import app.store.FeedStore;
 import app.store.FetchLogEntry;
-import app.store.StoredItem;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -41,34 +36,23 @@ import org.springframework.stereotype.Component;
 @Component
 public class FetchScheduler {
     private static final Logger log = LoggerFactory.getLogger(FetchScheduler.class);
-    private static final int AUTO_SUMMARY_LIMIT = 5;
     private static final int BACKOFF_STEPS = 6;
 
     private final AppRuntime runtime;
     private final FeedStore feedStore;
     private final FeedFetcher feedFetcher;
-    private final ArticleSummarizer articleSummarizer;
-    private final AiConfigStore aiConfigStore;
-    private final FeishuPusher feishuPusher;
     private final ExecutorService executor;
     private final Map<String, FetchProgress> progressByPath = new ConcurrentHashMap<>();
 
     @Autowired
-    public FetchScheduler(AppRuntime runtime, FeedStore feedStore,
-                          ArticleSummarizer articleSummarizer,
-                          AiConfigStore aiConfigStore, FeishuPusher feishuPusher) {
-        this(runtime, feedStore, articleSummarizer, aiConfigStore, feishuPusher,
-                Executors.newVirtualThreadPerTaskExecutor());
+    public FetchScheduler(AppRuntime runtime, FeedStore feedStore) {
+        this(runtime, feedStore, Executors.newVirtualThreadPerTaskExecutor());
     }
 
-    FetchScheduler(AppRuntime runtime, FeedStore feedStore, ArticleSummarizer articleSummarizer,
-                   AiConfigStore aiConfigStore, FeishuPusher feishuPusher, ExecutorService executor) {
+    FetchScheduler(AppRuntime runtime, FeedStore feedStore, ExecutorService executor) {
         this.runtime = runtime;
         this.feedStore = feedStore;
         this.feedFetcher = new FeedFetcher(feedStore, runtime.fetchCoordinator());
-        this.articleSummarizer = articleSummarizer;
-        this.aiConfigStore = aiConfigStore;
-        this.feishuPusher = feishuPusher;
         this.executor = executor;
     }
 
@@ -111,20 +95,11 @@ public class FetchScheduler {
     public void tick() {
         Instant now = Instant.now();
         List<RouteConfig> routes = runtime.routeConfigStore().list(runtime.routeRegistry().paths());
-        Map<String, String> categoryByPath = new HashMap<>();
-        for (RouteConfig config : routes) categoryByPath.put(config.path(), runtime.categoryOf(config));
-
         for (RouteConfig config : routes) {
             if (!config.enabled() || !config.hasSchedule() || externalOnly(config)) continue;
             if (isDue(config, now)) {
                 submit(config);
             }
-        }
-
-        // Digest check runs in the background every tick; FeishuPusher gates on cron.
-        if (feishuPusher != null && feedStore != null) {
-            executor.submit(() ->
-                    feishuPusher.checkDigests(now, routes, categoryByPath, feedStore));
         }
     }
 
@@ -220,12 +195,6 @@ public class FetchScheduler {
             Feed feed = feedFetcher.fetch(match, context, config.path());
             log.info("[sched] done {} — {} items", config.path(), feed.items().size());
             FetchProgress completed = resultFromLog(started, previousLogId, feed.items().size());
-            try {
-                pushImmediateItems(config);
-                enqueueSummaries(config, started.startedAt());
-            } catch (Exception failure) {
-                log.warn("[sched] post-fetch processing failed for {}: {}", config.path(), failure.getMessage());
-            }
             progressByPath.replace(config.path(), started, completed);
         } catch (FetchDeferredException deferred) {
             complete(started, FetchProgress.State.DEFERRED, 0, 0, deferred.getMessage(), deferred.retryAt(),
@@ -295,23 +264,5 @@ public class FetchScheduler {
     private static String errorMessage(Throwable error) {
         return error.getMessage() == null || error.getMessage().isBlank()
                 ? error.getClass().getSimpleName() : error.getMessage();
-    }
-
-    private void enqueueSummaries(RouteConfig config, Instant fetchStartedAt) {
-        if (!config.autoSummary() || articleSummarizer == null || feedStore == null
-                || aiConfigStore == null || !aiConfigStore.get().enabled()) return;
-        try {
-            List<String> links = feedStore.items().loadNewItemsSince(config.path(), fetchStartedAt).stream()
-                    .limit(AUTO_SUMMARY_LIMIT).map(StoredItem::link).toList();
-            articleSummarizer.enqueueLinks(links);
-        } catch (Exception e) {
-            log.warn("[sched] summary enqueue failed: {}", e.toString());
-        }
-    }
-
-    private void pushImmediateItems(RouteConfig config) {
-        if (feishuPusher == null || feedStore == null) return;
-        String category = runtime.categoryOf(config);
-        feishuPusher.pushRouteItems(config.path(), category, config.displayName(), feedStore);
     }
 }

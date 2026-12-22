@@ -114,6 +114,9 @@ class SearchReaderTest {
         assertEquals(1, page.select(".search-result").size());
         assertEquals("阅读 <script>我的来源</script>", page.selectFirst(".rd-src").text());
         assertEquals(link, page.selectFirst(".rd-card-title").attr("href"));
+        assertEquals(List.of(link), page.select(".search-result a[target=_blank]").eachAttr("href"));
+        assertEquals(1, page.select(".rd-card-title svg[aria-hidden=true] path").size());
+        assertEquals("站内阅读", page.select(".search-result a[data-article-link]").text());
         assertTrue(page.select(".search-result script").isEmpty());
         assertEquals("模型", page.selectFirst("#history-query").val());
     }

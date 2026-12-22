@@ -80,13 +80,6 @@
           <svg th:replace="~{shared/icons :: icon('key')}"></svg>
           凭据管理
         </a>
-        <a class="nav-item" :class="{ active: activePage === 'feishu' }"
-           :aria-current="activePage === 'feishu' ? 'page' : null"
-           @click="navigate($event, 'feishu')"
-           href="/index#feishu">
-          <svg th:replace="~{shared/icons :: icon('send')}"></svg>
-          飞书推送
-        </a>
         <a class="nav-item" :class="{ active: activePage === 'users' }"
            :aria-current="activePage === 'users' ? 'page' : null"
            @click="navigate($event, 'users')"
@@ -96,10 +89,6 @@
         </a>
       </div>
       <div class="console-reading">
-        <a class="nav-item" href="/reader">
-          <svg th:replace="~{shared/icons :: icon('book')}"></svg>
-          今日速览
-        </a>
         <a class="nav-item" href="/hot">
           <svg th:replace="~{shared/icons :: icon('chart')}"></svg>
           热点榜单

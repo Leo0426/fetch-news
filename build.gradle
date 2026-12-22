@@ -40,7 +40,6 @@ tasks.withType(Test).configureEach {
     systemProperty 'fetch-news.route-config', new File(testRuntimeDir, 'route-config.json').absolutePath
     systemProperty 'fetch-news.db', new File(testRuntimeDir, 'feed-store.db').absolutePath
     systemProperty 'fetch-news.ai-config', new File(testRuntimeDir, 'ai-config.json').absolutePath
-    systemProperty 'fetch-news.feishu-config', new File(testRuntimeDir, 'feishu-config.json').absolutePath
     // Existing endpoint tests run as the owner; auth tests opt back in via @SpringBootTest properties.
     systemProperty 'fetch-news.auth.enabled', 'false'
     environment = environment.findAll { key, value ->

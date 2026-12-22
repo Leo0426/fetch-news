@@ -8,10 +8,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -78,63 +76,6 @@ public final class ItemQueries {
             });
             return result;
         });
-    }
-
-    /**
-     * Returns items for {@code routePath} whose {@code first_seen_at} is at or after {@code since},
-     * newest first. Used to identify items discovered in a single scheduled fetch.
-     */
-    public List<StoredItem> loadNewItemsSince(String routePath, Instant since) throws SQLException {
-        synchronized (store) {
-            try (PreparedStatement ps = store.conn.prepareStatement(FeedStore.selectItems("""
-                    FROM feed_items
-                    WHERE route_path = ? AND first_seen_at >= ?
-                    """))) {
-                ps.setString(1, routePath);
-                ps.setString(2, firstSeenLowerBound(since));
-                try (ResultSet rs = ps.executeQuery()) {
-                    return readNewItemsSince(rs, since);
-                }
-            }
-        }
-    }
-
-    /**
-     * Returns items across multiple routes whose {@code first_seen_at} is at or after
-     * {@code since}, newest first. Used for category-level digest messages.
-     */
-    public List<StoredItem> loadNewItemsSinceForRoutes(List<String> routePaths, Instant since)
-            throws SQLException {
-        synchronized (store) {
-            if (routePaths.isEmpty()) return List.of();
-            String placeholders = String.join(",", Collections.nCopies(routePaths.size(), "?"));
-            try (PreparedStatement ps = store.conn.prepareStatement(FeedStore.selectItems("""
-                    FROM feed_items
-                    WHERE route_path IN (%s) AND first_seen_at >= ?
-                    """.formatted(placeholders)))) {
-                for (int i = 0; i < routePaths.size(); i++) ps.setString(i + 1, routePaths.get(i));
-                ps.setString(routePaths.size() + 1, firstSeenLowerBound(since));
-                try (ResultSet rs = ps.executeQuery()) {
-                    return readNewItemsSince(rs, since);
-                }
-            }
-        }
-    }
-
-    private static String firstSeenLowerBound(Instant since) {
-        // Instant text has variable fractional precision, so SQL includes the entire boundary second.
-        String second = since.truncatedTo(ChronoUnit.SECONDS).toString();
-        return second.substring(0, second.length() - 1);
-    }
-
-    private static List<StoredItem> readNewItemsSince(ResultSet rs, Instant since) throws SQLException {
-        List<StoredItem> result = new ArrayList<>();
-        while (rs.next()) {
-            StoredItem item = FeedStore.readStoredItem(rs);
-            if (!item.firstSeenAt().isBefore(since)) result.add(item);
-        }
-        result.sort(Comparator.comparing(StoredItem::firstSeenAt).reversed());
-        return result;
     }
 
     /**

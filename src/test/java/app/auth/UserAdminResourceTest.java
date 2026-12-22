@@ -50,11 +50,12 @@ class UserAdminResourceTest {
         assertTrue(Jsoup.parse(html).select("[data-issued-token]").isEmpty());
         var member = store.accounts().listUsers().stream().filter(u -> u.name().equals("Member")).findFirst().orElseThrow();
         String base = USERS + "/" + member.id();
-        assertTrue(html.contains(base + "/content"));
+        assertFalse(html.contains(base + "/content"));
         assertFalse(html.contains(member.feedKey()));
         String oldToken = issue(base, "Archive");
         String phoneToken = issue(base, "Phone");
         html = admin(get(base + "/access"), 200);
+        assertFalse(html.contains(base + "/content"));
         assertFalse(html.contains(phoneToken));
         assertFalse(html.contains(oldToken));
         var phone = Jsoup.parse(html).select("[data-account-token]").stream()

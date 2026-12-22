@@ -107,7 +107,7 @@ class SubscriptionCreationTest {
     @Test void subscriptionCatalogueFiltersByTheConfiguredTopic() throws Exception {
         try (var fixture = new Fixture()) {
             fixture.configs.save(new RouteConfig("/games", "/rss", false, 300, 1800, 0,
-                    null, "https://example.test/games.xml", "游戏资讯", false, "游戏"));
+                    null, "https://example.test/games.xml", "游戏资讯", "游戏"));
             String html = fixture.mvc.perform(get("/index/subscriptions").param("category", "游戏"))
                     .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
@@ -176,7 +176,7 @@ class SubscriptionCreationTest {
                         """;
             }, store), "RSS");
             var runtime = TestPages.runtime(configs, route);
-            scheduler = new FetchScheduler(runtime, store, null, null, null);
+            scheduler = new FetchScheduler(runtime, store);
             var engine = TestPages.engine();
             mvc = MockMvcBuilders.standaloneSetup(new SubscriptionResource(
                     new SubscriptionService(runtime, store, scheduler), engine)).build();

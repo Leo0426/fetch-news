@@ -2,7 +2,7 @@
   <div th:replace="~{index/user-notice :: notice}"></div>
   <div th:unless="${authEnabled}" class="card account-section">
     <h2>认证已关闭</h2>
-    <p>启用认证后可创建成员、管理登录凭据和查看个人阅读记录。</p>
+    <p>启用认证后可创建成员和管理登录凭据。</p>
   </div>
   <th:block th:if="${authEnabled}">
     <section class="card" aria-labelledby="accounts-title">
@@ -24,8 +24,6 @@
           <div class="account-actions">
             <button class="btn" type="button" th:attr="hx-get='/index/users/' + ${u.id()} + '/access',
                     aria-label='管理账户 ' + ${u.name()}" hx-target="#main-content">管理账户</button>
-            <button class="btn" type="button" th:attr="hx-get='/index/users/' + ${u.id()} + '/content',
-                    aria-label='管理 ' + ${u.name()} + ' 的阅读内容'" hx-target="#main-content">管理内容</button>
           </div>
         </li>
       </ul>

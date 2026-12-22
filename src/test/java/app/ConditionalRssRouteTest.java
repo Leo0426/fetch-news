@@ -98,12 +98,12 @@ class ConditionalRssRouteTest {
         Instant firstCheck = clock.instant();
         try (FeedStore store = store()) {
             fetch(store);
-            firstSeen = store.items().loadNewItemsSince("/news", Instant.EPOCH).getFirst().firstSeenAt();
+            firstSeen = store.items().browseItems("/news", 0, 1).getFirst().firstSeenAt();
         }
         clock.advance(60);
         try (FeedStore store = store()) {
             assertEquals(1, fetch(store).items().size());
-            assertEquals(firstSeen, store.items().loadNewItemsSince("/news", Instant.EPOCH).getFirst().firstSeenAt());
+            assertEquals(firstSeen, store.items().browseItems("/news", 0, 1).getFirst().firstSeenAt());
             assertEquals(304, store.fetchState().loadFeedRefreshState("/news", url).lastHttpStatus());
             assertEquals(firstCheck, store.fetchState().loadFeedRefreshState("/news", url).lastChangedAt());
             assertEquals(0, store.fetchState().getRecentLogs("/news", 1).getFirst().newItemCount());

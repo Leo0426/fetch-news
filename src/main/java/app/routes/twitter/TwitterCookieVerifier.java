@@ -5,6 +5,7 @@ import app.core.CredentialCheck;
 import app.core.FetchClient;
 import app.core.RouteException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.regex.Pattern;
 
 /**
  * Checks an X login cookie by making the same profile lookup the timeline routes start with.
@@ -37,7 +38,9 @@ public class TwitterCookieVerifier {
             }
             return CredentialCheck.ok(LABEL, "有效：已用该 Cookie 读取 @" + PROBE_ACCOUNT + " 的资料");
         } catch (RouteException e) {
-            return CredentialCheck.failed(LABEL, "X 拒绝了请求，Cookie 可能已过期或账号已登出");
+            var status = Pattern.compile("HTTP [1-5][0-9]{2}").matcher(String.valueOf(e.getMessage()));
+            String detail = status.find() ? "（" + status.group() + "）" : "";
+            return CredentialCheck.failed(LABEL, "X 拒绝了请求" + detail + "，Cookie 可能已过期或账号已登出");
         } catch (Exception e) {
             return CredentialCheck.failed(LABEL, "无法完成验证，请检查凭据和网络连接");
         }

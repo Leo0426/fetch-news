@@ -8,11 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.AppRuntime;
 import app.TestPages;
-import app.ai.AiConfig;
-import app.ai.AiConfigStore;
-import app.ai.ArticleExtractor;
-import app.ai.ArticleSummarizer;
-import app.ai.OllamaClient;
 import app.core.Feed;
 import app.core.FeedItem;
 import app.core.Route;
@@ -58,7 +53,7 @@ class FetchSchedulerTest {
             return null;
         });
         try (FeedStore store = new FeedStore(tempDir.resolve("queued-progress.db"), objectMapper)) {
-            FetchScheduler scheduler = new FetchScheduler(runtime, store, null, null, null, executor);
+            FetchScheduler scheduler = new FetchScheduler(runtime, store, executor);
             try {
                 assertTrue(occupied.await(2, TimeUnit.SECONDS));
                 scheduler.triggerFetch("/queued-progress");
@@ -256,37 +251,17 @@ class FetchSchedulerTest {
     }
 
     @Test
-    void autoSummaryRouteEnqueuesNewItemsWithoutWaitingForInference() throws Exception {
-        assertEquals("queued", fetchAndReadSummaryState(true));
-    }
-
-    @Test
-    void routesDoNotEnqueueSummariesUnlessAutoSummaryIsOn() throws Exception {
-        assertEquals("none", fetchAndReadSummaryState(false));
-    }
-
-    private String fetchAndReadSummaryState(boolean autoSummary) throws Exception {
+    void fetchingNeverEnqueuesSummaries() throws Exception {
         AppRuntime runtime = runtime(new Route("/queued", context -> feed()));
-        AiConfigStore aiConfig = new AiConfigStore(tempDir.resolve("ai.json"), objectMapper);
-        aiConfig.save(new AiConfig("http://127.0.0.1:1", "fixture", true));
-        OllamaClient model = new OllamaClient(aiConfig, objectMapper) {
-            @Override public Generation generateWithMetadata(String prompt) {
-                throw new AssertionError("Fetching must only enqueue summaries");
-            }
-        };
-        RouteConfig base = runtime.routeConfigStore().get("/queued");
-        RouteConfig config = new RouteConfig(base.path(), base.sourcePath(), base.enabled(),
-                base.routeCacheTtlSeconds(), base.detailCacheTtlSeconds(), base.scheduleMinutes(),
-                base.scheduleCron(), base.feedUrl(), base.alias(), autoSummary);
-        try (FeedStore store = new FeedStore(tempDir.resolve("feed.db"), objectMapper);
-             ArticleSummarizer summaries = new ArticleSummarizer(model, store,
-                     new ArticleExtractor(model, store, url -> { throw new AssertionError("No article fetch expected"); }), aiConfig)) {
-            FetchScheduler scheduler = new FetchScheduler(runtime, store, summaries, aiConfig, null);
+        RouteConfig config = runtime.routeConfigStore().get("/queued");
+        try (FeedStore store = new FeedStore(tempDir.resolve("feed.db"), objectMapper)) {
+            FetchScheduler scheduler = scheduler(runtime, store);
             try {
                 scheduler.fetchNow(config);
+                String link = feed().items().getFirst().link();
+                assertTrue(store.summaryQueue().statuses(List.of(link)).isEmpty());
                 assertEquals(1, store.loadItems("/queued").size());
                 assertEquals("ok", store.fetchState().getRecentLogs("/queued", 1).getFirst().status());
-                return summaries.progress(feed().items().getFirst().link()).state();
             } finally {
                 scheduler.shutdown();
             }
@@ -438,8 +413,7 @@ class FetchSchedulerTest {
     }
 
     private FetchScheduler scheduler(AppRuntime runtime, FeedStore store) {
-        return new FetchScheduler(runtime, store, null,
-                new AiConfigStore(tempDir.resolve("ai.json"), objectMapper), null);
+        return new FetchScheduler(runtime, store);
     }
 
     private static Feed feed() {

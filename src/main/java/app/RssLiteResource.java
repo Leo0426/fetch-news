@@ -71,7 +71,13 @@ public class RssLiteResource {
 
     // Explicit HEAD prevents Spring from preferring the GET feed catch-all for retired subpaths.
     @RequestMapping(
-            path = {"/reader/radar", "/reader/radar/**", "/radar.css", "/radar.js", "/radar-community.js"},
+            path = {"/reader/radar", "/reader/radar/**", "/radar.css", "/radar.js", "/radar-community.js",
+                    "/index/feishu", "/index/feishu/", "/index/feishu/category", "/index/feishu/category/",
+                    "/index/feishu/test", "/index/feishu/test/",
+                    "/index/items/summarize-batch", "/index/items/summarize-batch/",
+                    "/index/users/{id:[0-9]+}/content", "/index/users/{id:[0-9]+}/content/",
+                    "/index/users/{id:[0-9]+}/content/{tab:bookmarks|read|feedback}",
+                    "/index/users/{id:[0-9]+}/content/{tab:bookmarks|read|feedback}/"},
             method = {RequestMethod.GET, RequestMethod.HEAD, RequestMethod.POST})
     public ResponseEntity<Void> retiredPaths() {
         return ResponseEntity.status(HttpStatus.GONE).cacheControl(CacheControl.noStore()).build();

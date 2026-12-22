@@ -139,7 +139,6 @@ public class AdminResource {
             @RequestParam(required = false) String scheduleCron,
             @RequestParam(required = false) String feedUrl,
             @RequestParam(required = false) String alias,
-            @RequestParam(defaultValue = "false") boolean autoSummary,
             @RequestParam(required = false) String category,
             @RequestParam(defaultValue = "false") boolean isNew) {
         try {
@@ -156,7 +155,6 @@ public class AdminResource {
                     cron,
                     url,
                     label,
-                    autoSummary,
                     category);
             if (config.category() != null && !runtime.topics().contains(config.category())) {
                 throw new RouteException(RouteError.INVALID_PARAMETER, "未知的分类：" + config.category());
