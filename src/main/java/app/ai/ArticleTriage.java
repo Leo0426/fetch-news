@@ -6,6 +6,7 @@ import app.store.PickFeedback;
 import app.store.PickKind;
 import app.store.PickStore.Evaluation;
 import app.store.StoredItem;
+import app.store.TriageBudget;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -15,8 +16,11 @@ import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -55,6 +59,7 @@ public class ArticleTriage implements AutoCloseable {
     private final Routes routes;
     private final ObjectMapper mapper;
     private final Clock clock;
+    private final LocalRanking ranking = new LocalRanking();
     private final Map<String, Instant> lastRun = new HashMap<>();
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().daemon().name("article-triage").factory());
@@ -70,7 +75,7 @@ public class ArticleTriage implements AutoCloseable {
 
     public ArticleTriage(OllamaClient ollama, FeedStore store, AiConfigStore config, Routes routes,
                          ObjectMapper mapper) {
-        this(ollama, store, config, routes, mapper, Clock.systemUTC());
+        this(ollama, store, config, routes, mapper, Clock.systemDefaultZone());
     }
 
     ArticleTriage(OllamaClient ollama, FeedStore store, AiConfigStore config, Routes routes,
@@ -101,56 +106,128 @@ public class ArticleTriage implements AutoCloseable {
     private void scan() {
         try {
             Instant now = clock.instant();
-            var groups = recentByCategory();
             Instant since = now.minus(WINDOW);
             store.picks().pruneInputs(since);
-            // A regrouped winner may be outside both scan limits, even if no category needs a model call.
-            Set<String> candidates = groups.values().stream().flatMap(items -> items.stream().limit(MAX_CANDIDATES))
-                    .map(StoredItem::link).collect(Collectors.toSet());
-            store.picks().retireRegrouped(since, candidates, routes::category);
-            for (var entry : groups.entrySet()) {
-                if (closed || !config.get().enabled()) return;
-                String category = entry.getKey();
-                Instant last = lastRun.get(category);
-                if (last != null && last.plus(MIN_INTERVAL).isAfter(now)) continue;
-                try {
-                    triage(category, entry.getValue(), now);
-                } catch (Exception e) {
-                    log.warn("triage failed for {}: {}", category, e.toString());
-                }
+            if (store.picks().budget().paused(now)) return;
+            Map<String, List<StoredItem>> groups = new LinkedHashMap<>();
+            for (StoredItem item : store.picks().window(since)) {
+                if (item.title() == null || item.title().isBlank() || item.link() == null || item.link().isBlank())
+                    continue;
+                groups.computeIfAbsent(routes.category(item.routePath()), k -> new ArrayList<>()).add(item);
             }
+            process(groups, now);
         } catch (Exception e) {
-            log.warn("triage unavailable: {}", e.toString());
+            log.warn("triage unavailable: {}", e.getClass().getSimpleName());
         }
     }
 
-    private Map<String, List<StoredItem>> recentByCategory() throws Exception {
-        Map<String, List<StoredItem>> result = new LinkedHashMap<>();
-        for (StoredItem item : store.items().loadRecentItems(WINDOW)) {
-            if (item.title() == null || item.title().isBlank() || item.link() == null || item.link().isBlank()) continue;
-            result.computeIfAbsent(routes.category(item.routePath()), k -> new ArrayList<>()).add(item);
+    void process(Map<String, List<StoredItem>> groups, Instant now) throws Exception {
+        var budget = store.picks().budget();
+        var usage = budget.usage(now.atZone(clock.getZone()));
+        List<String> links = groups.values().stream().flatMap(List::stream).map(StoredItem::link).toList();
+        var evaluations = store.picks().evaluations(links);
+        if (usage.available() == 0 && evaluations.values().stream().noneMatch(Evaluation::pending)) {
+            store.picks().retireRegrouped(now.minus(WINDOW), Set.of(), routes::category);
+            return;
         }
-        return result;
-    }
-
-    void triage(String category, List<StoredItem> items, Instant now) throws Exception {
-        List<StoredItem> newest = items.stream().limit(MAX_CANDIDATES).toList();
-        Map<String, String> texts = store.items().loadDescriptionTexts(
-                newest.stream().map(StoredItem::link).toList(), 1, Integer.MAX_VALUE);
-        List<Candidate> pool = newest.stream().map(item -> candidate(item, texts.get(item.link()))).toList();
+        // Only previous model inputs need their excerpts for change detection.
+        var texts = store.items().loadDescriptionTexts(List.copyOf(evaluations.keySet()), 1, Integer.MAX_VALUE);
         AiConfig settings = config.get();
         String model = ollama.model();
-        List<String> links = pool.stream().map(Candidate::link).toList();
-        var evaluations = store.picks().evaluations(links);
-        var changed = changedInputs(category, model, settings, pool, evaluations);
-        if (changed.isEmpty() && evaluations.values().stream().noneMatch(Evaluation::pending)) return;
+        Map<String, Candidate> candidates = new LinkedHashMap<>();
+        Map<String, String> changed = new HashMap<>();
+        List<LocalRanking.Entry> entries = new ArrayList<>();
+        Set<String> due = new HashSet<>();
+        for (var group : groups.entrySet()) {
+            String category = group.getKey();
+            Instant last = lastRun.get(category);
+            if (last == null || !last.plus(MIN_INTERVAL).isAfter(now)) due.add(category);
+            var pool = group.getValue().stream().filter(i -> evaluations.containsKey(i.link()))
+                    .map(i -> candidate(i, texts.get(i.link()))).toList();
+            for (Candidate c : pool) candidates.put(c.link(), c);
+            changed.putAll(changedInputs(category, model, settings, pool, evaluations));
+            for (StoredItem item : group.getValue()) {
+                boolean seen = evaluations.containsKey(item.link());
+                boolean eligible = due.contains(category) && (!seen || changed.containsKey(item.link()));
+                entries.add(new LocalRanking.Entry(item, category, seen, eligible));
+            }
+        }
+        var selected = ranking.select(entries, usage.available(), now);
+        Set<String> admitted = selected.stream().map(StoredItem::link).collect(Collectors.toSet());
+        store.picks().retireRegrouped(now.minus(WINDOW), admitted, routes::category);
+        // A changed incumbent outside the allowance keeps its published label, never a stale staged vote.
+        var active = store.picks().labels(links);
+        var needed = admitted.stream().filter(link -> !candidates.containsKey(link)).toList();
+        var bodies = store.items().loadDescriptionTexts(needed, 1, Integer.MAX_VALUE);
+        for (StoredItem item : selected) {
+            candidates.computeIfAbsent(item.link(), link -> candidate(item, bodies.get(link)));
+        }
+        for (String category : groups.keySet()) {
+            if (closed || !settings.equals(config.get())) return;
+            if (!due.contains(category)) continue;
+            var group = groups.get(category);
+            List<Candidate> fresh = selected.stream().filter(group::contains)
+                    .map(i -> candidates.get(i.link())).toList();
+            var contest = contest(group, fresh, candidates, active, evaluations, changed);
+            if (contest == null) continue;
+            lastRun.put(category, now);
+            try {
+                triage(category, contest, now, settings, model, evaluations);
+            } catch (TriageBudget.Exhausted e) {
+                continue;
+            } catch (Exception e) {
+                String detail = String.valueOf(e.getMessage());
+                boolean quota = (e instanceof AiProviderFailure failure && failure.quotaExceeded())
+                        || detail.contains("[quota]") || detail.contains("insufficient_quota")
+                        || detail.contains("HTTP 402");
+                if (quota || detail.contains("429") || detail.contains("[rate]")) {
+                    budget.pause(quota, clock.instant().plus(Duration.ofHours(quota ? 24 : 1)));
+                    log.warn("triage paused: {}", quota ? "quota" : "rate");
+                    return;
+                }
+                log.warn("triage failed: {}", e.getClass().getSimpleName());
+            }
+        }
+        if (!selected.isEmpty())
+            log.info("triage candidates={} selected={} usage={}", entries.size(), selected.size(),
+                    budget.usage(ZonedDateTime.now(clock)));
+    }
 
-        lastRun.put(category, now);
+    private record Contest(List<Candidate> fresh, List<Candidate> pool, Map<String, ItemPick> retained) {}
+
+    private static Contest contest(List<StoredItem> group, List<Candidate> fresh, Map<String, Candidate> candidates,
+                                   Map<String, ItemPick> active, Map<String, Evaluation> evaluations,
+                                   Map<String, String> changed) {
+        List<Candidate> pool = new ArrayList<>(fresh);
+        Set<String> admitted = fresh.stream().map(Candidate::link).collect(Collectors.toSet());
+        Map<String, ItemPick> retained = new HashMap<>();
+        boolean pending = false;
+        for (StoredItem item : group) {
+            String link = item.link();
+            if (admitted.contains(link)) continue;
+            Evaluation prior = evaluations.get(link);
+            if (prior == null || changed.containsKey(link)) {
+                if (active.containsKey(link)) retained.put(link, active.get(link));
+                continue;
+            }
+            if (prior.pending()) pending = true;
+            else if (!active.containsKey(link)) continue;
+            pool.add(candidates.get(link));
+        }
+        return fresh.isEmpty() && !pending ? null : new Contest(fresh, pool, retained);
+    }
+
+    private void triage(String category, Contest contest, Instant now, AiConfig settings, String model,
+                        Map<String, Evaluation> evaluations) throws Exception {
+        List<Candidate> pool = contest.pool();
+        List<String> links = new ArrayList<>(pool.stream().map(Candidate::link).toList());
+        links.addAll(contest.retained().keySet());
         String taste = taste(store.picks().feedbackExamples(category, now.minus(FEEDBACK_WINDOW), EXAMPLES_PER_BUCKET));
-        List<Candidate> fresh = pool.stream().filter(c -> changed.containsKey(c.link())).toList();
+        List<Candidate> fresh = contest.fresh();
+        var changed = changedInputs(category, model, settings, fresh, evaluations);
         for (int from = 0; from < fresh.size(); from += BATCH_SIZE) {
             List<Candidate> batch = fresh.subList(from, Math.min(fresh.size(), from + BATCH_SIZE));
-            Picks round = pick(category, batch, taste, settings);
+            Picks round = pick(category, batch, taste, settings, false);
             Map<String, Evaluation> staged = new HashMap<>();
             for (Candidate c : batch) {
                 String link = c.link();
@@ -161,14 +238,22 @@ public class ArticleTriage implements AutoCloseable {
             evaluations.putAll(staged);
         }
 
+        // Publication clears pending state. Never settle an older staged input for a changed winner.
+        for (String link : contest.retained().keySet()) {
+            Evaluation prior = evaluations.get(link);
+            if (prior != null && prior.pending()) return;
+        }
         Picks picks = new Picks(new LinkedHashMap<>(), new LinkedHashMap<>());
-        for (Candidate c : pool) {
-            ItemPick pick = evaluations.get(c.link()).pick();
-            if (pick.mustKnow()) picks.mustKnow().put(c.link(), pick.mustKnowReason());
-            if (pick.quality()) picks.quality().put(c.link(), pick.qualityReason());
+        for (String link : links) {
+            ItemPick pick = contest.retained().get(link);
+            if (pick == null) pick = evaluations.get(link).pick();
+            if (pick.mustKnow()) picks.mustKnow().put(link, pick.mustKnowReason());
+            if (pick.quality()) picks.quality().put(link, pick.qualityReason());
         }
         removeRejected(links, picks);
         if (picks.mustKnow().size() > MAX_PICKS || picks.quality().size() > MAX_PICKS) {
+            // Keep the batch staged until any changed incumbents can be screened at the initial rate.
+            if (!contest.retained().isEmpty()) return;
             resolveCompetition(category, pool, picks, taste, settings);
         }
 
@@ -179,8 +264,6 @@ public class ArticleTriage implements AutoCloseable {
             if (must != null || quality != null) labels.put(link, new ItemPick(must, quality));
         }
         store.picks().publish(category, links, labels, model, now, now.minus(WINDOW));
-        log.info("triage {}: {} new or changed, {} must-know, {} quality", category, fresh.size(),
-                picks.mustKnow().size(), picks.quality().size());
     }
 
     private Map<String, String> changedInputs(String category, String model, AiConfig settings,
@@ -214,8 +297,9 @@ public class ArticleTriage implements AutoCloseable {
             List<Candidate> finalists = pool.stream()
                     .filter(c -> (must && picks.mustKnow().containsKey(c.link()))
                             || (quality && picks.quality().containsKey(c.link())))
+                    .sorted(Comparator.comparing(Candidate::link).reversed())
                     .limit(BATCH_SIZE).toList();
-            Picks round = pick(category, finalists, taste, settings);
+            Picks round = pick(category, finalists, taste, settings, true);
             // Both labels may use any presented ID. Only contested labels are open for replacement.
             if (must) replaceFinalists(picks.mustKnow(), finalists, round.mustKnow());
             if (quality) replaceFinalists(picks.quality(), finalists, round.quality());
@@ -250,7 +334,8 @@ public class ArticleTriage implements AutoCloseable {
         return text.toString();
     }
 
-    Picks pick(String category, List<Candidate> batch, String taste, AiConfig settings) throws Exception {
+    private Picks pick(String category, List<Candidate> batch, String taste, AiConfig settings, boolean runoff)
+            throws Exception {
         List<Map<String, Object>> articles = new ArrayList<>();
         for (int i = 0; i < batch.size(); i++) {
             Candidate c = batch.get(i);
@@ -272,7 +357,23 @@ public class ArticleTriage implements AutoCloseable {
                 文章：
                 %s
                 """.formatted(category, MAX_PICKS, taste, mapper.writeValueAsString(articles));
-        return parsePicks(ollama.generateJson(prompt, settings).text(), batch);
+        var budget = store.picks().budget();
+        var links = batch.stream().map(Candidate::link).toList();
+        var reserved = ZonedDateTime.now(clock);
+        budget.charge(reserved, links, runoff);
+        // The transport may retry a rejected wire format or wait across midnight for the generation gate.
+        try (var scope = ollama.withScope(settings, new OllamaClient.BeforeGeneration() {
+            private boolean first = true;
+
+            @Override public void before() throws Exception {
+                var dispatch = ZonedDateTime.now(clock);
+                if (!first || !dispatch.toLocalDate().equals(reserved.toLocalDate()))
+                    budget.charge(dispatch, links, runoff);
+                first = false;
+            }
+        })) {
+            return parsePicks(ollama.generateJson(prompt, settings).text(), batch);
+        }
     }
 
     Picks parsePicks(String text, List<Candidate> batch) {

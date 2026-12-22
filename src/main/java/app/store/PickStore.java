@@ -20,13 +20,21 @@ import java.util.function.Function;
 public final class PickStore {
     private static final int PRUNE_BATCH = 512;
     private final FeedStore store;
+    private final TriageBudget budget;
     private long pruneCursor;
+
+    public TriageBudget budget() {
+        return budget;
+    }
 
     PickStore(FeedStore store) {
         this.store = store;
+        budget = new TriageBudget(store);
     }
 
     static void createSchema(Statement s) throws SQLException {
+        TriageBudget.createSchema(s);
+        s.execute("CREATE INDEX IF NOT EXISTS triage_recent ON feed_items(first_seen_at DESC, id DESC)");
         s.execute("""
                 CREATE TABLE IF NOT EXISTS item_picks (
                     item_link        TEXT PRIMARY KEY,
@@ -59,6 +67,33 @@ public final class PickStore {
                     created_at TEXT NOT NULL,
                     PRIMARY KEY (user_id, item_link, kind)
                 )""");
+    }
+
+    /** Include active checkpoints beyond the discovery limit, even when a busy feed fills the window. */
+    public List<StoredItem> window(Instant since) throws SQLException {
+        return store.read(conn -> {
+            List<StoredItem> result = new ArrayList<>();
+            try (var ps = conn.prepareStatement(FeedStore.selectItems("""
+                    FROM feed_items WHERE id IN (
+                        SELECT id FROM feed_items WHERE first_seen_at >= ?
+                        ORDER BY first_seen_at DESC, id DESC LIMIT 500
+                    )
+                    UNION SELECT %s FROM feed_items f
+                    JOIN (SELECT item_link FROM triage_inputs
+                          UNION SELECT item_link FROM item_picks
+                          WHERE evaluated_at >= ? AND (must_know_reason IS NOT NULL OR quality_reason IS NOT NULL)) a
+                      ON a.item_link = f.item_link
+                    WHERE f.first_seen_at >= ?
+                    """.formatted(FeedStore.itemColumns("f."))))) {
+                ps.setString(1, since.toString());
+                ps.setString(2, since.toString());
+                ps.setString(3, since.toString());
+                try (var rs = ps.executeQuery()) {
+                    while (rs.next()) result.add(FeedStore.readStoredItem(rs));
+                }
+            }
+            return result;
+        });
     }
 
     /** Walk a bounded rowid range per scan, including orphaned and unfinished batches. */

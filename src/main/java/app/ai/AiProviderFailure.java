@@ -17,11 +17,21 @@ public final class AiProviderFailure extends IllegalStateException {
 
     private final String model;
     private final boolean configurationFailure;
+    private final boolean quota;
 
     private AiProviderFailure(AiConfig config, String detail, boolean configurationFailure) {
+        this(config, detail, configurationFailure, false);
+    }
+
+    private AiProviderFailure(AiConfig config, String detail, boolean configurationFailure, boolean quota) {
         super(detail);
+        this.quota = quota;
         this.model = config.model();
         this.configurationFailure = configurationFailure;
+    }
+
+    boolean quotaExceeded() {
+        return quota;
     }
 
     String model() {
@@ -71,7 +81,8 @@ public final class AiProviderFailure extends IllegalStateException {
                         "model", "quota", "auth", "permission", "endpoint").contains(reason)
                 || reason.startsWith("parameter ");
         String classified = reason.isEmpty() ? detail : detail + " [" + reason + "]";
-        return new AiProviderFailure(config, classified, configurationFailure);
+        return new AiProviderFailure(config, classified, configurationFailure,
+                reason.equals("quota") || error.path("type").asText("").equals("insufficient_quota"));
     }
 
     private static String reason(AiConfig config, int status, JsonNode error) {

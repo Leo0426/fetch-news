@@ -11,7 +11,10 @@ import app.store.PickKind;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Path;
 import java.sql.DriverManager;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +40,7 @@ class TriagePublicationTest {
     @TempDir Path directory;
     private final List<List<String>> batches = new ArrayList<>();
     private boolean merged;
+    private Clock clock = ArticleTriageTest.lateClock(Instant.now());
 
     @Test
     void bothContestedLabelsCanMoveAcrossTheEntireFinalistList() throws Exception {
@@ -89,6 +93,8 @@ class TriagePublicationTest {
             try (var conn = DriverManager.getConnection("jdbc:sqlite:" + db); var sql = conn.createStatement()) {
                 sql.execute("UPDATE feed_items SET first_seen_at = '" + Instant.now().minusSeconds(3600) + "'");
             }
+            // Leave exactly 91 slots so the regrouped story falls outside the admission pool.
+            store.picks().budget().charge(ZonedDateTime.now(clock), List.of("old", "old", "old", "old", "old"), false);
             scan(store, ONE);
             var links = new ArrayList<>(addNews(store, 90));
             links.add("old");
@@ -105,6 +111,7 @@ class TriagePublicationTest {
             try (var conn = DriverManager.getConnection("jdbc:sqlite:" + db); var sql = conn.createStatement()) {
                 sql.execute("UPDATE feed_items SET first_seen_at = '" + Instant.now() + "' WHERE item_link = 'old'");
             }
+            clock = Clock.offset(clock, Duration.ofHours(1));
             scan(store, ONE, ONE);
             assertEquals(List.of("old"), batches.get(4));
             assertEquals(4, batches.getLast().size());
@@ -213,7 +220,7 @@ class TriagePublicationTest {
                 return routePath;
             }
         };
-        try (var triage = new ArticleTriage(model, store, config, routes, MAPPER)) {
+        try (var triage = new ArticleTriage(model, store, config, routes, MAPPER, clock)) {
             triage.runDue();
         }
         assertEquals(answers.length, batches.size() - start);

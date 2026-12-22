@@ -11,6 +11,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -222,7 +223,7 @@ class ArticleTriageTest {
             var config = aiConfig(true);
             var client = model(empty);
             config.save(new AiConfig("http://127.0.0.1:1", "other", true));
-            new ArticleTriage(client, store, config, ROUTES, MAPPER).runDue();
+            new ArticleTriage(client, store, config, ROUTES, MAPPER, lateClock(Instant.now())).runDue();
             assertEquals(4, prompts.size());
             assertEquals(2, countArticles(prompts.getLast()));
         }
@@ -314,13 +315,13 @@ class ArticleTriageTest {
                 prompts.add(prompt);
                 return EMPTY;
             }, Instant.now());
-            triage.triage("新闻", window, Instant.now());
+            triage.process(Map.of("新闻", window), Instant.now().plus(Duration.ofMinutes(30)));
             assertEquals(90, store.picks().triagedLinks(links, "新闻").size());
-            assertTrue(store.picks().triagedLinks(List.of(links.getLast()), "新闻").isEmpty());
-            triage.triage("新闻", window.reversed(), Instant.now());
-            triage.triage("新闻", window, Instant.now());
+            assertTrue(store.picks().triagedLinks(List.of(link("x0")), "新闻").isEmpty());
+            triage.process(Map.of("新闻", window.reversed()), Instant.now().plus(Duration.ofMinutes(60)));
+            triage.process(Map.of("新闻", window), Instant.now().plus(Duration.ofMinutes(90)));
             assertEquals(List.of(30, 30, 30, 1), prompts.stream().map(ArticleTriageTest::countArticles).toList());
-            triage.triage("科技", window.subList(0, 1), Instant.now());
+            triage.process(Map.of("科技", window.subList(0, 1)), Instant.now().plus(Duration.ofMinutes(120)));
             assertEquals(5, prompts.size());
         }
     }
@@ -357,15 +358,16 @@ class ArticleTriageTest {
                 prompts.add(prompt);
                 return prompts.size() == 1 ? ONE : EMPTY;
             }, Instant.now());
-            triage.triage("新闻", window.subList(0, 1), Instant.now());
+            triage.process(Map.of("新闻", window.subList(0, 1)), Instant.now().plus(Duration.ofMinutes(30)));
             assertEquals(1, store.picks().labels(links).size());
-            triage.triage("新闻", window.subList(1, 2), Instant.now());
+            triage.process(Map.of("新闻", window.subList(1, 2)), Instant.now().plus(Duration.ofMinutes(60)));
             assertTrue(store.picks().labels(links).isEmpty());
-            triage.triage("新闻", window, Instant.now());
+            triage.process(Map.of("新闻", window), Instant.now().plus(Duration.ofMinutes(90)));
             assertEquals(1, store.picks().labels(links).size());
             assertEquals(2, prompts.size());
             store.saveItems("/news", List.of(new FeedItem("updated", winner.link(), "new", null, null, List.of())));
-            triage.triage("新闻", store.items().loadRecentItems(ArticleTriage.WINDOW), Instant.now());
+            triage.process(Map.of("新闻", store.items().loadRecentItems(ArticleTriage.WINDOW)),
+                    Instant.now().plus(Duration.ofMinutes(120)));
             assertEquals(3, prompts.size());
             assertEquals(1, idOf(prompts.getLast(), "updated"));
             assertTrue(store.picks().labels(links).isEmpty());
@@ -441,7 +443,13 @@ class ArticleTriageTest {
     }
 
     private ArticleTriage triage(FeedStore store, Function<String, String> answers, Instant now) {
-        return new ArticleTriage(model(answers), store, aiConfig(true), ROUTES, MAPPER, Clock.fixed(now, ZoneOffset.UTC));
+        return new ArticleTriage(model(answers), store, aiConfig(true), ROUTES, MAPPER, lateClock(now));
+    }
+
+    // Keep the 24-hour fixture window intact while releasing the full daily allowance.
+    static Clock lateClock(Instant now) {
+        int offset = 23 - now.atZone(ZoneOffset.UTC).getHour();
+        return Clock.fixed(now, ZoneOffset.ofHours(offset > 12 ? offset - 24 : offset));
     }
 
     private AiConfigStore aiConfig(boolean enabled) {
