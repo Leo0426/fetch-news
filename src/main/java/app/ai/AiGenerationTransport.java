@@ -20,6 +20,8 @@ final class AiGenerationTransport {
     private static final int MAX_ATTEMPTS = 8;
     private final Cache<Key, AiGenerationPlan> learned = Caffeine.newBuilder()
             .maximumSize(128).expireAfterWrite(Duration.ofHours(1)).build();
+    private final Cache<Key, AiGenerationPlan> triagePlans = Caffeine.newBuilder()
+            .maximumSize(32).expireAfterWrite(Duration.ofHours(24)).build();
     private final HttpClient http;
     private final ObjectMapper mapper;
 
@@ -29,9 +31,10 @@ final class AiGenerationTransport {
     }
 
     OllamaClient.Generation generate(AiConfig config, String prompt, boolean json,
-            OllamaClient.BeforeGeneration before, OllamaClient.AfterGeneration after) throws Exception {
+            OllamaClient.BeforeGeneration before, OllamaClient.AfterGeneration after, boolean triage) throws Exception {
+        var plans = triage ? triagePlans : learned;
         var key = new Key(config.identity(), AuthTokens.hash(config.apiKey()));
-        AiGenerationPlan plan = learned.getIfPresent(key);
+        AiGenerationPlan plan = plans.getIfPresent(key);
         if (plan == null) plan = AiGenerationPlan.initial(config);
         var tried = new HashSet<AiGenerationPlan>();
         AiProviderFailure endpointFailure = null;
@@ -61,6 +64,8 @@ final class AiGenerationTransport {
                     if (next != null && tried.size() < MAX_ATTEMPTS && !tried.contains(next)) {
                         if (!plan.adapter().equals(next.adapter()) && endpointFailure == null)
                             endpointFailure = AiProviderFailure.wrongEndpoint(config, response.statusCode());
+                        // Hourly limits may defer the next attempt. Keep only the wire choices for this profile.
+                        if (triage) plans.put(key, next);
                         plan = next;
                         continue;
                     }
@@ -85,7 +90,7 @@ final class AiGenerationTransport {
                     if (kind != null) throw AiProviderFailure.nonText(config, kind);
                     throw new IllegalStateException("AI platform returned no text");
                 }
-                learned.put(key, plan);
+                plans.put(key, plan);
                 return new OllamaClient.Generation(text, config.model(), metrics);
             } finally {
                 if (after != null)

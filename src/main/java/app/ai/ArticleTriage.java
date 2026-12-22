@@ -16,6 +16,7 @@ import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -123,12 +124,20 @@ public class ArticleTriage implements AutoCloseable {
 
     void process(Map<String, List<StoredItem>> groups, Instant now) throws Exception {
         var budget = store.picks().budget();
-        var usage = budget.usage(now.atZone(clock.getZone()));
+        var local = now.atZone(clock.getZone());
+        var usage = budget.usage(local);
         List<String> links = groups.values().stream().flatMap(List::stream).map(StoredItem::link).toList();
         var evaluations = store.picks().evaluations(links);
+        // Once credit is spent, only unfinished work or converging headlines need their bodies parsed.
         if (usage.available() == 0 && evaluations.values().stream().noneMatch(Evaluation::pending)) {
-            store.picks().retireRegrouped(now.minus(WINDOW), Set.of(), routes::category);
-            return;
+            Set<String> events = new HashSet<>();
+            boolean overlap = groups.values().stream().flatMap(List::stream)
+                    .filter(item -> evaluations.containsKey(item.link()))
+                    .anyMatch(item -> !events.add(LocalRanking.event(item)));
+            if (!overlap) {
+                store.picks().retireDisplaced(now.minus(WINDOW), Set.of(), Set.of(), routes::category);
+                return;
+            }
         }
         // Only previous model inputs need their excerpts for change detection.
         var texts = store.items().loadDescriptionTexts(List.copyOf(evaluations.keySet()), 1, Integer.MAX_VALUE);
@@ -152,9 +161,11 @@ public class ArticleTriage implements AutoCloseable {
                 entries.add(new LocalRanking.Entry(item, category, seen, eligible));
             }
         }
-        var selected = ranking.select(entries, usage.available(), now);
+        var winners = store.picks().labels(links).keySet();
+        var plan = TriageAdmission.plan(ranking, entries, winners, evaluations, changed.keySet(), usage, local);
+        var selected = plan.selected();
         Set<String> admitted = selected.stream().map(StoredItem::link).collect(Collectors.toSet());
-        store.picks().retireRegrouped(now.minus(WINDOW), admitted, routes::category);
+        store.picks().retireDisplaced(now.minus(WINDOW), admitted, plan.reprints(), routes::category);
         // A changed incumbent outside the allowance keeps its published label, never a stale staged vote.
         var active = store.picks().labels(links);
         var needed = admitted.stream().filter(link -> !candidates.containsKey(link)).toList();
@@ -162,10 +173,10 @@ public class ArticleTriage implements AutoCloseable {
         for (StoredItem item : selected) {
             candidates.computeIfAbsent(item.link(), link -> candidate(item, bodies.get(link)));
         }
-        for (String category : groups.keySet()) {
+        for (String category : plan.order()) {
             if (closed || !settings.equals(config.get())) return;
             if (!due.contains(category)) continue;
-            var group = groups.get(category);
+            var group = groups.get(category).stream().filter(i -> !plan.reprints().contains(i.link())).toList();
             List<Candidate> fresh = selected.stream().filter(group::contains)
                     .map(i -> candidates.get(i.link())).toList();
             var contest = contest(group, fresh, candidates, active, evaluations, changed);
@@ -359,16 +370,13 @@ public class ArticleTriage implements AutoCloseable {
                 """.formatted(category, MAX_PICKS, taste, mapper.writeValueAsString(articles));
         var budget = store.picks().budget();
         var links = batch.stream().map(Candidate::link).toList();
-        var reserved = ZonedDateTime.now(clock);
-        budget.charge(reserved, links, runoff);
+        var reserved = budget.charge(clock, links, runoff);
         // The transport may retry a rejected wire format or wait across midnight for the generation gate.
-        try (var scope = ollama.withScope(settings, new OllamaClient.BeforeGeneration() {
+        try (var scope = ollama.withTriageScope(settings, new OllamaClient.BeforeGeneration() {
             private boolean first = true;
 
             @Override public void before() throws Exception {
-                var dispatch = ZonedDateTime.now(clock);
-                if (!first || !dispatch.toLocalDate().equals(reserved.toLocalDate()))
-                    budget.charge(dispatch, links, runoff);
+                if (!first || !reserved.equals(LocalDate.now(clock))) budget.charge(clock, links, runoff);
                 first = false;
             }
         })) {

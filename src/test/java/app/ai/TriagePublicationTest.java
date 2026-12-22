@@ -14,7 +14,6 @@ import java.sql.DriverManager;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -94,7 +93,7 @@ class TriagePublicationTest {
                 sql.execute("UPDATE feed_items SET first_seen_at = '" + Instant.now().minusSeconds(3600) + "'");
             }
             // Leave exactly 91 slots so the regrouped story falls outside the admission pool.
-            store.picks().budget().charge(ZonedDateTime.now(clock), List.of("old", "old", "old", "old", "old"), false);
+            store.picks().budget().charge(clock, List.of("old", "old", "old", "old", "old"), false);
             scan(store, ONE);
             var links = new ArrayList<>(addNews(store, 90));
             links.add("old");

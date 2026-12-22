@@ -86,6 +86,11 @@ final class LocalRanking {
     private record Ranked(Entry entry, String source, String event, int score) {}
 
     List<StoredItem> select(List<Entry> entries, int slots, Instant now) {
+        return select(entries, slots, now, Set.of());
+    }
+
+    List<StoredItem> select(List<Entry> entries, int slots, Instant now, Set<String> urgent) {
+        if (slots <= 0) return List.of();
         Map<String, Set<String>> reports = new HashMap<>();
         Set<String> covered = new HashSet<>();
         Map<String, Integer> sources = new HashMap<>();
@@ -104,7 +109,7 @@ final class LocalRanking {
         for (Entry e : entries) {
             if (!e.eligible()) continue;
             String key = event(e.item());
-            if (!e.seen() && covered.contains(key)) continue;
+            if (!e.seen() && covered.contains(key) && !urgent.contains(e.item().link())) continue;
             pool.add(new Ranked(e, source(e.item()), key, score(e.item(), reports.get(key).size(), now)));
         }
         Comparator<Ranked> order = Comparator.<Ranked>comparingInt(r -> r.score()
@@ -117,7 +122,8 @@ final class LocalRanking {
         List<StoredItem> result = new ArrayList<>();
         Map<String, Integer> taken = new HashMap<>();
         while (result.size() < slots) {
-            Comparator<Ranked> priority = result.size() % 4 == 3 ? fair : order;
+            var priority = Comparator.<Ranked>comparingInt(r -> urgent.contains(r.entry().item().link()) ? 1 : 0)
+                    .thenComparing(result.size() % 4 == 3 ? fair : order);
             Ranked best = pool.stream().filter(r -> taken.getOrDefault(r.entry().category(), 0)
                     < ArticleTriage.MAX_CANDIDATES).max(priority).orElse(null);
             if (best == null) break;

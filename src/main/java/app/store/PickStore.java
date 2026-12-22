@@ -130,8 +130,8 @@ public final class PickStore {
         }
     }
 
-    public void retireRegrouped(Instant since, Set<String> candidates, Function<String, String> categoryOf)
-            throws SQLException {
+    public void retireDisplaced(Instant since, Set<String> candidates, Set<String> reprints,
+                                Function<String, String> categoryOf) throws SQLException {
         List<String> displaced = new ArrayList<>();
         synchronized (store) {
             try (PreparedStatement ps = store.conn.prepareStatement("""
@@ -145,7 +145,8 @@ public final class PickStore {
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         String link = rs.getString(1);
-                        if (!candidates.contains(link) && !rs.getString(2).equals(categoryOf.apply(rs.getString(3)))) {
+                        if (reprints.contains(link) || (!candidates.contains(link)
+                                && !rs.getString(2).equals(categoryOf.apply(rs.getString(3))))) {
                             displaced.add(link);
                         }
                     }

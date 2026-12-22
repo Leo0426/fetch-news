@@ -66,8 +66,16 @@ public class OllamaClient {
     }
 
     public Scope withScope(AiConfig expected, BeforeGeneration observer, AfterGeneration after) {
+        return installScope(new GenerationScope(expected, observer, after, false));
+    }
+
+    Scope withTriageScope(AiConfig expected, BeforeGeneration observer) {
+        return installScope(new GenerationScope(expected, observer, null, true));
+    }
+
+    private Scope installScope(GenerationScope context) {
         if (scope.get() != null) throw new IllegalStateException("Generation scope already installed");
-        scope.set(new GenerationScope(expected, observer, after));
+        scope.set(context);
         return () -> scope.remove();
     }
 
@@ -85,14 +93,15 @@ public class OllamaClient {
                             "AI configuration changed; resume with the original model or start a new run");
                 if (context != null) context.observer().before();
             };
-            return transport.generate(config, prompt, json, before, context == null ? null : context.after());
+            return transport.generate(config, prompt, json, before, context == null ? null : context.after(),
+                    context != null && context.triage());
         }
     }
 
     public void verifyGeneration(AiConfig config) throws Exception {
         try (var permit = gate.acquire(AiGenerationGate.Priority.INTERACTIVE)) {
             String text = transport.generate(config,
-                    "Return exactly this JSON object: {\"ok\":true}", true, null, null).text();
+                    "Return exactly this JSON object: {\"ok\":true}", true, null, null, false).text();
             JsonNode answer;
             try {
                 answer = mapper.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
@@ -130,7 +139,8 @@ public class OllamaClient {
         void after(GenerationMetrics metrics) throws Exception;
     }
 
-    private record GenerationScope(AiConfig expected, BeforeGeneration observer, AfterGeneration after) {}
+    private record GenerationScope(AiConfig expected, BeforeGeneration observer, AfterGeneration after,
+                                   boolean triage) {}
 
     public record Generation(String text, String model, GenerationMetrics metrics) {
         public Generation(String text, String model) {

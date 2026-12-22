@@ -2,12 +2,15 @@ package app.store;
 
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.List;
 
 /** Charges article appearances before dispatch. A crash can waste credit but cannot refund it. */
 public final class TriageBudget {
+    public static final int MAX_ARTICLES = 100;
     private final FeedStore store;
 
     TriageBudget(FeedStore store) {
@@ -65,7 +68,7 @@ public final class TriageBudget {
                 ps.setString(1, now.toLocalDate().toString());
                 try (var rs = ps.executeQuery()) {
                     if (!rs.next()) return new Usage(0, 0, 0, released(now));
-                    int available = Math.min(100 - rs.getInt(3), released(now) - rs.getInt(1));
+                    int available = Math.min(MAX_ARTICLES - rs.getInt(3), released(now) - rs.getInt(1));
                     return new Usage(rs.getInt(1), rs.getInt(2), rs.getInt(3), Math.max(0, available));
                 }
             }
@@ -74,8 +77,9 @@ public final class TriageBudget {
 
     public static final class Exhausted extends RuntimeException {}
 
-    public void charge(ZonedDateTime now, List<String> links, boolean runoff) throws SQLException {
+    public LocalDate charge(Clock clock, List<String> links, boolean runoff) throws SQLException {
         synchronized (store) {
+            ZonedDateTime now = ZonedDateTime.now(clock);
             store.inTransaction(() -> {
                 String day = now.toLocalDate().toString();
                 try (var ps = store.conn.prepareStatement("""
@@ -100,7 +104,8 @@ public final class TriageBudget {
                     ps.executeBatch();
                 }
                 Usage used = usage(now);
-                if (used.articles() > 100 || used.finalists() > 192 || (!runoff && used.screened() > released(now)))
+                if (used.articles() > MAX_ARTICLES || used.finalists() > 192
+                        || (!runoff && used.screened() > released(now)))
                     throw new Exhausted();
                 try (var ps = store.conn.prepareStatement("DELETE FROM triage_seen WHERE day < ?")) {
                     ps.setString(1, now.minusDays(2).toLocalDate().toString());
@@ -108,6 +113,9 @@ public final class TriageBudget {
                 }
                 return null;
             });
+            // A SQLite writer outside this process can hold the transaction across midnight.
+            if (!now.toLocalDate().equals(LocalDate.now(clock))) throw new Exhausted();
+            return now.toLocalDate();
         }
     }
 }

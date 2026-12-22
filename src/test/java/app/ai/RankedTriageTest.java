@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.core.FeedItem;
 import app.store.FeedStore;
+import app.store.PickKind;
 import app.store.TriageBudget;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
@@ -15,13 +16,20 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -149,15 +157,19 @@ class RankedTriageTest {
             add(store, "news", 3);
             scan(store, evening, THREE);
             var incumbents = store.picks().labels(articles);
-            for (int i = 0; i < 64; i++) store.picks().budget().charge(evening, articles, true);
+            Clock clock = Clock.fixed(evening.toInstant(), ZONE);
+            for (int i = 0; i < 64; i++) store.picks().budget().charge(clock, articles, true);
             add(store, "news", 6);
             scan(store, evening.plusHours(1), THREE);
             assertEquals(6, articles.size());
             assertEquals(incumbents, store.picks().labels(articles));
+            add(store, "news", 10);
             scan(store, START.plusDays(1), EMPTY);
             assertEquals(12, articles.size());
             assertTrue(store.picks().labels(articles).isEmpty());
             assertEquals(new TriageBudget.Usage(0, 6, 6, 4), store.picks().budget().usage(START.plusDays(1)));
+            scan(store, START.plusDays(1), EMPTY);
+            assertEquals(16, articles.size());
         }
     }
 
@@ -167,15 +179,16 @@ class RankedTriageTest {
             add(store, "load", 101);
             var budget = store.picks().budget();
             var now = START.plusHours(23);
+            Clock clock = Clock.fixed(now.toInstant(), ZONE);
             List<String> links = store.picks().window(START.toInstant()).stream().map(i -> i.link()).toList();
-            budget.charge(now, links.subList(0, 96), false);
-            budget.charge(now, links.subList(94, 100), true);
-            assertThrows(TriageBudget.Exhausted.class, () -> budget.charge(now, links.subList(99, 101), true));
-            for (int i = 0; i < 31; i++) budget.charge(now, links.subList(94, 100), true);
-            assertThrows(TriageBudget.Exhausted.class, () -> budget.charge(now, links.subList(0, 1), true));
-            assertThrows(TriageBudget.Exhausted.class, () -> budget.charge(now, links.subList(0, 1), false));
+            budget.charge(clock, links.subList(0, 96), false);
+            budget.charge(clock, links.subList(94, 100), true);
+            assertThrows(TriageBudget.Exhausted.class, () -> budget.charge(clock, links.subList(99, 101), true));
+            for (int i = 0; i < 31; i++) budget.charge(clock, links.subList(94, 100), true);
+            assertThrows(TriageBudget.Exhausted.class, () -> budget.charge(clock, links.subList(0, 1), true));
+            assertThrows(TriageBudget.Exhausted.class, () -> budget.charge(clock, links.subList(0, 1), false));
             assertEquals(new TriageBudget.Usage(96, 192, 100, 0), budget.usage(now));
-            budget.charge(START.plusDays(1), links.subList(0, 8), true);
+            budget.charge(Clock.fixed(START.plusDays(1).toInstant(), ZONE), links.subList(0, 8), true);
             assertEquals(4, budget.usage(START.plusDays(1)).available());
             assertEquals(92, budget.usage(now.plusDays(1)).available());
         }
@@ -239,6 +252,203 @@ class RankedTriageTest {
             }
         } finally {
             server.stop(0);
+        }
+    }
+
+    @Test
+    void deferredCompatibilityRetryProgressesWithoutSharingThePlanWithOtherWork() throws Exception {
+        try (var wire = new Wire(); var store = new FeedStore(db, MAPPER)) {
+            add(store, "bulk", 120);
+            var client = new OllamaClient(config, MAPPER);
+            for (int hour = 0; hour < 24; hour++) {
+                run(store, START.plusHours(hour), client);
+                assertEquals(4 * (hour + 1), wire.sent.size());
+                assertEquals(4 * hour, store.picks().triagedLinks(wire.sent, "/bulk").size());
+            }
+            assertEquals(1, wire.rejections.get());
+            assertEquals(new TriageBudget.Usage(96, 0, 92, 0), store.picks().budget().usage(START.plusHours(23)));
+            client.generateJson("文章：[]", config.get());
+            assertEquals(2, wire.rejections.get(), "ordinary generation must negotiate independently");
+            wire.configure("second");
+            run(store, START.plusDays(1), client);
+            assertEquals(3, wire.rejections.get(), "new model must negotiate independently");
+        }
+    }
+
+    @Test
+    void retryWaitingForWriterAtMidnightCannotSendUnchargedArticles() throws Exception {
+        var start = START.plusHours(23).plusMinutes(58);
+        var midnight = start.plusMinutes(2);
+        var time = new AtomicReference<>(start);
+        Clock clock = new Clock() {
+            @Override public ZoneId getZone() { return ZONE; }
+            @Override public Clock withZone(ZoneId zone) { return Clock.fixed(instant(), zone); }
+            @Override public Instant instant() { return time.get().toInstant(); }
+        };
+        try (var wire = new Wire(); var store = new FeedStore(db, MAPPER)) {
+            wire.hold = new CountDownLatch(1);
+            add(store, "bulk", 8);
+            var client = new OllamaClient(config, MAPPER);
+            try (var triage = new ArticleTriage(client, store, config, ROUTES, MAPPER, clock)) {
+                Thread scan = Thread.ofPlatform().start(triage::runDue);
+                assertTrue(wire.first.await(5, TimeUnit.SECONDS));
+                synchronized (store) {
+                    wire.hold.countDown();
+                    for (int i = 0; i < 500 && scan.getState() != Thread.State.BLOCKED; i++) Thread.sleep(10);
+                    assertTrue(Arrays.stream(scan.getStackTrace()).anyMatch(frame ->
+                            frame.getClassName().equals(TriageBudget.class.getName())
+                                    && frame.getMethodName().equals("charge")));
+                    time.set(midnight);
+                }
+                scan.join(5000);
+                assertFalse(scan.isAlive());
+            }
+            assertEquals(8, wire.sent.size());
+            assertEquals(8, store.picks().budget().usage(start).screened());
+            assertEquals(0, store.picks().budget().usage(midnight).screened());
+            wire.sent.clear();
+            add(store, "fresh", 110);
+            try (var conn = DriverManager.getConnection("jdbc:sqlite:" + db);
+                 var ps = conn.prepareStatement("""
+                         UPDATE feed_items SET first_seen_at = ? WHERE route_path = '/fresh'
+                         """)) {
+                ps.setString(1, midnight.toInstant().toString());
+                ps.executeUpdate();
+            }
+            for (int hour = 0; hour < 24; hour++) run(store, midnight.plusHours(hour), client);
+            assertEquals(96, wire.sent.size());
+            assertEquals(96, new HashSet<>(wire.sent).size());
+            assertEquals(new TriageBudget.Usage(96, 0, 96, 0), store.picks().budget().usage(midnight.plusHours(23)));
+        }
+    }
+
+    private final class Wire implements AutoCloseable {
+        final HttpServer server;
+        final List<String> sent = new CopyOnWriteArrayList<>();
+        final AtomicInteger rejections = new AtomicInteger();
+        final CountDownLatch first = new CountDownLatch(1);
+        volatile CountDownLatch hold = new CountDownLatch(0);
+
+        Wire() throws Exception {
+            server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            server.createContext("/", exchange -> {
+                var input = MAPPER.readTree(exchange.getRequestBody());
+                String prompt = input.path("messages").get(0).path("content").asText();
+                MAPPER.readTree(prompt.substring(prompt.lastIndexOf("文章：") + 3))
+                        .forEach(article -> sent.add(article.path("title").asText()));
+                boolean reject = input.has("response_format");
+                if (reject) {
+                    rejections.incrementAndGet();
+                    first.countDown();
+                    try {
+                        hold.await(5, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+                String reply = reject ? """
+                        {"error":{"code":"unsupported_parameter","param":"response_format"}}"""
+                        : """
+                        {"choices":[{"message":{"content":%s}}]}""".formatted(MAPPER.writeValueAsString(EMPTY));
+                byte[] bytes = reply.getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(reject ? 400 : 200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+                exchange.close();
+            });
+            server.start();
+            configure("fixture");
+        }
+
+        void configure(String model) {
+            config.save(new AiConfig("http://127.0.0.1:" + server.getAddress().getPort(),
+                    model, true, "openai", "", 4096, true, "max_tokens"));
+        }
+
+        @Override public void close() {
+            hold.countDown();
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void amendedIncumbentCannotBlockFreshNominationsForTheDay() throws Exception {
+        try (var store = new FeedStore(db, MAPPER)) {
+            add(store, "bulk", 3);
+            scan(store, START, THREE);
+            var old = List.of("bulk 0", "bulk 1", "bulk 2");
+            var labels = store.picks().labels(old);
+            store.saveItems("/bulk", List.of(item("amended", "bulk 0")));
+            store.saveItems("/bulk", IntStream.range(0, 120)
+                    .mapToObj(i -> item("research security " + i, "fresh" + i)).toList());
+            dateFixture();
+            var fresh = IntStream.range(0, 120).mapToObj(i -> "fresh" + i).toList();
+            scan(store, START.plusHours(1), THREE);
+            assertEquals(labels, store.picks().labels(old));
+            store.picks().setFeedback(1, "bulk 1", PickKind.MUST_KNOW, "down", START.toInstant());
+            for (int hour = 2; hour < 24; hour++) {
+                scan(store, START.plusHours(hour), THREE);
+                assertFalse(store.picks().labels(fresh).isEmpty());
+                assertTrue(store.picks().labels(List.of("bulk 1")).isEmpty());
+                assertTrue(store.picks().evaluations(fresh).values().stream().noneMatch(e -> e.pending()));
+            }
+            assertTrue(articles.contains("amended"));
+            var usage = store.picks().budget().usage(START.plusHours(23));
+            assertEquals(96, usage.screened());
+            assertEquals(95, usage.articles());
+            assertTrue(usage.finalists() > 0 && usage.finalists() <= 192);
+            assertEquals(usage.screened() + usage.finalists(), articles.size());
+        }
+    }
+
+    @Test
+    void changedReprintRetiresOnlyTheDuplicateAndCanSplitAgain() throws Exception {
+        try (var store = new FeedStore(db, MAPPER)) {
+            String headline = "研究团队发布新一代空间望远镜首次公开数据";
+            String one = """
+                    {"mustKnow":[{"id":1,"reason":"ok"}],"quality":[]}""";
+            store.saveItems("/a", List.of(item(headline, "a")));
+            store.saveItems("/b", List.of(item("different", "b")));
+            store.saveItems("/c", List.of(item("unrelated", "c")));
+            dateFixture();
+            scan(store, START, one);
+            store.saveItems("/b", List.of(item(headline, "b")));
+            scan(store, START.plusHours(1), one);
+            scan(store, START.plusHours(2), one);
+            assertEquals(1, articles.stream().filter(headline::equals).count());
+            var links = List.of("a", "b", "c");
+            assertEquals(Set.of("a", "c"), store.picks().labels(links).keySet());
+            store.saveItems("/a", List.of(new FeedItem(headline, "a", "revised", null, null, List.of())));
+            scan(store, START.plusHours(3), one);
+            assertEquals(2, articles.stream().filter(headline::equals).count());
+            assertEquals(Set.of("a", "c"), store.picks().labels(links).keySet());
+            store.saveItems("/b", List.of(item("another event", "b")));
+            scan(store, START.plusHours(4), one);
+            assertTrue(articles.contains("another event"));
+            assertEquals(Set.copyOf(links), store.picks().labels(links).keySet());
+        }
+    }
+
+    @Test
+    void carryoverLeavesRoomForEveningArrivals() throws Exception {
+        try (var store = new FeedStore(db, MAPPER)) {
+            add(store, "prior", 20);
+            scan(store, START.plusHours(23), EMPTY);
+            var midnight = START.plusDays(1);
+            store.picks().budget().charge(Clock.fixed(midnight.toInstant(), ZONE), articles, true);
+            articles.clear();
+            add(store, "today", 120);
+            try (var conn = DriverManager.getConnection("jdbc:sqlite:" + db);
+                 var ps = conn.prepareStatement("UPDATE feed_items SET first_seen_at = ?")) {
+                ps.setString(1, midnight.toInstant().toString());
+                ps.executeUpdate();
+            }
+            for (int hour = 0; hour < 24; hour++) {
+                int before = articles.size();
+                scan(store, midnight.plusHours(hour), EMPTY);
+                if (hour >= 19) assertTrue(articles.size() > before);
+            }
+            assertEquals(80, articles.size());
+            assertEquals(new TriageBudget.Usage(80, 20, 100, 0), store.picks().budget().usage(midnight.plusHours(23)));
         }
     }
 
