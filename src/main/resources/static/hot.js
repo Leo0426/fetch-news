@@ -1,7 +1,6 @@
 (() => {
   const byId = id => document.getElementById('hot-' + id);
   const sources = new Map();
-  const select = byId('select');
   const sidebar = byId('sources');
   const search = byId('search');
   const list = byId('items');
@@ -13,7 +12,6 @@
   const maxAge = 6 * 60 * 60 * 1000;
   let expiresAt = 0;
   let expiryTimer;
-  const featured = ['baidu', 'toutiao', 'zhihu', 'weibo', 'douyin', 'hackernews', 'v2ex-share'];
   const dateFormat = new Intl.DateTimeFormat('zh-CN', {
     month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'
   });
@@ -38,78 +36,190 @@
     return response.json();
   }
 
+  const catalog = [
+    ['热搜热议', 'baidu', 'weibo', 'toutiao', 'zhihu', 'tieba'],
+    ['新闻时事', 'thepaper', 'ifeng', 'zaobao', 'cankaoxiaoxi', 'sputniknewscn', 'tencent-hot'],
+    ['视频热榜', 'douyin', 'kuaishou', 'bilibili-hot-search', 'bilibili-hot-video', 'bilibili-ranking'],
+    ['影视剧集', 'douban', 'qqvideo-tv-hotsearch', 'iqiyi-hot-ranklist'],
+    ['体育赛事', 'dongqiudi', 'hupu'],
+    ['科技产品', 'sspai', 'chongbuluo-hot', 'chongbuluo-latest', 'coolapk', '36kr-renqi', 'producthunt'],
+    ['开发技术', 'hackernews', 'github-trending-today', 'v2ex-share', 'juejin', 'nowcoder', 'freebuf'],
+    ['财经快讯', 'cls-telegraph', 'jin10', 'mktnews-flash', 'fastbull-express'],
+    ['财经热文', 'cls-hot', 'cls-depth', 'gelonghui', 'fastbull-news', 'xueqiu-hotstock']
+  ];
+  const quick = '常看';
+  const groups = new Map();
+  const remembered = new Map();
+  const tabs = byId('tabs');
+  const menu = byId('groups');
+  const dialog = byId('dialog');
+  const pin = byId('pin');
+  const storageKey = 'hot-pins-' + byId('board').dataset.viewer;
+  let active;
+
+  function pins() {
+    const defaults = ['baidu', 'douyin', 'weibo', 'zhihu', 'hackernews'];
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      if (Array.isArray(saved)) return [...new Set(saved)].filter(id => sources.has(id)).slice(0, 6);
+    } catch (_) {}
+    return defaults.filter(id => sources.has(id));
+  }
+
+  function link(id, group) {
+    const source = sources.get(id);
+    const anchor = document.createElement('a');
+    anchor.href = '/hot?source=' + id + (group === quick ? '&quick=1' : '');
+    anchor.textContent = source.title.replace('哔哩哔哩', 'B站') + (source.externalOnly ? ' · 仅原站' : '');
+    anchor.onclick = event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
+      event.preventDefault();
+      navigate(id, group);
+    };
+    return anchor;
+  }
+
   function buildMenu(data) {
-    const categories = new Map();
-    function order(source) {
-      const index = featured.indexOf(source.id);
-      return index < 0 ? featured.length : index;
+    for (const source of data) {
+      if (/^[a-z0-9-]+$/.test(source.id)) sources.set(source.id, source);
     }
-    for (const source of data.sort((a, b) => order(a) - order(b))) {
-      if (!/^[a-z0-9-]+$/.test(source.id)) continue;
-      const category = source.category || '其他';
-      if (!categories.has(category)) categories.set(category, []);
-      categories.get(category).push(source);
+    groups.set(quick, pins());
+    const remaining = new Set(sources.keys());
+    for (const [name, ...ids] of catalog) {
+      const members = ids.filter(id => remaining.delete(id));
+      if (members.length) groups.set(name, members);
     }
-    for (const [category, members] of categories) {
+    if (remaining.size) groups.set('其他', [...remaining]);
+    for (const [name, ids] of groups) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = name;
+      button.onclick = () => {
+        const last = remembered.get(name);
+        navigate(ids.includes(last) ? last : ids[0], name);
+      };
+      menu.append(button);
+      if (name === quick) continue;
       const section = document.createElement('section');
       const heading = document.createElement('h3');
-      heading.textContent = category;
+      heading.textContent = name;
       section.append(heading);
-      const group = document.createElement('optgroup');
-      group.label = category;
-      for (const source of members) {
-        const id = source.id;
-        const anchor = document.createElement('a');
-        anchor.href = '/hot?source=' + id;
-        anchor.textContent = source.title + (source.externalOnly ? ' · 仅原站' : '');
-        anchor.onclick = event => {
-          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
-          event.preventDefault();
-          navigate(id);
-        };
-        section.append(anchor);
-        const option = new Option(anchor.textContent, id);
-        group.append(option);
-        sources.set(id, { ...source, anchor, option, category });
+      for (const id of ids) {
+        const source = sources.get(id);
+        source.group = name;
+        source.anchor = link(id, name);
+        section.append(source.anchor);
       }
-      if (group.children.length) {
-        sidebar.append(section);
-        select.append(group);
-      }
+      sidebar.append(section);
     }
-    select.disabled = !sources.size;
   }
 
   function filter() {
-    const term = search.value.trim().toLowerCase();
-    for (const { anchor, title, category, id } of sources.values()) {
-      anchor.hidden = !(title + category + id).toLowerCase().includes(term);
+    const normalize = value => value.toLowerCase().replace(/\s/g, '');
+    const term = normalize(search.value);
+    const aliases = { hackernews: 'hn', 'github-trending-today': 'gh' };
+    for (const { anchor, title, group, id } of sources.values()) {
+      anchor.hidden = ![title, group, id, anchor.textContent, aliases[id] || '']
+        .some(value => normalize(value).includes(term));
     }
     for (const section of sidebar.children) section.hidden = !section.querySelector('a:not([hidden])');
     byId('none').hidden = !sources.size || !!sidebar.querySelector('a:not([hidden])');
+    sidebar.scrollTop = 0;
   }
 
-  function navigate(id) {
-    if (id === current?.id) return;
-    history.pushState(null, '', sources.get(id).anchor.href);
+  function navigate(id, group) {
+    const fromSearch = dialog.open;
+    if (fromSearch) dialog.close();
+    if (id !== current?.id || group !== active) {
+      history.pushState(null, '', '/hot?source=' + id + (group === quick ? '&quick=1' : ''));
+      load();
+    }
     window.scrollTo(0, 0);
-    load();
+    if (fromSearch) byId('board').focus({ preventScroll: true });
   }
+
+  function reveal(strip) {
+    const item = strip.querySelector('[aria-current]');
+    if (!item) return;
+    strip.scrollLeft = item.offsetLeft - (strip.clientWidth - item.offsetWidth) / 2;
+  }
+
+  function track(strip) {
+    const arrow = strip.nextElementSibling;
+    function update() {
+      arrow.hidden = strip.scrollWidth <= strip.clientWidth;
+      arrow.classList.toggle('back', strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1);
+    }
+    arrow.onclick = () => {
+      strip.scrollLeft = arrow.classList.contains('back') ? 0 : strip.scrollLeft + strip.clientWidth * .75;
+    };
+    strip.onscroll = update;
+    new ResizeObserver(() => {
+      update();
+      reveal(strip);
+    }).observe(strip);
+    return update;
+  }
+
+  const updateGroups = track(menu);
+  const updateTabs = track(tabs);
+
+  function showNavigation(group) {
+    active = group;
+    const pinned = groups.get(quick);
+    pin.hidden = false;
+    const included = pinned.includes(current.id);
+    pin.textContent = included ? '✓ 常看' : '＋ 常看';
+    pin.setAttribute('aria-pressed', String(included));
+    pin.title = included ? '移出常看' : '加入常看（本机最多 6 个）';
+    for (const button of menu.children) {
+      const ids = groups.get(button.textContent);
+      button.hidden = !ids.length;
+      button.dataset.count = ids.length;
+      if (button.textContent === group) button.setAttribute('aria-current', 'true');
+      else button.removeAttribute('aria-current');
+    }
+    const focused = tabs.contains(document.activeElement);
+    tabs.replaceChildren();
+    for (const id of groups.get(group)) {
+      const anchor = link(id, group);
+      tabs.append(anchor);
+      if (id === current.id) {
+        anchor.setAttribute('aria-current', 'page');
+        if (focused) anchor.focus({ preventScroll: true });
+      }
+    }
+    updateGroups();
+    updateTabs();
+    reveal(menu);
+    reveal(tabs);
+  }
+
+  pin.onclick = () => {
+    const ids = groups.get(quick);
+    if (ids.includes(current.id)) ids.splice(ids.indexOf(current.id), 1);
+    else if (ids.length < 6) ids.push(current.id);
+    else return FetchNewsUI.notify('常看已满，请先移出一个榜单。', 'error');
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(ids));
+    } catch (_) {
+      FetchNewsUI.notify('浏览器无法保存常看设置，仅在本页生效。');
+    }
+    if (active === quick) history.replaceState(null, '', current.anchor.href);
+    showNavigation(active === quick ? current.group : active);
+  };
 
   function choose() {
-    const id = new URLSearchParams(location.search).get('source');
-    const source = sources.get(id) || sources.get('hackernews') || sources.values().next().value;
-    if (source === current) return;
+    const params = new URLSearchParams(location.search);
+    const selected = sources.get(params.get('source'));
+    const pinned = groups.get(quick);
+    const source = selected || sources.get(pinned[0]) || sources.get('baidu') || sources.values().next().value;
+    const group = (!selected || params.has('quick')) && pinned.includes(source.id) ? quick : source.group;
+    if (source === current && active === group) return;
     current?.anchor.removeAttribute('aria-current');
     current = source;
     current.anchor.setAttribute('aria-current', 'page');
-    select.value = source.id;
-    search.value = '';
-    filter();
-    if (current.anchor.offsetTop < sidebar.scrollTop ||
-        current.anchor.offsetTop + current.anchor.offsetHeight > sidebar.scrollTop + sidebar.clientHeight) {
-      sidebar.scrollTop = current.anchor.offsetTop - sidebar.clientHeight / 3;
-    }
+    showNavigation(group);
     clearTimeout(expiryTimer);
     expiresAt = 0;
     list.replaceChildren();
@@ -199,10 +309,8 @@
     list.replaceChildren(rows);
     restore?.focus({ preventScroll: true });
     const time = localTime(board.updatedAt);
-    const external = !count && board.error && !home.hidden;
-    current.anchor.textContent = current.title + (current.externalOnly ? ' · 仅原站' : external ? ' · 暂无数据' : '');
-    current.option.textContent = current.anchor.textContent;
-    info.textContent = [current.category, count + ' 条', time && time + ' 更新'].filter(Boolean).join(' · ');
+    if (count && !board.stale) remembered.set(active, current.id);
+    info.textContent = [current.group, count + ' 条', time && time + ' 更新'].filter(Boolean).join(' · ');
     const messages = [board.stale && '当前显示缓存榜单。', board.error];
     if (!count && !board.error) messages.push('暂无可用数据，请稍后刷新。');
     else if (count < board.items.length) messages.push('已略过无效条目。');
@@ -258,8 +366,18 @@
 
   refresh.onclick = load;
   search.oninput = filter;
-  select.onchange = () => navigate(select.value);
-  window.addEventListener('popstate', load);
+  byId('all').onclick = () => {
+    search.value = '';
+    filter();
+    dialog.showModal();
+  };
+  byId('close').onclick = () => dialog.close();
+  history.scrollRestoration = 'manual';
+  window.addEventListener('popstate', () => {
+    if (dialog.open) dialog.close();
+    window.scrollTo(0, 0);
+    load();
+  });
   window.addEventListener('pageshow', event => { if (event.persisted) load(); });
   document.addEventListener('visibilitychange', () => {
     expireRows();

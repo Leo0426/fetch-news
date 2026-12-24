@@ -9,7 +9,7 @@ const ttl = 6 * 3600 * 1000;
 
 function element() {
   return {
-    children: [], dataset: {}, value: '', textContent: '',
+    nextElementSibling: {classList: {toggle() {}}}, children: [], dataset: {}, value: '', textContent: '',
     get childElementCount() { return this.children.length; },
     append(child) { this.children.push(child); },
     replaceChildren(fragment) { this.children = fragment?.children ?? []; },
@@ -29,7 +29,7 @@ async function openBoard(age) {
   const response = data => ({ok: true, status: 200, json: async () => data});
   let fetched = false;
   runInNewContext(script, {
-    URL, URLSearchParams, AbortController, AbortSignal, Option: class {},
+    URL, URLSearchParams, AbortController, AbortSignal, history: {}, ResizeObserver: class { observe() {} },
     Date: class extends Date { static now() { return now; } },
     location: {search: ''}, window: {addEventListener() {}},
     document: {
