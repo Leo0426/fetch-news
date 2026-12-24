@@ -30,7 +30,9 @@
 
   async function json(path, options) {
     const response = await fetch('/hot/' + path, { cache: 'no-store', ...options });
-    if (response.redirected || [401, 403].includes(response.status)) throw Error('登录已过期，请重新加载页面。');
+    if (response.redirected || [401, 403].includes(response.status)) {
+      throw Error('登录已过期，请重新加载页面。');
+    }
     if (response.status === 409) throw Error('榜单已变动，请刷新后重试。');
     if (!response.ok) throw Error();
     return response.json();
@@ -66,10 +68,18 @@
     return defaults.filter(id => sources.has(id));
   }
 
+  function boardPath(id, group) {
+    return '/hot?source=' + id + (group === quick ? '&quick=1' : '');
+  }
+
+  function preferred(ids) {
+    return ids.find(id => !sources.get(id).externalOnly) || ids[0];
+  }
+
   function link(id, group) {
     const source = sources.get(id);
     const anchor = document.createElement('a');
-    anchor.href = '/hot?source=' + id + (group === quick ? '&quick=1' : '');
+    anchor.href = boardPath(id, group);
     anchor.textContent = source.title.replace('哔哩哔哩', 'B站') + (source.externalOnly ? ' · 仅原站' : '');
     anchor.onclick = event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
@@ -83,6 +93,7 @@
     for (const source of data) {
       if (/^[a-z0-9-]+$/.test(source.id)) sources.set(source.id, source);
     }
+    if (!sources.size) return;
     groups.set(quick, pins());
     const remaining = new Set(sources.keys());
     for (const [name, ...ids] of catalog) {
@@ -96,7 +107,7 @@
       button.textContent = name;
       button.onclick = () => {
         const last = remembered.get(name);
-        navigate(ids.includes(last) ? last : ids[0], name);
+        navigate(ids.includes(last) ? last : preferred(ids), name);
       };
       menu.append(button);
       if (name === quick) continue;
@@ -131,7 +142,7 @@
     const fromSearch = dialog.open;
     if (fromSearch) dialog.close();
     if (id !== current?.id || group !== active) {
-      history.pushState(null, '', '/hot?source=' + id + (group === quick ? '&quick=1' : ''));
+      history.pushState(null, '', boardPath(id, group));
       load();
     }
     window.scrollTo(0, 0);
@@ -141,6 +152,13 @@
   function reveal(strip) {
     const item = strip.querySelector('[aria-current]');
     if (!item) return;
+    if (strip === menu && strip.scrollWidth <= strip.clientWidth) {
+      const rail = strip.closest('.hot-sidebar');
+      const delta = item.getBoundingClientRect().top - rail.getBoundingClientRect().top;
+      if (delta < 0 || delta + item.offsetHeight > rail.clientHeight) {
+        rail.scrollTop += delta - rail.clientHeight / 2;
+      }
+    }
     strip.scrollLeft = item.offsetLeft - (strip.clientWidth - item.offsetWidth) / 2;
   }
 
@@ -213,7 +231,8 @@
     const params = new URLSearchParams(location.search);
     const selected = sources.get(params.get('source'));
     const pinned = groups.get(quick);
-    const source = selected || sources.get(pinned[0]) || sources.get('baidu') || sources.values().next().value;
+    const first = pinned.find(id => !sources.get(id).externalOnly);
+    const source = selected || sources.get(first) || sources.get('baidu') || sources.values().next().value;
     const group = (!selected || params.has('quick')) && pinned.includes(source.id) ? quick : source.group;
     if (source === current && active === group) return;
     current?.anchor.removeAttribute('aria-current');
@@ -310,6 +329,7 @@
     restore?.focus({ preventScroll: true });
     const time = localTime(board.updatedAt);
     if (count && !board.stale) remembered.set(active, current.id);
+    else if (!count && remembered.get(active) === current.id) remembered.delete(active);
     info.textContent = [current.group, count + ' 条', time && time + ' 更新'].filter(Boolean).join(' · ');
     const messages = [board.stale && '当前显示缓存榜单。', board.error];
     if (!count && !board.error) messages.push('暂无可用数据，请稍后刷新。');
@@ -333,6 +353,7 @@
         if (controller.signal.aborted) return;
         buildMenu(data);
         if (!sources.size) throw Error();
+        byId('all').disabled = false;
       }
       choose();
       if (!list.children.length) info.textContent = '正在加载…';

@@ -26,7 +26,7 @@
     <nav class="hot-nav" aria-label="切换榜单">
       <div class="hot-sidebar">
         <h1>热点榜单</h1>
-        <button id="hot-all" type="button" aria-haspopup="dialog" aria-label="搜索全部榜单">
+        <button id="hot-all" type="button" disabled aria-haspopup="dialog" aria-label="搜索全部榜单">
           <svg th:replace="~{shared/icons :: icon('search')}"></svg><span>全部榜单</span>
         </button>
         <div class="hot-track">
@@ -71,7 +71,8 @@
       <svg th:replace="~{shared/icons :: icon('close')}"></svg>
     </button>
   </header>
-  <input class="ui-control" type="search" placeholder="搜索平台、榜单或分类" aria-label="查找平台" id="hot-search" autofocus>
+  <input class="ui-control" type="search" placeholder="搜索平台、榜单或分类"
+         aria-label="查找平台" id="hot-search" autofocus>
   <div id="hot-sources"></div>
   <p id="hot-none" role="status" hidden>没有匹配的榜单</p>
 </dialog>
