@@ -29,12 +29,7 @@
         <button id="hot-all" type="button" disabled aria-haspopup="dialog" aria-label="搜索全部榜单">
           <svg th:replace="~{shared/icons :: icon('search')}"></svg><span>全部榜单</span>
         </button>
-        <div class="hot-track">
-          <div id="hot-groups" aria-label="分类" role="group"></div>
-          <button type="button" aria-label="翻动分类" hidden>
-            <svg th:replace="~{shared/icons :: icon('right')}"></svg>
-          </button>
-        </div>
+        <div id="hot-groups" aria-label="分类" role="group"></div>
       </div>
       <div class="hot-track hot-tabs">
         <div id="hot-tabs" aria-label="同类榜单" role="group"></div>
@@ -64,7 +59,7 @@
     </section>
   </div>
 </main>
-<dialog id="hot-dialog" aria-labelledby="hot-label">
+<dialog class="hot-dialog" id="hot-dialog" aria-labelledby="hot-label">
   <header>
     <h2 id="hot-label">全部榜单</h2>
     <button id="hot-close" type="button" aria-label="关闭">
@@ -75,6 +70,14 @@
          aria-label="查找平台" id="hot-search" autofocus>
   <div id="hot-sources"></div>
   <p id="hot-none" role="status" hidden>没有匹配的榜单</p>
+</dialog>
+<dialog class="hot-dialog" id="hot-replace" aria-labelledby="hot-replace-label" aria-describedby="hot-prompt">
+  <header>
+    <h2 id="hot-replace-label">替换常看榜单</h2>
+    <button id="hot-cancel" type="button" autofocus>取消</button>
+  </header>
+  <p id="hot-prompt"></p>
+  <div id="hot-choices"></div>
 </dialog>
 <template id="hot-row">
   <li>

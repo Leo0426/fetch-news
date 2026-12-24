@@ -49,7 +49,12 @@
     ['财经快讯', 'cls-telegraph', 'jin10', 'mktnews-flash', 'fastbull-express'],
     ['财经热文', 'cls-hot', 'cls-depth', 'gelonghui', 'fastbull-news', 'xueqiu-hotstock']
   ];
+  const compact = {
+    热搜热议: '热搜', 新闻时事: '新闻', 视频热榜: '视频', 影视剧集: '影视',
+    体育赛事: '体育', 科技产品: '科技', 开发技术: '开发'
+  };
   const quick = '常看';
+  const replace = byId('replace');
   const groups = new Map();
   const remembered = new Map();
   const tabs = byId('tabs');
@@ -60,7 +65,7 @@
   let active;
 
   function pins() {
-    const defaults = ['baidu', 'douyin', 'weibo', 'zhihu', 'hackernews'];
+    const defaults = ['baidu', 'douyin', 'hackernews'];
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey));
       if (Array.isArray(saved)) return [...new Set(saved)].filter(id => sources.has(id)).slice(0, 6);
@@ -81,6 +86,14 @@
     const anchor = document.createElement('a');
     anchor.href = boardPath(id, group);
     anchor.textContent = source.title.replace('哔哩哔哩', 'B站') + (source.externalOnly ? ' · 仅原站' : '');
+    if (id === 'hackernews' && group === quick) {
+      anchor.textContent = '';
+      const label = document.createElement('span');
+      label.textContent = 'Hacker News';
+      anchor.append(label);
+      anchor.className = 'hot-hn';
+      anchor.setAttribute('aria-label', source.title);
+    }
     anchor.onclick = event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
       event.preventDefault();
@@ -104,7 +117,12 @@
     for (const [name, ids] of groups) {
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = name;
+      button.dataset.group = name;
+      button.setAttribute('aria-label', name);
+      const label = document.createElement('span');
+      label.textContent = name;
+      button.append(label);
+      button.dataset.short = compact[name] || name;
       button.onclick = () => {
         const last = remembered.get(name);
         navigate(ids.includes(last) ? last : preferred(ids), name);
@@ -130,7 +148,7 @@
     const term = normalize(search.value);
     const aliases = { hackernews: 'hn', 'github-trending-today': 'gh' };
     for (const { anchor, title, group, id } of sources.values()) {
-      anchor.hidden = ![title, group, id, anchor.textContent, aliases[id] || '']
+      anchor.hidden = term !== id && term !== aliases[id] && ![title, group, anchor.textContent]
         .some(value => normalize(value).includes(term));
     }
     for (const section of sidebar.children) section.hidden = !section.querySelector('a:not([hidden])');
@@ -144,6 +162,9 @@
     if (id !== current?.id || group !== active) {
       history.pushState(null, '', boardPath(id, group));
       load();
+    } else {
+      reveal(menu);
+      reveal(tabs);
     }
     window.scrollTo(0, 0);
     if (fromSearch) byId('board').focus({ preventScroll: true });
@@ -152,8 +173,9 @@
   function reveal(strip) {
     const item = strip.querySelector('[aria-current]');
     if (!item) return;
-    if (strip === menu && strip.scrollWidth <= strip.clientWidth) {
+    if (strip === menu) {
       const rail = strip.closest('.hot-sidebar');
+      if (!rail.clientHeight) return;
       const delta = item.getBoundingClientRect().top - rail.getBoundingClientRect().top;
       if (delta < 0 || delta + item.offsetHeight > rail.clientHeight) {
         rail.scrollTop += delta - rail.clientHeight / 2;
@@ -165,7 +187,8 @@
   function track(strip) {
     const arrow = strip.nextElementSibling;
     function update() {
-      arrow.hidden = strip.scrollWidth <= strip.clientWidth;
+      // Compare with the full row so the arrow never creates its own overflow.
+      arrow.hidden = strip.scrollWidth <= strip.parentElement.clientWidth;
       arrow.classList.toggle('back', strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1);
     }
     arrow.onclick = () => {
@@ -179,7 +202,7 @@
     return update;
   }
 
-  const updateGroups = track(menu);
+  new ResizeObserver(() => reveal(menu)).observe(menu);
   const updateTabs = track(tabs);
 
   function showNavigation(group) {
@@ -189,12 +212,14 @@
     const included = pinned.includes(current.id);
     pin.textContent = included ? '✓ 常看' : '＋ 常看';
     pin.setAttribute('aria-pressed', String(included));
+    if (!included && pinned.length === 6) pin.setAttribute('aria-haspopup', 'dialog');
+    else pin.removeAttribute('aria-haspopup');
     pin.title = included ? '移出常看' : '加入常看（本机最多 6 个）';
     for (const button of menu.children) {
-      const ids = groups.get(button.textContent);
+      const ids = groups.get(button.dataset.group);
       button.hidden = !ids.length;
       button.dataset.count = ids.length;
-      if (button.textContent === group) button.setAttribute('aria-current', 'true');
+      if (button.dataset.group === group) button.setAttribute('aria-current', 'true');
       else button.removeAttribute('aria-current');
     }
     const focused = tabs.contains(document.activeElement);
@@ -207,17 +232,12 @@
         if (focused) anchor.focus({ preventScroll: true });
       }
     }
-    updateGroups();
     updateTabs();
     reveal(menu);
     reveal(tabs);
   }
 
-  pin.onclick = () => {
-    const ids = groups.get(quick);
-    if (ids.includes(current.id)) ids.splice(ids.indexOf(current.id), 1);
-    else if (ids.length < 6) ids.push(current.id);
-    else return FetchNewsUI.notify('常看已满，请先移出一个榜单。', 'error');
+  function savePins(ids) {
     try {
       localStorage.setItem(storageKey, JSON.stringify(ids));
     } catch (_) {
@@ -225,6 +245,33 @@
     }
     if (active === quick) history.replaceState(null, '', current.anchor.href);
     showNavigation(active === quick ? current.group : active);
+  }
+
+  function chooseReplacement(ids) {
+    const choices = byId('choices');
+    choices.replaceChildren();
+    byId('prompt').textContent = '常看已满。点选要换成「' + current.title + '」的榜单。';
+    ids.forEach((id, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = sources.get(id).title;
+      button.onclick = () => {
+        ids[index] = current.id;
+        replace.close();
+        savePins(ids);
+      };
+      choices.append(button);
+    });
+    replace.showModal();
+  }
+
+  byId('cancel').onclick = () => replace.close();
+  pin.onclick = () => {
+    const ids = groups.get(quick);
+    if (ids.includes(current.id)) ids.splice(ids.indexOf(current.id), 1);
+    else if (ids.length < 6) ids.push(current.id);
+    else return chooseReplacement(ids);
+    savePins(ids);
   };
 
   function choose() {
@@ -396,6 +443,7 @@
   history.scrollRestoration = 'manual';
   window.addEventListener('popstate', () => {
     if (dialog.open) dialog.close();
+    if (replace.open) replace.close();
     window.scrollTo(0, 0);
     load();
   });
