@@ -14,7 +14,7 @@ import java.util.stream.Collectors;
  * The FTS5 search index over titles, descriptions and summaries, and the queries that read it.
  */
 public final class SearchIndex {
-    private static final String READABLE = """
+    static final String READABLE = """
             trim(%1$stitle, char(9, 10, 11, 12, 13, 32)) <> ''
             AND trim(%1$sitem_link, char(9, 10, 11, 12, 13, 32)) <> ''
             """;

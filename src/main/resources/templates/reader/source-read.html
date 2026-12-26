@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/theme.js"></script>
+  <title>按来源标为已读</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/admin.css">
+  <link rel="stylesheet" href="/admin-controls.css">
+  <link rel="stylesheet" href="/admin-views.css">
+  <link rel="stylesheet" href="/reader.css">
+  <link rel="stylesheet" href="/briefing.css">
+  <link rel="stylesheet" href="/search.css">
+  <link rel="stylesheet" href="/ui-controls.css">
+  <link rel="stylesheet" href="/theme-control.css">
+  <script defer src="/ui.js"></script>
+</head>
+<body class="reader-page">
+<a class="skip-link" href="#read-preview">跳到操作预览</a>
+<main class="rd-wrap">
+  <nav th:replace="~{reader/navigation :: bar('search')}"></nav>
+  <section id="read-preview" class="source-read" tabindex="-1">
+    <h1 class="rd-title">按来源标为已读</h1>
+    <div th:if="${page.request != null}" class="source-read-name">
+      <strong th:text="${page.label(sourceLabels)}"></strong>
+      <span th:text="${page.request.filter.source}"></span>
+    </div>
+    <p class="form-msg err" role="alert" th:if="${page.error != null}" th:text="${page.error}"></p>
+    <p th:if="${page.error == null and page.count == 0}">没有可标为已读的文章。已跳过个人隐藏规则匹配的内容。</p>
+    <a class="btn" th:if="${page.error != null and page.request != null and page.id == null}"
+       th:href="${page.request.previewUrl()}">重新预览</a>
+    <form method="post" action="/reader/search/read-source" th:if="${page.id != null}">
+      <input type="hidden" name="preview" th:value="${page.id}">
+      <p>将跨页把 <strong class="source-read-count" th:text="${page.count}"></strong> 篇未读文章标为已读。</p>
+      <p>只影响你的账号。跳过个人隐藏规则匹配的文章和打开列表后新收录的文章。已收藏的文章会保留收藏和标签。</p>
+      <p>预览保留 5 分钟。提交后若要恢复未读，需要逐篇操作。</p>
+      <label>
+        <input type="checkbox" name="confirm" value="yes" required>
+        我已核对来源和篇数，确认跨页操作
+      </label>
+      <button type="submit" class="btn primary" th:text="|将 ${page.count} 篇标为已读|"></button>
+    </form>
+    <a th:href="${page.back()}" class="reader-empty-action">返回未读列表</a>
+  </section>
+</main>
+</body>
+</html>

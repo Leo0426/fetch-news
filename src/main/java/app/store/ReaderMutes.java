@@ -10,6 +10,13 @@ import java.util.List;
 
 public final class ReaderMutes {
     public static final int LIMIT = 50;
+    static final String VISIBLE = """
+            AND NOT EXISTS (
+                SELECT 1 FROM reader_mutes m
+                WHERE m.user_id = ? AND (m.source = '' OR m.source = feed_items.route_path)
+                  AND (m.term = '' OR instr(lower(feed_items.title), lower(m.term)) > 0)
+            )
+            """;
     private final FeedStore store;
 
     ReaderMutes(FeedStore store) {

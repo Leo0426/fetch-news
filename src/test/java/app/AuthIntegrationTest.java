@@ -327,6 +327,33 @@ class AuthIntegrationTest {
         }
     }
 
+    @Test
+    void sourceReadRequiresThePreviewOwnerAndTheBrowserOrigin() throws Exception {
+        String endpoint = "/reader/search/read-source";
+        String member = createAccount("source-" + shortId(), "MEMBER");
+        String session = loginWithToken(member);
+        long userId = accountFor(member).id();
+        String source = "/reading-" + shortId();
+        String link = "https://example.test" + source;
+        store.saveItems(source, List.of(new FeedItem("Scope", link, "Story", null, null, List.of())));
+        long last = store.searchIndex().sources(userId).stream().filter(row -> source.equals(row.path()))
+                .findFirst().orElseThrow().lastId();
+        String html = given().cookie(AuthFilter.COOKIE, session).queryParam("state", "unread")
+                .queryParam("source", source).queryParam("through", last).get(endpoint)
+                .then().statusCode(200).header("Cache-Control", containsString("no-store")).extract().asString();
+        String preview = Jsoup.parse(html).expectFirst("[name=preview]").val();
+        given().header("Authorization", "Bearer " + ADMIN_TOKEN).formParam("preview", preview)
+                .formParam("confirm", "yes").post(endpoint).then().statusCode(410);
+        given().cookie(AuthFilter.COOKIE, session).header("Origin", "https://other.example")
+                .formParam("preview", preview).formParam("confirm", "yes").post(endpoint).then().statusCode(403);
+        assertFalse(isRead(userId, link));
+        given().cookie(AuthFilter.COOKIE, session).header("Origin", "http://localhost:" + port)
+                .redirects().follow(false).formParam("preview", preview).formParam("confirm", "yes")
+                .post(endpoint).then().statusCode(303);
+        assertTrue(isRead(userId, link));
+        assertFalse(isRead(UserAccount.OWNER_ID, link));
+    }
+
     private boolean isRead(long userId, String link) {
         try {
             return store.reading().isRead(userId, link);

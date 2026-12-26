@@ -330,6 +330,17 @@ public final class ReadingState {
         }
     }
 
+    public SourceReadScope previewSourceRead(long userId, String source, long through) throws SQLException {
+        return store.read(conn -> SourceReadScope.preview(conn, userId, source, through));
+    }
+
+    public boolean markSourceRead(long userId, SourceReadScope preview) throws SQLException {
+        if (userId != preview.userId()) return false;
+        synchronized (store) {
+            return store.inTransaction(() -> preview.apply(store.conn));
+        }
+    }
+
     /** Forgets personal reading data when the account is deleted. */
     void deleteAll(long userId) throws SQLException {
         synchronized (store) {

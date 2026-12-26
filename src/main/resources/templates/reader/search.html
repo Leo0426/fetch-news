@@ -160,6 +160,9 @@
 
         <form class="library-mark" action="/reader/search/read" method="post"
               th:if="${page.items.size() > page.readLinks().size()}">
+          <a class="source-read-link" th:href="${page.request.previewUrl()}"
+             th:if="${page.query.isEmpty() and page.request.sourceUnread()
+                      and (page.hasMore or page.request.number > 1)}">跨页标为已读，先预览</a>
           <input type="hidden" name="returnTo" th:value="${page.pageUrl(page.request.number)}">
           <input th:each="item : ${page.items}" type="hidden" name="ids" th:value="${item.id}">
           <button type="submit" class="btn" :disabled="anyReadPending()">本页全部标为已读</button>

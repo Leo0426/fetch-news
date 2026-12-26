@@ -74,6 +74,13 @@ public class ReaderTemplateRenderer {
         return engine.process("reader/mutes", ctx);
     }
 
+    String sourceReadPage(ReaderSourceReadResource.Page page) {
+        Context ctx = readerContext();
+        ctx.setVariable("page", page);
+        ctx.setVariable("sourceLabels", sourceLabels());
+        return engine.process("reader/source-read", ctx);
+    }
+
     public String hotPage() {
         return engine.process("reader/hot", readerContext());
     }

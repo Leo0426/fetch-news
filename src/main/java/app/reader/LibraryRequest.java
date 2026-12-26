@@ -63,6 +63,15 @@ public record LibraryRequest(LibraryFilter filter, String sort, int number, bool
         return "/reader/search?" + parameters(query, page, through);
     }
 
+    public boolean sourceUnread() {
+        return filter.state() == State.UNREAD && !filter.source().isEmpty() && !filter.saved()
+                && filter.from() == null && filter.to() == null && filter.throughId() > 0;
+    }
+
+    public String previewUrl() {
+        return "/reader/search/read-source?" + parameters("", number, filter.throughId());
+    }
+
     String criteria(String query) {
         return parameters(query, 1, 0);
     }
