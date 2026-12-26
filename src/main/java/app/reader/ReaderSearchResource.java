@@ -4,10 +4,9 @@ import app.auth.CurrentUser;
 import app.store.FeedStore;
 import app.store.ReadingState.FollowedTopic;
 import app.store.SearchHit;
-import app.store.SearchIndex.Order;
+import app.store.SearchIndex.SourceCount;
 import java.net.URI;
 import java.sql.SQLException;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -28,43 +27,63 @@ public class ReaderSearchResource {
     private static final String QUERY_HINT = "请输入 2–200 个字符，多个关键词用空格分隔。";
     private static final int LIMIT = 100;
     private final FeedStore store;
-    private final ReaderItems readerItems;
     private final ReaderTemplateRenderer templates;
 
     public ReaderSearchResource(FeedStore store, ReaderTemplateRenderer templates) {
         this.store = store;
-        this.readerItems = store == null ? null : new ReaderItems(store);
         this.templates = templates;
     }
 
     @GetMapping
-    public ResponseEntity<String> search(@RequestParam(defaultValue = "") String q,
-                                         @RequestParam(defaultValue = "") String sort) {
-        String query = trimQuery(q);
-        boolean newestFirst = "recent".equals(sort);
+    public ResponseEntity<String> search(@RequestParam Map<String, String> params) {
+        String query = trimQuery(params.getOrDefault("q", ""));
         if (!query.isEmpty() && !validQuery(query)) return error(400, query, QUERY_HINT);
-        if (store == null && !query.isEmpty()) return error(503, query, "文章库暂时不可用，请稍后重试。");
+        LibraryRequest request;
+        try {
+            request = LibraryRequest.parse(params);
+        } catch (IllegalArgumentException e) {
+            return error(400, query, e.getMessage());
+        }
+        if (store == null) return error(503, query, "文章库暂时不可用，请稍后重试。");
         List<FollowedTopic> topics = List.of();
         boolean topicsAvailable = false;
         long userId = CurrentUser.id();
-        if (store != null) {
-            try {
-                topics = store.reading().followedTopics(userId, topicQuery(query));
-                topicsAvailable = true;
-            } catch (SQLException e) {
-                log.warn("followed topics unavailable: {}", e.getMessage());
-            }
+        try {
+            topics = store.reading().followedTopics(userId, topicQuery(query));
+            topicsAvailable = true;
+        } catch (SQLException e) {
+            log.warn("followed topics unavailable: {}", e.getMessage());
         }
         try {
-            List<SearchHit> hits = query.isEmpty() ? List.of()
-                    : store.searchIndex().searchHits(query, LIMIT + 1, newestFirst ? Order.NEWEST : Order.RELEVANCE);
-            List<SearchResultView> items = hits.isEmpty() ? List.of() : resultCards(hits, query, userId);
+            List<SourceCount> sources = store.searchIndex().sources(userId);
+            request = request.through(sources.stream().mapToLong(SourceCount::lastId).max().orElse(0));
+            long offset = (long) (request.number() - 1) * LIMIT;
+            List<SearchHit> hits = query.isEmpty() && !request.active() ? List.of()
+                    : store.searchIndex().library(userId, query, LIMIT + 1, offset, request.order(query),
+                            request.filter());
+            List<SearchResultView> items = SearchResultView.page(hits.stream().limit(LIMIT).toList(), query);
             var page = new SearchPageView(query, items, hits.size() > LIMIT, null, topics,
-                    topicsAvailable, newestFirst);
+                    topicsAvailable, request, sources);
             return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(templates.searchPage(page));
         } catch (SQLException e) {
             log.warn("history search failed: {}", e.getMessage());
             return error(500, query, "搜索暂时失败，请稍后重试；已保存的文章仍保留在文章库中。");
+        }
+    }
+
+    @PostMapping("/read")
+    public ResponseEntity<String> markPageRead(@RequestParam List<Long> ids, @RequestParam String returnTo) {
+        if (ids.isEmpty() || ids.size() > LIMIT || ids.stream().anyMatch(id -> id == null || id < 1)) {
+            return error(400, "", "文章范围无效，请重新打开列表。");
+        }
+        if (store == null) return error(503, "", "文章库暂时不可用。");
+        try {
+            store.reading().markPageRead(CurrentUser.id(), ids);
+            String target = ArticleNavigation.returnUrl(returnTo);
+            if (!target.startsWith("/reader/search?")) target = "/reader/search";
+            return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create(target)).build();
+        } catch (SQLException error) {
+            return error(503, "", "本页已读状态暂时无法保存，请稍后重试。");
         }
     }
 
@@ -84,16 +103,6 @@ public class ReaderSearchResource {
         }
     }
 
-    private List<SearchResultView> resultCards(List<SearchHit> hits, String query, long userId) throws SQLException {
-        List<SearchHit> shown = hits.stream().limit(LIMIT).toList();
-        Map<String, ReaderItem> cards = new HashMap<>();
-        for (ReaderItem card : readerItems.load(shown.stream().map(SearchHit::item).toList(), userId).items()) {
-            cards.put(card.link(), card);
-        }
-        return shown.stream().filter(hit -> cards.containsKey(hit.item().link()))
-                .map(hit -> SearchResultView.from(cards.get(hit.item().link()), hit.description(), query)).toList();
-    }
-
     private static String trimQuery(String q) {
         return q.replaceAll("(?U)^\\s+|\\s+$", "");
     }
@@ -108,7 +117,8 @@ public class ReaderSearchResource {
     }
 
     private ResponseEntity<String> error(int status, String query, String message) {
-        var page = new SearchPageView(query, List.of(), false, message, List.of(), false, false);
+        var page = new SearchPageView(query, List.of(), false, message, List.of(), false,
+                LibraryRequest.parse(Map.of()), List.of());
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(templates.searchPage(page));
     }
 }

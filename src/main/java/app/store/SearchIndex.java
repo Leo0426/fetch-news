@@ -34,18 +34,45 @@ public final class SearchIndex {
         return searchHits(query, limit, Order.RELEVANCE);
     }
 
-    public enum Order { RELEVANCE, NEWEST }
+    public enum Order { RELEVANCE, NEWEST, OLDEST }
 
     public List<SearchHit> searchHits(String query, int limit, Order order) throws SQLException {
+        if (query == null || query.isBlank()) return List.of();
+        return library(0, query, limit, 0, order, null);
+    }
+
+    public record SourceCount(String path, long unread, long lastId) {}
+
+    public List<SourceCount> sources(long userId) throws SQLException {
         return store.read(conn -> {
-            if (query == null || query.isBlank()) return List.of();
+            List<SourceCount> result = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    SELECT fi.route_path, count(*) - count(r.item_link), max(fi.id)
+                    FROM feed_items fi
+                    LEFT JOIN read_items r ON r.user_id = ? AND r.item_link = fi.item_link
+                    WHERE trim(fi.title, char(9, 10, 11, 12, 13, 32)) <> ''
+                      AND trim(fi.item_link, char(9, 10, 11, 12, 13, 32)) <> ''
+                    GROUP BY fi.route_path
+                    """)) {
+                ps.setLong(1, userId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) result.add(new SourceCount(rs.getString(1), rs.getLong(2), rs.getLong(3)));
+                }
+            }
+            return List.copyOf(result);
+        });
+    }
+
+    public List<SearchHit> library(long userId, String query, int limit, long offset, Order order,
+                                   LibraryFilter filter) throws SQLException {
+        return store.read(conn -> {
             if (limit < 1) return List.of();
             if (query.codePointCount(0, query.length()) > 200) {
                 throw new IllegalArgumentException("Search queries must not exceed 200 characters");
             }
             List<String> terms = Arrays.stream(query.strip().split("(?U)\\s+"))
                     .filter(term -> !term.isBlank()).distinct().toList();
-            if (terms.isEmpty()) return List.of();
+            if (terms.isEmpty() && filter == null) return List.of();
             List<String> literals = terms.stream().filter(SearchIndex::isLiteralSearchTerm).toList();
             List<String> words = terms.stream().filter(term -> !isLiteralSearchTerm(term)).toList();
             List<String> parameters = new ArrayList<>();
@@ -61,15 +88,25 @@ public final class SearchIndex {
                 parameters.add(toFtsQuery(String.join(" ", words)));
             }
             sql.append("""
-                    SELECT %s, fi.description, s.summary,
+                    SELECT %s, fi.id, fi.description, s.summary, %s,
                            (0
-                    """.formatted(FeedStore.itemColumns("fi.")));
+                    """.formatted(FeedStore.itemColumns("fi."), filter == null
+                    ? "0 AS is_read, 0 AS saved"
+                    : "r.item_link IS NOT NULL AS is_read, b.item_link IS NOT NULL AS saved"));
             for (String term : literals) {
                 sql.append(" + (" + containsTerm("coalesce(fi.title, '')", term) + ")");
                 parameters.add(term);
             }
             sql.append(") AS title_matches FROM feed_items fi ");
             if (!words.isEmpty()) sql.append("JOIN word_matches m ON m.rowid = fi.id ");
+            if (filter != null) {
+                sql.append("""
+                        LEFT JOIN read_items r ON r.user_id = ? AND r.item_link = fi.item_link
+                        LEFT JOIN bookmarks b ON b.user_id = ? AND b.item_link = fi.item_link
+                        """);
+                parameters.add(Long.toString(userId));
+                parameters.add(Long.toString(userId));
+            }
             sql.append("""
                     LEFT JOIN ai_summaries s ON s.item_link = fi.item_link
                     WHERE trim(fi.title, char(9, 10, 11, 12, 13, 32)) <> ''
@@ -81,22 +118,28 @@ public final class SearchIndex {
                         + " OR " + containsTerm("coalesce(s.summary, '')", term) + ")\n");
                 parameters.addAll(List.of(term, term, term));
             }
-            if (order == Order.NEWEST) {
+            if (filter != null) filter.appendTo(sql, parameters);
+            if (order == Order.OLDEST) {
+                sql.append("ORDER BY rtrim(fi.first_seen_at, 'Z'), ");
+            } else if (order == Order.NEWEST) {
                 // Instant.toString() can omit fractional seconds. Remove Z before comparing the UTC text.
                 sql.append("ORDER BY rtrim(fi.first_seen_at, 'Z') DESC, ");
             } else {
                 sql.append("ORDER BY title_matches DESC, ");
                 if (!words.isEmpty()) sql.append("m.rank, ");
             }
-            sql.append("fi.id DESC LIMIT ?");
+            sql.append(order == Order.OLDEST ? "fi.id LIMIT ? OFFSET ?" : "fi.id DESC LIMIT ? OFFSET ?");
             List<SearchHit> result = new ArrayList<>();
             try (PreparedStatement ps = conn.prepareStatement(sql.toString())) {
                 int index = 1;
                 for (String parameter : parameters) ps.setString(index++, parameter);
-                ps.setInt(index, limit);
+                ps.setInt(index++, limit);
+                ps.setLong(index, offset);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
-                        result.add(new SearchHit(FeedStore.readStoredItem(rs), rs.getString("description"), rs.getString("summary")));
+                        result.add(new SearchHit(FeedStore.readStoredItem(rs), rs.getString("description"),
+                                rs.getString("summary"), rs.getLong("id"), rs.getBoolean("is_read"),
+                                rs.getBoolean("saved")));
                     }
                 }
             }

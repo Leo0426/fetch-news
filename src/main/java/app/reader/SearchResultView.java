@@ -1,5 +1,6 @@
 package app.reader;
 
+import app.store.SearchHit;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -14,7 +15,10 @@ public record SearchResultView(
         ReaderItem article,
         List<TextPart> titleParts,
         List<TextPart> excerptParts,
-        String excerptLabel) {
+        String excerptLabel,
+        long id,
+        boolean read,
+        boolean saved) {
 
     private static final int EXCERPT_LENGTH = 140;
     private static final int LEADING_CONTEXT = 40;
@@ -28,7 +32,17 @@ public record SearchResultView(
     public record TextPart(String text, boolean matched) {}
 
     public static SearchResultView from(ReaderItem article, String description, String query) {
+        return from(article, description, queryPatterns(query), 0, false, false);
+    }
+
+    static List<SearchResultView> page(List<SearchHit> hits, String query) {
         QueryPatterns patterns = queryPatterns(query);
+        return hits.stream().map(hit -> from(ReaderItems.searchCard(hit.item(), hit.summary()),
+                hit.description(), patterns, hit.id(), hit.read(), hit.saved())).toList();
+    }
+
+    private static SearchResultView from(ReaderItem article, String description, QueryPatterns patterns,
+                                         long id, boolean read, boolean saved) {
         String title = article.title() == null ? "" : article.title();
         String body = description == null ? "" : Jsoup.parse(description).text();
         String summary = article.summary() == null ? "" : article.summary().strip();
@@ -40,7 +54,7 @@ public record SearchResultView(
                 article,
                 highlight(title, matches(title, patterns), 0, title.length()),
                 excerpt(excerpt, useBody ? bodyMatches : summaryMatches),
-                excerpt.isBlank() ? "" : useBody ? "正文摘录" : "AI摘要");
+                excerpt.isBlank() ? "" : useBody ? "正文摘录" : "AI摘要", id, read, saved);
     }
 
     private static QueryPatterns queryPatterns(String query) {

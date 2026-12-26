@@ -4,7 +4,7 @@ document.addEventListener('keydown', event => {
       || event.ctrlKey || event.metaKey || event.altKey
       || event.target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
   if (event.key === '/') {
-    const field = document.getElementById('reader-search');
+    const field = document.getElementById('reader-search') || document.getElementById('history-query');
     if (field) {
       event.preventDefault();
       field.focus();
