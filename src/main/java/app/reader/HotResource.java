@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -57,7 +58,8 @@ public class HotResource {
         var result = hot.board();
         if (store == null) return ResponseEntity.status(503).build();
         try {
-            var links = Set.copyOf(store.reading().loadBookmarkLinks(CurrentUser.id()));
+            var page = result.items().stream().map(item -> item.link()).collect(Collectors.toSet());
+            var links = Set.copyOf(store.reading().bookmarkLinksOnPage(CurrentUser.id(), page));
             List<Row> rows = new ArrayList<>();
             for (var item : result.items()) {
                 rows.add(new Row(rows.size() + 1, item.title(), item.link(), links.contains(item.link()),
