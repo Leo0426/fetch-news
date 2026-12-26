@@ -4,7 +4,7 @@
 
 fetch-news is a self-hosted news aggregator and RSS proxy.
 
-It receives HTTP requests for route paths, fetches content from source websites or APIs, normalises it into a common feed model, and returns RSS 2.0 or JSON. It also stores fetched items in a local SQLite database, serves a reader UI, and optionally generates AI summaries through Ollama, OpenAI-compatible Chat Completions / Responses, Anthropic Messages or Gemini generateContent.
+It receives HTTP requests for route paths, fetches content from source websites or APIs, normalises it into a common feed model, and returns RSS 2.0, JSON Feed 1.1 or JSON. It also stores fetched items in a local SQLite database, serves a reader UI, and optionally generates AI summaries through Ollama, OpenAI-compatible Chat Completions / Responses, Anthropic Messages or Gemini generateContent.
 
 The project is intentionally smaller than RSSHub. Core mechanics:
 
@@ -12,7 +12,7 @@ The project is intentionally smaller than RSSHub. Core mechanics:
 - source fetching
 - parsing and normalisation
 - in-memory caching and persistent conditional RSS refresh
-- RSS 2.0 and JSON rendering
+- RSS 2.0, JSON Feed 1.1 and JSON rendering
 - SQLite persistence (items, bookmarks, AI cache, fetch log)
 - background scheduling per route
 - local AI summarisation (Ollama)
@@ -53,7 +53,7 @@ The project is intentionally smaller than RSSHub. Core mechanics:
 | `/login` | Username/password or access-token sign-in, followed by an HttpOnly browser session |
 | `/account` | Manage your password, named access tokens, RSS key, OPML export and sign-out |
 | `/index#users` | Owner manages members, their credentials, bookmarks, read marks and pick feedback |
-| `/<route-path>` | RSS 2.0 or JSON feed output |
+| `/<route-path>` | RSS 2.0, JSON Feed 1.1 or JSON output |
 
 ### Access control
 
@@ -161,7 +161,7 @@ HTTP Request
       → RouteHandler     — fetch + parse upstream (via FetchClient + JSoup/Jackson)
         → GenericRssRoute — conditional request, snapshot validation, retry state
       → FeedStore        — upsert items, write fetch_log entry
-  → FeedRenderer       — RSS 2.0 (RssRenderer) or JSON (JsonRenderer)
+  → FeedRenderer       — RSS 2.0 (RssRenderer), JSON Feed (JsonFeedRenderer) or JSON (JsonRenderer)
   → HTTP Response
 
 Background
@@ -201,6 +201,7 @@ record FeedItem(
 |---|---|
 | `format=rss` | RSS 2.0 XML (default) |
 | `format=json` | JSON — debugging and lightweight API use |
+| `format=jsonfeed` | JSON Feed 1.1 (`application/feed+json`). Item URLs are stable IDs. The request URL is omitted to protect personal feed keys. |
 | `limit=N` | Cap item count |
 
 ---
