@@ -13,29 +13,33 @@ import org.jsoup.nodes.TextNode;
 import org.jsoup.parser.Parser;
 
 /**
- * Parses upstream RSS 2.0 and Atom feeds into the normalized Feed model.
+ * Parses upstream RSS 2.0, Atom and JSON Feed documents into the normalized Feed model.
  */
 public final class FeedParser {
 
     private FeedParser() {}
 
     /**
-     * Parses an RSS 2.0 or Atom XML document into a normalized feed.
+     * Parses an RSS 2.0, Atom or JSON Feed document into a normalized feed.
      *
-     * @param xml     raw feed XML
+     * @param body    raw feed document
      * @param baseUrl source URL, used to resolve relative links
      * @return normalized feed
      * @throws RouteException when the document is not a recognized feed format
      */
-    public static Feed parse(String xml, String baseUrl) {
-        Document doc = Jsoup.parse(xml, baseUrl, Parser.xmlParser());
+    public static Feed parse(String body, String baseUrl) {
+        String input = body.stripLeading();
+        if (input.startsWith("\uFEFF")) input = input.substring(1).stripLeading();
+        if (input.startsWith("{") || input.startsWith("[")) return JsonFeedParser.parse(input, baseUrl);
+        Document doc = Jsoup.parse(input, baseUrl, Parser.xmlParser());
         if (doc.selectFirst("channel") != null) {
             return parseRss(doc, baseUrl);
         }
         if (doc.selectFirst("feed") != null) {
             return parseAtom(doc, baseUrl);
         }
-        throw new RouteException(RouteError.UPSTREAM_INVALID_CONTENT, "not a recognized RSS or Atom feed");
+        throw new RouteException(RouteError.UPSTREAM_INVALID_CONTENT,
+                "not a recognized RSS, Atom or JSON Feed document");
     }
 
     // ── RSS 2.0 ──────────────────────────────────────────────────────────────
