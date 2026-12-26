@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/theme.js"></script>
+  <title>个人隐藏规则</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/admin.css">
+  <link rel="stylesheet" href="/admin-controls.css">
+  <link rel="stylesheet" href="/admin-views.css">
+  <link rel="stylesheet" href="/reader.css">
+  <link rel="stylesheet" href="/briefing.css">
+  <link rel="stylesheet" href="/ui-controls.css">
+  <link rel="stylesheet" href="/theme-control.css">
+  <script defer src="/ui.js"></script>
+</head>
+<body class="reader-page">
+<a class="skip-link" href="#mute-content">跳到个人隐藏规则</a>
+<main class="rd-wrap">
+  <nav th:replace="~{reader/navigation :: bar('mutes')}"></nav>
+  <section id="mute-content" tabindex="-1" class="mute-settings">
+    <h1 class="rd-title">个人隐藏规则</h1>
+    <p>仅影响你的速览和每日简报。隐藏的文章保留原有的已读和收藏状态，仍能通过搜索找到。</p>
+    <p th:if="${page.error != null}" role="alert" class="form-msg err" th:text="${page.error}"></p>
+    <th:block th:if="${page.available}">
+      <form method="post" action="/reader/mutes" class="mute-add">
+        <label>订阅来源
+          <select name="source" class="ui-control" aria-describedby="mute-help">
+            <option value="">全部来源</option>
+            <option th:each="source : ${page.sources}" th:value="${source}"
+                    th:text="${page.label(source, sourceLabels)}"></option>
+          </select>
+        </label>
+        <label>标题包含
+          <input type="text" class="ui-control" name="term" placeholder="例如：限时优惠"
+                 maxlength="160" aria-describedby="mute-help">
+        </label>
+        <button type="submit" name="action" value="add" class="btn">添加规则</button>
+        <small id="mute-help">关键词按原文匹配，英文字母忽略大小写，最多 80 字。选定来源并留空关键词，可隐藏整个来源。</small>
+      </form>
+      <h2>生效中 <span th:text="|${page.rules.size()} / ${page.limit()}|"></span></h2>
+      <p th:if="${page.rules.isEmpty()}">还没有隐藏任何文章。添加规则后，移除即可恢复显示。</p>
+      <ul class="mute-rules">
+        <li th:each="rule : ${page.rules}">
+          <div>
+            <strong th:text="${rule.term.isEmpty() ? '隐藏整个来源' : '标题包含「' + rule.term + '」'}"></strong>
+            <span th:text="${page.label(rule.source, sourceLabels)}"></span>
+          </div>
+          <form method="post" action="/reader/mutes">
+            <input type="hidden" name="term" th:value="${rule.term}">
+            <input type="hidden" name="source" th:value="${rule.source}">
+            <button type="submit" name="action" value="remove" class="btn"
+                    th:attr="aria-label=|移除规则 ${page.label(rule.source, sourceLabels)} ${rule.term}|">移除</button>
+          </form>
+        </li>
+      </ul>
+    </th:block>
+    <a href="/reader" class="reader-empty-action">返回速览</a>
+    <a href="/reader/briefing" class="reader-empty-action">查看每日简报</a>
+  </section>
+</main>
+</body>
+</html>

@@ -37,3 +37,7 @@
     </a>
   </div>
 </nav>
+
+<a th:fragment="muteLink" class="mute-link" href="/reader/mutes"
+   th:text="${muteCount < 0 ? '隐藏规则暂时不可用，当前未过滤' :
+       (muteCount > 0 ? '个人隐藏规则 · ' + muteCount + ' 条生效中' : '设置个人隐藏规则')}"></a>

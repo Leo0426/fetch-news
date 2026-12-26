@@ -60,6 +60,7 @@ public class FeedStore implements Closeable {
     private final PickStore picks = new PickStore(this);
     private final UserContentStore userContent = new UserContentStore(this);
     private final AccountStore accounts = new AccountStore(this);
+    private final ReaderMutes mutes = new ReaderMutes(this);
     private final ReadingState reading = new ReadingState(this);
     private final FeedSchema schema = new FeedSchema(this);
     private final ItemQueries items = new ItemQueries(this);
@@ -79,6 +80,10 @@ public class FeedStore implements Closeable {
 
     public UserContentStore userContent() {
         return userContent;
+    }
+
+    public ReaderMutes mutes() {
+        return mutes;
     }
 
     /** Each reader's bookmarks and read state; shares this store's connection and lock. */
