@@ -322,3 +322,13 @@
   .digest-view-switch span { position: absolute; clip-path: inset(50%); overflow: hidden; width: 1px; height: 1px; }
   .rd-section-name { font-size: 19px; }
 }
+.digest-library {
+  display: inline-flex;
+  gap: 6px;
+  min-height: 44px;
+  align-items: center;
+  color: var(--accent-dk);
+  font-size: 13px;
+  font-weight: 600;
+}
+.digest-library:hover { text-decoration: underline; }

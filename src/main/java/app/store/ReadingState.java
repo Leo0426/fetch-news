@@ -258,6 +258,23 @@ public final class ReadingState {
         }
     }
 
+    /** Mark only articles that were rendered, even if newer matches arrived after the page loaded. */
+    public void markPageRead(long userId, List<Long> ids) throws SQLException {
+        if (ids.isEmpty()) return;
+        synchronized (store) {
+            String values = String.join(",", Collections.nCopies(ids.size(), "?"));
+            try (PreparedStatement ps = store.conn.prepareStatement("""
+                    INSERT OR IGNORE INTO read_items (user_id, item_link, read_at)
+                    SELECT ?, item_link, ? FROM feed_items WHERE id IN (%s)
+                    """.formatted(values))) {
+                ps.setLong(1, userId);
+                ps.setString(2, Instant.now().toString());
+                for (int i = 0; i < ids.size(); i++) ps.setLong(i + 3, ids.get(i));
+                ps.executeUpdate();
+            }
+        }
+    }
+
     /** Forgets personal reading data when the account is deleted. */
     void deleteAll(long userId) throws SQLException {
         synchronized (store) {

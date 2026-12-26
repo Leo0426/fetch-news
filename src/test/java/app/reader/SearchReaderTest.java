@@ -15,6 +15,7 @@ import app.store.FeedStore;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 import org.jsoup.Jsoup;
 import org.junit.jupiter.api.AfterEach;
@@ -119,6 +120,6 @@ class SearchReaderTest {
     }
 
     private ResponseEntity<String> search(FeedStore feedStore, String query) {
-        return new ReaderSearchResource(feedStore, renderer).search(query, "");
+        return new ReaderSearchResource(feedStore, renderer).search(Map.of("q", query));
     }
 }

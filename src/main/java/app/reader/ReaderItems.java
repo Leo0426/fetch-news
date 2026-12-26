@@ -46,6 +46,12 @@ public final class ReaderItems {
         return new Page(items, picks);
     }
 
+    // Search already joined the summary and creates its own highlighted excerpt.
+    static ReaderItem searchCard(StoredItem item, String summary) {
+        return new ReaderItem(item.routePath(), item.title(), item.link(), item.pubDate(), item.firstSeenAt(),
+                summary, null, item.image(), null);
+    }
+
     /** Cards without AI data or excerpts, for when the enrichment queries fail. */
     public static Page bare(List<StoredItem> stored) {
         return new Page(readable(stored).stream()
