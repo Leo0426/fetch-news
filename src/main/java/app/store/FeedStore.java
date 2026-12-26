@@ -16,6 +16,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -327,6 +328,10 @@ public class FeedStore implements Closeable {
     /** Column list read by {@link #readStoredItem}, optionally qualified with a table alias such as {@code "fi."}. */
     static String itemColumns(String alias) {
         return String.join(", ", ITEM_COLUMNS.stream().map(column -> alias + column).toList());
+    }
+
+    static String placeholders(int size) {
+        return String.join(",", Collections.nCopies(size, "?"));
     }
 
     static String selectItems(String fromClause) {

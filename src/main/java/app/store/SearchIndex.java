@@ -6,7 +6,6 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -174,7 +173,7 @@ public final class SearchIndex {
 
     void refreshSearchIndex(Set<String> links) throws SQLException {
         if (links.isEmpty()) return;
-        String placeholders = String.join(",", Collections.nCopies(links.size(), "?"));
+        String placeholders = FeedStore.placeholders(links.size());
         // contentless_delete=1 supports replacing all indexed columns in a single statement.
         try (PreparedStatement insert = store.conn.prepareStatement("""
                 INSERT OR REPLACE INTO feed_search_fts(rowid, title, description, summary)

@@ -6,7 +6,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -39,7 +38,7 @@ final class FeedItemWriter {
     private BatchChanges compareItems(Map<String, FeedItem> batch) throws SQLException {
         Set<String> changed = new LinkedHashSet<>(batch.keySet());
         int existing = 0;
-        String placeholders = String.join(",", Collections.nCopies(batch.size(), "?"));
+        String placeholders = FeedStore.placeholders(batch.size());
         try (PreparedStatement ps = store.conn.prepareStatement("""
                 SELECT item_link, title, description FROM feed_items WHERE item_link IN (%s)
                 """.formatted(placeholders))) {
