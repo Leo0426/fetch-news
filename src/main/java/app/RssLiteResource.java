@@ -4,6 +4,7 @@ import app.core.CacheService;
 import app.core.Feed;
 import app.core.FeedItem;
 import app.core.FeedRenderer;
+import app.core.JsonFeedRenderer;
 import app.core.JsonRenderer;
 import app.core.RouteConfig;
 import app.core.RouteContext;
@@ -61,7 +62,8 @@ public class RssLiteResource {
         this.feedStore = feedStore;
         RssRenderer rss = new RssRenderer();
         JsonRenderer json = new JsonRenderer(objectMapper);
-        this.renderers = Map.of(rss.format(), rss, json.format(), json);
+        JsonFeedRenderer jsonFeed = new JsonFeedRenderer(objectMapper);
+        this.renderers = Map.of(rss.format(), rss, json.format(), json, jsonFeed.format(), jsonFeed);
     }
 
     /** Convenience constructor for unit tests; disables persistence. */
@@ -81,7 +83,7 @@ public class RssLiteResource {
      * Resolves a route, applies common parameters, and returns the requested feed format.
      *
      * @param routePath path captured from the root resource
-     * @param format optional output format, either {@code rss} or {@code json}
+     * @param format optional output format, {@code rss}, {@code json} or {@code jsonfeed}
      * @param limit optional maximum number of items to include
      * @return rendered feed response or structured error response
      */

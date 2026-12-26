@@ -59,6 +59,10 @@
 node --test src/test/js/*.test.cjs
 ```
 
+## 订阅输出
+
+默认返回 RSS 2.0。需要 [JSON Feed 1.1](https://www.jsonfeed.org/version/1.1/) 时，给来源路径加上 `?format=jsonfeed`，例如 `/solidot/news?format=jsonfeed&limit=20`。已有查询参数时用 `&format=jsonfeed`。原 `?format=json` 调试接口保留原有字段。个人订阅密钥只供自己的客户端使用。
+
 ## 信息源
 
 完整目录、介绍和推荐更新频率都在后台「订阅来源」页。下面按主题列出代表来源：
