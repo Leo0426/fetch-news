@@ -2,7 +2,6 @@ package app.store;
 
 import app.core.Feed;
 import app.core.FeedItem;
-import app.support.CoverImages;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.Closeable;
@@ -17,9 +16,7 @@ import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -304,36 +301,14 @@ public class FeedStore implements Closeable {
         return valid.size() - existing;
     }
 
-    /**
-     * Gives stored items without a cover the first image or video poster of their description, the
-     * same fallback fetches apply to new items. Returns how many items gained a cover.
-     */
+    /** Resumes startup cover extraction after the last committed page. */
+    public synchronized int backfillNewCoverImages() throws SQLException {
+        return new CoverBackfill(this).run(false);
+    }
+
+    /** Explicitly rescans all descriptions for missing covers, regardless of startup progress. */
     public synchronized int backfillCoverImages() throws SQLException {
-        Map<String, String> covers = new LinkedHashMap<>();
-        try (PreparedStatement ps = conn.prepareStatement("""
-                SELECT item_link, description FROM feed_items
-                WHERE (image IS NULL OR trim(image) = '')
-                  AND (description LIKE '%<img%' OR description LIKE '%<picture%' OR description LIKE '%poster%')
-                """);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                String cover = CoverImages.firstInHtml(rs.getString("description"), rs.getString("item_link"));
-                if (cover != null) covers.put(rs.getString("item_link"), cover);
-            }
-        }
-        if (covers.isEmpty()) return 0;
-        return inTransaction(() -> {
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "UPDATE feed_items SET image = ? WHERE item_link = ? AND (image IS NULL OR trim(image) = '')")) {
-                for (var cover : covers.entrySet()) {
-                    ps.setString(1, cover.getValue());
-                    ps.setString(2, cover.getKey());
-                    ps.addBatch();
-                }
-                ps.executeBatch();
-            }
-            return covers.size();
-        });
+        return new CoverBackfill(this).run(true);
     }
 
     /**
