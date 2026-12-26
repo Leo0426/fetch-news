@@ -14,7 +14,7 @@
 
 | 用户任务 | 同类产品如何处理 | fetch-news 基线与建议 |
 | --- | --- | --- |
-| 迁移订阅 | [FreshRSS][fresh-opml] 和 [Miniflux][mini] 都支持 OPML 导入、导出。[NewsBlur][blur-import] 还保留嵌套目录并合并重复站点。 | **部分具备。** [账户导出][account]提供本实例的订阅链接。[后台][subscribe]只支持单条新增。优先补管理员批量预览、去重与确认导入。 |
+| 迁移订阅 | [FreshRSS][fresh-opml] 和 [Miniflux][mini] 都支持 OPML 导入、导出。[NewsBlur][blur-import] 还保留嵌套目录，跳过已经订阅的站点。 | **部分具备。** [账户导出][account]提供本实例的订阅链接。[后台][subscribe]只支持单条新增。优先补管理员批量预览、去重与确认导入。 |
 | 只知道网站首页时添加订阅 | [FreshRSS][fresh-add] 能发现网页标准声明的源，[Miniflux][mini] 支持从网站地址查找源。 | **缺少自动发现。** 有[内置目录][readme]和[手填 RSS / Atom 地址][service]，通用路由将响应交给 [XML 解析器][parser]。可单独增加候选地址选择，保留手动入口。 |
 | 按来源清理未读 | [FreshRSS][fresh-view] 显示来源及分类的未读数，可按源标为已读。[状态过滤器][fresh-filter]支持组合已读状态与收藏。 | **部分具备。** [速览][filter]有已读、未读和收藏切换。[本页全部已读][index]明确包含筛选隐藏项。建议提供独立的跨日期未读入口，明确区分本页与整个来源。 |
 | 翻看历史文章 | [NewsBlur][blur-search] 可在单个源、文件夹、收藏或全部内容中检索。[FreshRSS][fresh-filter] 支持按首次发现日期过滤。 | **部分具备。** [每日简报][reader]可按日期查看，[管理后台][admin-items]能按源翻页。普通读者的[历史搜索][search]要求关键词，只展示前 100 个匹配。建议支持无关键词浏览、按源筛选及稳定翻页。 |
@@ -57,26 +57,69 @@
   增加个人归档、自动清理历史或公开分享收藏均应另行决定，避免改变现有[个人阅读状态][state]的含义。
 - [项目现有的 AI 摘要、必知与精选][readme]均可选。建议让迁移、未读浏览与个人筛选在关闭 AI 时完整可用。
 
-[account]: ../src/main/java/app/auth/AuthResource.java
-[admin-items]: ../src/main/java/app/admin/AdminItemsResource.java
-[auth]: ../src/main/java/app/auth/AuthFilter.java
-[bookmarks]: ../src/main/resources/templates/reader/bookmarks.html
-[briefing]: ../src/main/java/app/reader/BriefingSection.java
-[cards]: ../src/main/java/app/reader/ReaderItems.java
-[filter]: ../src/main/resources/static/reader.js
-[hot]: ../src/main/java/app/reader/HotResource.java
-[index]: ../src/main/resources/templates/reader/index.html
-[json]: ../src/main/java/app/core/JsonRenderer.java
-[keys]: ../src/main/resources/static/reader-page.js
-[nav]: ../src/main/java/app/reader/ArticleNavigation.java
-[parser]: ../src/main/java/app/support/FeedParser.java
-[queries]: ../src/main/java/app/store/ItemQueries.java
-[reader]: ../src/main/java/app/reader/ReaderResource.java
-[readme]: ../README.md
-[search]: ../src/main/java/app/reader/ReaderSearchResource.java
-[service]: ../src/main/java/app/subscriptions/SubscriptionService.java
-[state]: ../src/main/java/app/store/ReadingState.java
-[subscribe]: ../src/main/java/app/admin/SubscriptionResource.java
+## 本轮实现与验收
+
+以下操作对应各实现分支。合并后可关闭 AI，使用管理员和两个普通账户分别验收。
+同一篇文章由两个账户打开时，应能各自决定是否收藏、标为已读或隐藏。
+
+| 用户任务 | 如何验证 | 改动 |
+| --- | --- | --- |
+| 迁移订阅 | 在「订阅来源 → 导入 OPML」上传带嵌套目录和重复项的文件。先取消，确认没有新配置。再勾选有效项并指定分类，确认后检查新增来源均已暂停。 | [PR #21](https://github.com/Leo0426/fetch-news/pull/21) |
+| 发现订阅 | 在「添加 RSS 订阅」输入有多个订阅声明的网页。查找后选择候选，检查表单回填。网页没有声明时仍能手填。 | [PR #29](https://github.com/Leo0426/fetch-news/pull/29) |
+| 按来源清理未读 | 选择单个来源和「未读」，清空其他条件。超过一页时先预览，再取消或确认。核对跨页篇数，隐藏项和打开列表后到达的文章应保持未读。 | [PR #23](https://github.com/Leo0426/fetch-news/pull/23)、[PR #42](https://github.com/Leo0426/fetch-news/pull/42) |
+| 翻看历史文章 | 在「搜索」留空关键词点「查看」。用「全部未读」找出七天前和第 501 篇以后的文章，按首次收录日期筛选。翻到第二页查看详情并返回，检查筛选和位置。 | [PR #23](https://github.com/Leo0426/fetch-news/pull/23)、[PR #35](https://github.com/Leo0426/fetch-news/pull/35) |
+| 重开查询 | 在「我的筛选」保存来源、日期、收藏状态和排序。新增符合条件的文章后重开，从第一页看到当前结果。「关注此搜索」只保存关键词。 | [PR #36](https://github.com/Leo0426/fetch-news/pull/36) |
+| 整理收藏 | 给普通文章及没有本地正文的热点收藏打标签。组合标签和未读条件翻页，编辑或清空标签，确认收藏时间不变。 | [PR #25](https://github.com/Leo0426/fetch-news/pull/25)、[PR #38](https://github.com/Leo0426/fetch-news/pull/38) |
+| 过滤噪声 | 在「个人隐藏规则」按标题、来源或两者组合隐藏。速览、简报不再显示，历史和收藏仍可找到，移除规则后恢复。 | [PR #27](https://github.com/Leo0426/fetch-news/pull/27) |
+| 键盘连续阅读 | 用 `j` / `k` 选文章，`i` 站内阅读，返回后按 `/` 聚焦搜索框，用 `?` 查看帮助。输入文字时不会触发阅读快捷键。 | [PR #23](https://github.com/Leo0426/fetch-news/pull/23) |
+| 交换订阅内容 | 添加 JSON Feed 1.0 / 1.1，检查有实际文章网址的条目。对同一路由分别请求默认 RSS、旧版 `?format=json` 和标准 `?format=jsonfeed`。 | [PR #31](https://github.com/Leo0426/fetch-news/pull/31)、[PR #32](https://github.com/Leo0426/fetch-news/pull/32)、[PR #40](https://github.com/Leo0426/fetch-news/pull/40) |
+
+### 数据量增加后的取舍
+
+- [历史查询对照](https://github.com/Leo0426/fetch-news/pull/23#issuecomment-8088142784)使用 5 万篇文章、70 个来源和 4 万条已读记录。
+  相较具有相同功能的早期查询，增加两个索引后，未读首页的 101 条查询中位数从 66.75 ms 降到 1.81 ms，
+  来源未读统计从 66.09 ms 降到 23.38 ms。SQLite 已用页从 77.4 MiB 增到 79.9 MiB，约多占 2.5 MiB。
+- [按页读取个人状态](https://github.com/Leo0426/fetch-news/pull/35#issuecomment-8088143439)只核对本页的 500 个链接。
+  在 4 万条已读和 1 万条收藏下，两项中位数分别从 16.77 ms 降到 0.68 ms、从 5.01 ms 降到 0.70 ms。
+  这项改动没有新增索引或表。
+- [收藏页配对复测](https://github.com/Leo0426/fetch-news/pull/38#issuecomment-8088575847)在本机交替访问分页前和整合后的版本。
+  5,000 条收藏首屏只渲染 100 条，未压缩响应从 13,257,842 字节降到 286,864 字节，减少 97.8%。
+  这是单次响应的节省，数据库仍保留全部收藏。
+
+这些测量使用本机合成数据。前两项计查询与结果处理，收藏页计完整回环 HTTP 响应。
+实际耗时随负载、正文长度和硬件而变，尚未用生产数据或 NAS 测量。
+
+### 审阅顺序与使用边界
+
+1. 先审已有的 [PR #16](https://github.com/Leo0426/fetch-news/pull/16) 及本轮的 [PR #21](https://github.com/Leo0426/fetch-news/pull/21)、[PR #23](https://github.com/Leo0426/fetch-news/pull/23)、[PR #25](https://github.com/Leo0426/fetch-news/pull/25)、[PR #27](https://github.com/Leo0426/fetch-news/pull/27)、[PR #31](https://github.com/Leo0426/fetch-news/pull/31)、[PR #32](https://github.com/Leo0426/fetch-news/pull/32)、[PR #35](https://github.com/Leo0426/fetch-news/pull/35)。建议在 [PR #31](https://github.com/Leo0426/fetch-news/pull/31) 后审 [PR #29](https://github.com/Leo0426/fetch-news/pull/29)，以便发现的 JSON Feed 可直接解析。
+2. [PR #36](https://github.com/Leo0426/fetch-news/pull/36) 基于 [PR #23](https://github.com/Leo0426/fetch-news/pull/23)。[PR #38](https://github.com/Leo0426/fetch-news/pull/38) 依赖 [PR #25](https://github.com/Leo0426/fetch-news/pull/25) 与 [PR #35](https://github.com/Leo0426/fetch-news/pull/35)。[PR #40](https://github.com/Leo0426/fetch-news/pull/40) 统一 [PR #16](https://github.com/Leo0426/fetch-news/pull/16)、[PR #21](https://github.com/Leo0426/fetch-news/pull/21)、[PR #29](https://github.com/Leo0426/fetch-news/pull/29)、[PR #31](https://github.com/Leo0426/fetch-news/pull/31)、[PR #32](https://github.com/Leo0426/fetch-news/pull/32) 的链接处理。
+   [PR #42](https://github.com/Leo0426/fetch-news/pull/42) 包含 [PR #23](https://github.com/Leo0426/fetch-news/pull/23)、[PR #27](https://github.com/Leo0426/fetch-news/pull/27) 和 [PR #36](https://github.com/Leo0426/fetch-news/pull/36) 的改动。先合入这些依赖，最后更新使用文档。
+3. [跨页操作](https://github.com/Leo0426/fetch-news/pull/42)只接受当前账户五分钟内的一次性确认。文章集合变化会要求重新预览，成功后没有批量撤销。
+   只想处理当前页时，使用「本页全部标为已读」。历史页保留被隐藏的文章，操作前请核对列表。
+4. [网页发现](https://github.com/Leo0426/fetch-news/pull/29)逐跳检查地址，连接时未固定 DNS 解析结果。[链接检查](https://github.com/Leo0426/fetch-news/pull/40)覆盖结构化 URL 中可识别的凭据字段，
+   不扫描任意正文和 HTML。导入前仍应剔除私人订阅链接。
+5. 本轮保留[个人隐藏](https://github.com/Leo0426/fetch-news/pull/27)的可逆性。自动删除共享历史、归档、公开分享和按规则自动修改阅读状态不在本次实现范围。
+
+[account]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/java/app/auth/AuthResource.java
+[admin-items]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/java/app/admin/AdminItemsResource.java
+[auth]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/java/app/auth/AuthFilter.java
+[bookmarks]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/resources/templates/reader/bookmarks.html
+[briefing]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/java/app/reader/BriefingSection.java
+[cards]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/java/app/reader/ReaderItems.java
+[filter]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/resources/static/reader.js
+[hot]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/java/app/reader/HotResource.java
+[index]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/resources/templates/reader/index.html
+[json]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/java/app/core/JsonRenderer.java
+[keys]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/resources/static/reader-page.js
+[nav]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/java/app/reader/ArticleNavigation.java
+[parser]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/java/app/support/FeedParser.java
+[queries]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/java/app/store/ItemQueries.java
+[reader]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/java/app/reader/ReaderResource.java
+[readme]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/README.md
+[search]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/java/app/reader/ReaderSearchResource.java
+[service]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/java/app/subscriptions/SubscriptionService.java
+[state]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/java/app/store/ReadingState.java
+[subscribe]: https://github.com/Leo0426/fetch-news/blob/e9c0722f69f28bb75ee7915507a702bc460b3ac7/src/main/java/app/admin/SubscriptionResource.java
 [blur-import]: https://www.newsblur.com/features/import
 [blur-search]: https://www.newsblur.com/features/search
 [blur-tags]: https://www.newsblur.com/features/saved-stories
