@@ -141,7 +141,6 @@ public class FeedStore implements Closeable {
         }
         inTransaction(() -> {
             schema().initializeSchema();
-            schema().initializeSourceSchema();
             return null;
         });
     }
