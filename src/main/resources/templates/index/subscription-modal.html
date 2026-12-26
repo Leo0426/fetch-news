@@ -28,8 +28,8 @@
     </div>
     <div class="field">
       <label class="field-label" for="subscription-feed-url">RSS / Atom 地址</label>
-      <input class="ui-control" id="subscription-feed-url" x-ref="sourceUrl" name="feedUrl" type="url" th:value="${feedUrl}"
-             placeholder="https://example.com/feed.xml" maxlength="2048" required autocomplete="off"
+      <input class="ui-control" id="subscription-feed-url" name="feedUrl" type="url" th:value="${feedUrl}"
+             x-ref="sourceUrl" placeholder="https://example.com/feed.xml" maxlength="2048" required autocomplete="off"
              spellcheck="false" aria-describedby="subscription-feed-hint">
       <span class="field-hint" id="subscription-feed-hint">粘贴以 http:// 或 https:// 开头的订阅地址。</span>
     </div>
