@@ -60,7 +60,15 @@ public record LibraryRequest(LibraryFilter filter, String sort, int number, bool
     }
 
     public String url(String query, int page, long through) {
-        StringBuilder url = new StringBuilder("/reader/search?state=").append(state());
+        return "/reader/search?" + parameters(query, page, through);
+    }
+
+    String criteria(String query) {
+        return parameters(query, 1, 0);
+    }
+
+    private String parameters(String query, int page, long through) {
+        StringBuilder url = new StringBuilder("state=").append(state());
         if (!query.isBlank()) url.append("&q=").append(encode(query));
         if (!filter.source().isEmpty()) url.append("&source=").append(encode(filter.source()));
         if (filter.saved()) url.append("&saved=1");
