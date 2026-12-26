@@ -54,7 +54,7 @@ class BookmarkReadStateTest {
         store.reading().saveBookmark(UserAccount.OWNER_ID, unread, "Unread article", "/saved");
         store.reading().markRead(UserAccount.OWNER_ID, read);
 
-        Document page = Jsoup.parse(resource.bookmarks());
+        Document page = Jsoup.parse(resource.bookmarks("all", ""));
         var cards = page.select(".bm-card[data-link]");
         assertEquals(2, cards.size());
         var readCard = cards.stream().filter(card -> card.attr("data-link").equals(read)).findFirst().orElseThrow();
@@ -83,7 +83,7 @@ class BookmarkReadStateTest {
 
         assertTrue(store.reading().isRead(UserAccount.OWNER_ID, link));
         assertEquals(originalBookmarks, store.reading().loadBookmarks(UserAccount.OWNER_ID));
-        Document page = Jsoup.parse(resource.bookmarks());
+        Document page = Jsoup.parse(resource.bookmarks("all", ""));
         assertEquals("true", page.select(".bm-card").attr("data-read"));
         assertEquals("已读", page.select("[data-bookmark-read-state]").text());
         assertEquals(200, resource.removeBookmark(link).getStatusCode().value());
@@ -104,7 +104,7 @@ class BookmarkReadStateTest {
         assertEquals(500, resource.markAllRead(List.of(link)).getStatusCode().value());
 
         assertFalse(store.reading().isRead(UserAccount.OWNER_ID, link));
-        Document page = Jsoup.parse(resource.bookmarks());
+        Document page = Jsoup.parse(resource.bookmarks("all", ""));
         assertEquals("false", page.select(".bm-card").attr("data-read"));
         assertEquals("未读", page.select("[data-bookmark-read-state]").text());
         assertNotNull(page.selectFirst("[data-bookmark-read-error][hidden] [data-bookmark-read-retry]"));
@@ -121,7 +121,7 @@ class BookmarkReadStateTest {
             statement.execute("DROP TABLE read_items");
         }
 
-        Document page = Jsoup.parse(resource.bookmarks());
+        Document page = Jsoup.parse(resource.bookmarks("all", ""));
 
         assertEquals("unknown", page.select(".bm-card").attr("data-read"));
         assertEquals("状态待确认", page.select("[data-bookmark-read-state]").text());

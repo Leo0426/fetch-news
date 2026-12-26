@@ -110,10 +110,14 @@ public final class FeedSchema {
             PickStore.createSchema(s);
             AccountStore.createSchema(s);
             ReadingState.createSchema(s);
-            // Prune read state for items no longer in the feed store (keeps table small)
+            // A reader may still have a bookmark for a trending story with no local article.
             s.execute("""
                     DELETE FROM read_items
-                    WHERE item_link NOT IN (SELECT item_link FROM feed_items)""");
+                    WHERE item_link NOT IN (SELECT item_link FROM feed_items)
+                      AND NOT EXISTS (
+                          SELECT 1 FROM bookmarks b
+                          WHERE b.user_id = read_items.user_id AND b.item_link = read_items.item_link
+                      )""");
         }
         store.searchIndex().initializeSearchIndex(migratedItems);
     }
