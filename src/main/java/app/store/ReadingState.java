@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Each reader's bookmarks, read marks and followed search topics.
@@ -236,6 +237,36 @@ public final class ReadingState {
                 }
             }
             return result;
+        });
+    }
+
+    public List<String> readLinksOnPage(long userId, Set<String> links) throws SQLException {
+        return linksOnPage(userId, links, "read_items");
+    }
+
+    public List<String> bookmarkLinksOnPage(long userId, Set<String> links) throws SQLException {
+        return linksOnPage(userId, links, "bookmarks");
+    }
+
+    private List<String> linksOnPage(long userId, Set<String> links, String table) throws SQLException {
+        if (links.isEmpty()) return List.of();
+        var page = List.copyOf(links);
+        return store.read(conn -> {
+            var result = new ArrayList<String>();
+            for (int start = 0; start < page.size(); start += 500) {
+                var batch = page.subList(start, Math.min(page.size(), start + 500));
+                String placeholders = String.join(",", Collections.nCopies(batch.size(), "?"));
+                String sql = "SELECT item_link FROM " + table + " WHERE user_id = ? AND item_link IN ("
+                        + placeholders + ")";
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setLong(1, userId);
+                    for (int i = 0; i < batch.size(); i++) ps.setString(i + 2, batch.get(i));
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) result.add(rs.getString(1));
+                    }
+                }
+            }
+            return List.copyOf(result);
         });
     }
 
