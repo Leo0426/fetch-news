@@ -94,9 +94,9 @@ public class ReaderResource {
         List<String> readLinks = List.of();
         if (feedStore != null) {
             Set<String> pageLinks = cards.items().stream().map(ReaderItem::link).collect(Collectors.toSet());
-            try { bookmarkedLinks = onPage(feedStore.reading().loadBookmarkLinks(CurrentUser.id()), pageLinks); }
+            try { bookmarkedLinks = feedStore.reading().bookmarkLinksOnPage(CurrentUser.id(), pageLinks); }
             catch (Exception e) { log.warn("failed to load bookmark links: {}", e.getMessage()); }
-            try { readLinks = onPage(feedStore.reading().loadReadLinks(CurrentUser.id()), pageLinks); }
+            try { readLinks = feedStore.reading().readLinksOnPage(CurrentUser.id(), pageLinks); }
             catch (Exception e) { log.warn("failed to load read links: {}", e.getMessage()); }
         }
         return templates.readerPage(groups, date, stored.size(), safeHours, aiEnabled, bookmarkedLinks, readLinks, picks);
