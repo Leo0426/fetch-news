@@ -284,6 +284,7 @@ class AuthIntegrationTest {
         String member = createAccount("json-" + shortId(), "MEMBER");
         String key = accountFor(member).feedKey();
         String path = "/json-feed-" + shortId();
+        String article = "测试正文".repeat(400);
         var requests = new AtomicInteger();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
@@ -295,10 +296,10 @@ class AuthIntegrationTest {
                 }
                 byte[] xml = """
                         <rss version="2.0"><channel><title>新闻</title><link>https://news.test</link>
-                        <item><title>一</title><link>https://news.test%s/a</link></item>
+                        <item><title>一</title><link>https://news.test%s/a</link><description>%s</description></item>
                         <item><title>二</title><link>https://news.test%s/b</link></item>
                         </channel></rss>
-                        """.formatted(path, path).getBytes(StandardCharsets.UTF_8);
+                        """.formatted(path, article, path).getBytes(StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(200, xml.length);
                 exchange.getResponseBody().write(xml);
             }
@@ -310,13 +311,16 @@ class AuthIntegrationTest {
             given().queryParam("format", "jsonfeed").get(path).then().statusCode(401);
             assertEquals(0, requests.get());
             var response = given().queryParam("key", key).queryParam("format", "jsonfeed").queryParam("limit", 1)
+                    .header("Accept-Encoding", "gzip")
                     .get(path).then().statusCode(200).contentType(containsString("application/feed+json"))
+                    .header("Content-Encoding", "gzip")
                     .header("Cache-Control", containsString("private")).extract().asString();
             assertFalse(response.contains(key));
             var result = JsonPath.from(response);
             assertEquals("新闻", result.getString("title"));
             assertEquals(1, result.getList("items").size());
             assertEquals("https://news.test" + path + "/a", result.getString("items[0].id"));
+            assertEquals(article, result.getString("items[0].content_html"));
             given().queryParam("key", key).queryParam("format", "json").get(path).then()
                     .statusCode(200).body("items.size()", equalTo(2)).body(not(containsString("home_page_url")));
             given().queryParam("key", key).get(path).then().statusCode(200).contentType(containsString("rss+xml"));
