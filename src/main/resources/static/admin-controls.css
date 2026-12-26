@@ -325,6 +325,33 @@ a.act { font-family: var(--font-ui); font-size: 12px; font-weight: 900; }
 .modal-x:hover { border-color: var(--accent); color: var(--accent); }
 .modal-body { display: grid; gap: 14px; padding: 18px 22px 22px; }
 
+.subscription-add { grid-template-columns: minmax(0, 1fr); }
+.subscription-add form { min-width: 0; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.site-lookup-row { display: flex; gap: 8px; }
+.site-lookup-row input { flex: 1; min-width: 0; }
+.site-lookup-row .btn { min-height: 44px; }
+.site-lookup:not(.htmx-request) .htmx-indicator, #feed-candidates:empty { display: none; }
+#feed-candidates { min-width: 0; max-height: 224px; overflow-y: auto; }
+.feed-candidate {
+  display: grid;
+  width: 100%;
+  padding: 10px 12px;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper-soft);
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.feed-candidate:hover, .feed-candidate:focus-visible { border-color: var(--accent); }
+.feed-candidate small { font-size: 12px; color: var(--ink-soft); }
+.feed-candidate em { color: var(--accent-dk); font-style: normal; padding-right: 6px; }
+
 .field { display: grid; gap: 6px; }
 .field > span:first-child:not(.field-hint),
 label.field-label {

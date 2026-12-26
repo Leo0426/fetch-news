@@ -376,9 +376,11 @@
   });
 
   document.addEventListener('htmx:beforeSwap', event => {
-    if (event.detail.requestConfig?.elt?.matches('form[data-subscription-create]')
-        && [422, 503].includes(event.detail.xhr.status)
-        && event.detail.target?.id === 'modal-inner') {
+    const form = event.detail.requestConfig?.elt;
+    const targetId = event.detail.target?.id;
+    const subscriptionForm = form?.matches('form[data-subscription-create]') && targetId === 'modal-inner';
+    const discoveryForm = form?.matches('form.site-lookup') && targetId === 'feed-candidates';
+    if ((subscriptionForm || discoveryForm) && [422, 503].includes(event.detail.xhr.status)) {
       event.detail.shouldSwap = true;
       event.detail.isError = false;
     }

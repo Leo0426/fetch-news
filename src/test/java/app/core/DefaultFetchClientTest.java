@@ -222,6 +222,21 @@ class DefaultFetchClientTest {
         }
     }
 
+    @Test
+    void fetchOnceLeavesRedirectValidationToTheCaller() throws Exception {
+        AtomicInteger requests = new AtomicInteger();
+        try (TestServer source = new TestServer(exchange -> {
+            requests.incrementAndGet();
+            exchange.getResponseHeaders().set("Location", "/feed?next");
+            respond(exchange, 302, "redirect");
+        })) {
+            var response = client().fetchOnce(source.url());
+            assertEquals(302, response.statusCode());
+            assertEquals("/feed?next", response.header("Location"));
+            assertEquals(1, requests.get());
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void dropsExtraHeadersWhenRedirectChangesOrigin(boolean sameHost) throws Exception {

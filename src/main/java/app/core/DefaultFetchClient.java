@@ -74,6 +74,11 @@ public class DefaultFetchClient implements FetchClient {
     }
 
     @Override
+    public FetchResponse fetchOnce(String url) throws IOException, InterruptedException {
+        return send(URI.create(url), Map.of());
+    }
+
+    @Override
     public FetchResponse fetch(String url, Map<String, String> extraHeaders) throws IOException, InterruptedException {
         URI uri = URI.create(url);
         Map<String, String> headers = extraHeaders;
