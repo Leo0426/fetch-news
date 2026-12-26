@@ -36,30 +36,60 @@
     </div>
   </header>
 
+  <form class="bm-filters" method="get" action="/reader/bookmarks" aria-label="筛选收藏">
+    <label>阅读状态
+      <select name="state" class="ui-control">
+        <option value="all">全部收藏</option>
+        <option value="unread" th:selected="${page.filter.state == 'unread'}">未读</option>
+        <option value="read" th:selected="${page.filter.state == 'read'}">已读</option>
+      </select>
+    </label>
+    <label>我的标签
+      <select name="tag" class="ui-control">
+        <option value="">全部标签</option>
+        <option th:each="tag : ${page.tags}" th:value="${tag}" th:text="${tag}"
+                th:selected="${tag.equalsIgnoreCase(page.filter.tag)}"></option>
+      </select>
+    </label>
+    <button class="btn" type="submit">筛选</button>
+    <a th:if="${page.filter.active()}" href="/reader/bookmarks">清空筛选</a>
+  </form>
+  <p class="form-msg err" role="alert" th:if="${page.error != null}" th:text="${page.error}"></p>
+
   <section id="bookmark-content" tabindex="-1" aria-label="已收藏文章">
-  <div id="bookmark-empty" th:hidden="${not #lists.isEmpty(items)}" class="bm-empty">
+  <div id="bookmark-empty" th:hidden="${not #lists.isEmpty(items) or page.error != null}" class="bm-empty">
+    <div th:if="${page.filter.active()}">
+      <strong>当前筛选下没有收藏</strong>
+      <p>试试其他标签或阅读状态。</p>
+      <a href="/reader/bookmarks" class="reader-empty-action">查看全部收藏</a>
+    </div>
+    <th:block th:unless="${page.filter.active()}">
     <strong>值得留下的文章，会在这里等你</strong>
     <p>在速览或热点榜单中点击书签图标，即可随时回来继续阅读。</p>
     <div class="reader-source-empty-actions">
       <a href="/reader" class="reader-empty-action">去速览发现内容 →</a>
       <a th:if="${viewer == null or viewer.admin()}" href="/index#subscriptions" class="reader-empty-action">选择订阅来源</a>
     </div>
+    </th:block>
   </div>
 
   <div class="bm-grid" data-bookmark-grid th:hidden="${#lists.isEmpty(items)}">
     <div th:each="item, is : ${items}" class="bm-card reveal"
-         th:attr="data-link=${item.link()},data-read=${readStateAvailable ? (#lists.contains(readLinks, item.link()) ? 'true' : 'false') : 'unknown'}">
+         th:with="read=${page.readState(item.link())}" th:data-link="${item.link()}" th:data-read="${read}">
 
       <a class="bm-card-title"
          th:href="${item.link()}"
          th:text="${not #strings.isEmpty(item.title())} ? ${item.title()} : ${item.link()}"
          target="_blank" rel="noopener noreferrer">标题</a>
 
+      <div class="bm-tags" th:if="${!item.tags.values.isEmpty()}">
+        <a th:each="tag : ${item.tags.values}" th:href="${page.filter.url(tag)}" th:text="${tag}"></a>
+      </div>
       <div class="bm-card-meta">
         <span class="bm-src" th:text="${sourceLabels != null and sourceLabels[item.routePath()] != null ? sourceLabels[item.routePath()] : item.sourceLabel()}">来源</span>
         <span class="bm-date" th:text="${item.formattedAge()}">收藏时间</span>
         <span class="bm-date" data-bookmark-read-state role="status" aria-live="polite"
-              th:text="${readStateAvailable ? (#lists.contains(readLinks, item.link()) ? '已读' : '未读') : '状态待确认'}">未读</span>
+              th:text="${read == 'unknown' ? '状态待确认' : (read == 'true' ? '已读' : '未读')}">未读</span>
         <a th:if="${item.showReaderLink()}" class="reader-article-link" th:href="${'/reader/article?link=' + #uris.escapeQueryParam(item.link())}" th:data-article-title="${item.title()}" data-article-link>站内阅读</a>
         <form style="display:contents">
           <input type="hidden" name="link" th:value="${item.link()}">
@@ -75,6 +105,22 @@
           </button>
         </form>
       </div>
+      <details class="bm-edit">
+        <summary th:text="${item.tags.values.isEmpty() ? '添加标签' : '编辑标签'}"
+                 th:attr="aria-label=|编辑标签：${item.title()}|">编辑标签</summary>
+        <form action="/reader/bookmarks/tags" method="post">
+          <input type="hidden" name="link" th:value="${item.link()}">
+          <input type="hidden" name="state" th:value="${page.filter.state}">
+          <input type="hidden" name="tag" th:value="${page.filter.tag}">
+          <label>
+            <span class="sr-only">标签</span>
+            <input class="ui-control" name="tags" maxlength="1024" th:value="${item.tags.text()}"
+                   placeholder="待读，设计" th:attr="aria-describedby=|bm-help-${is.index}|">
+          </label>
+          <button type="submit" class="btn">保存</button>
+          <small th:id="|bm-help-${is.index}|">逗号分隔，最多 10 个标签，每个最多 24 字。留空保存可清除。</small>
+        </form>
+      </details>
       <div class="form-msg err" data-bookmark-read-error role="alert" hidden>
         <span>暂时无法确认已读状态。请重试，或进入站内阅读后标记。</span>
         <button class="btn" type="button" data-bookmark-read-retry>重试标记已读</button>

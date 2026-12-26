@@ -31,6 +31,7 @@ public final class ReadingState {
                     bookmarked_at TEXT NOT NULL,
                     PRIMARY KEY (user_id, item_link)
                 )""", "item_link, title, route_path, bookmarked_at");
+        FeedSchema.addColumnIfMissing(s, "bookmarks", "tags", "TEXT");
         migrateToPerUserTable(s, "read_items", """
                 CREATE TABLE read_items (
                     user_id   INTEGER NOT NULL,
@@ -120,6 +121,18 @@ public final class ReadingState {
         }
     }
 
+    public boolean replaceBookmarkTags(long userId, String link, BookmarkTags tags) throws SQLException {
+        synchronized (store) {
+            try (PreparedStatement ps = store.conn.prepareStatement(
+                    "UPDATE bookmarks SET tags = nullif(?, '') WHERE user_id = ? AND item_link = ?")) {
+                ps.setString(1, tags.text());
+                ps.setLong(2, userId);
+                ps.setString(3, link);
+                return ps.executeUpdate() == 1;
+            }
+        }
+    }
+
     public void removeBookmark(long userId, String link) throws SQLException {
         synchronized (store) {
             try (PreparedStatement ps = store.conn.prepareStatement(
@@ -159,12 +172,29 @@ public final class ReadingState {
         });
     }
 
+    public List<String> readBookmarkLinks(long userId) throws SQLException {
+        return store.read(conn -> {
+            var links = new ArrayList<String>();
+            try (PreparedStatement ps = conn.prepareStatement("""
+                    SELECT b.item_link FROM bookmarks b
+                    JOIN read_items r ON r.user_id = b.user_id AND r.item_link = b.item_link
+                    WHERE b.user_id = ?
+                    """)) {
+                ps.setLong(1, userId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) links.add(rs.getString(1));
+                }
+            }
+            return links;
+        });
+    }
+
     /** Returns full bookmark records newest first. */
     public List<BookmarkedItem> loadBookmarks(long userId) throws SQLException {
         return store.read(conn -> {
             List<BookmarkedItem> result = new ArrayList<>();
             try (PreparedStatement ps = conn.prepareStatement("""
-                    SELECT item_link, title, route_path, bookmarked_at,
+                    SELECT item_link, title, route_path, bookmarked_at, tags,
                            EXISTS (SELECT 1 FROM feed_items f WHERE f.item_link = bookmarks.item_link) AS local_article
                     FROM bookmarks WHERE user_id = ? ORDER BY bookmarked_at DESC
                     """)) {
@@ -176,7 +206,8 @@ public final class ReadingState {
                                 rs.getString("item_link"),
                                 rs.getString("title"),
                                 rs.getString("route_path"),
-                                ts != null ? Instant.parse(ts) : null, rs.getBoolean("local_article")));
+                                ts != null ? Instant.parse(ts) : null, rs.getBoolean("local_article"),
+                                BookmarkTags.parse(rs.getString("tags"))));
                     }
                 }
             }

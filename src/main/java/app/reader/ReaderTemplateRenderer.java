@@ -3,7 +3,6 @@ package app.reader;
 import app.AppRuntime;
 import app.auth.CurrentUser;
 import app.core.RouteConfig;
-import app.store.BookmarkedItem;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
@@ -108,18 +107,10 @@ public class ReaderTemplateRenderer {
         return engine.process("reader/briefing", ctx);
     }
 
-    /**
-     * Bookmarks page — lists all saved articles.
-     */
-    public String bookmarksPage(List<BookmarkedItem> items) {
-        return bookmarksPage(items, null);
-    }
-
-    public String bookmarksPage(List<BookmarkedItem> items, List<String> readLinks) {
+    public String bookmarksPage(BookmarkPage page) {
         Context ctx = readerContext();
-        ctx.setVariable("items", items);
-        ctx.setVariable("readLinks", readLinks == null ? List.of() : readLinks);
-        ctx.setVariable("readStateAvailable", readLinks != null);
+        ctx.setVariable("items", page.items());
+        ctx.setVariable("page", page);
         ctx.setVariable("sourceLabels", sourceLabels());
         return engine.process("reader/bookmarks", ctx);
     }

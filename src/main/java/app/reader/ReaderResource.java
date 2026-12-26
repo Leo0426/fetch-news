@@ -5,6 +5,7 @@ import app.ai.AiConfigStore;
 import app.ai.ArticleSummarizer;
 import app.ai.SummaryProgress;
 import app.auth.CurrentUser;
+import app.store.BookmarkTags;
 import app.store.BookmarkedItem;
 import app.store.FeedStore;
 import app.store.ItemPick;
@@ -12,6 +13,7 @@ import app.store.PickFeedback;
 import app.store.PickKind;
 import app.store.StoredArticle;
 import app.store.StoredItem;
+import java.net.URI;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
@@ -26,6 +28,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
@@ -160,22 +163,47 @@ public class ReaderResource {
         }
     }
 
-    /**
-     * Bookmarks page — lists all saved articles.
-     */
-    @GetMapping(value = "/reader/bookmarks", produces = MediaType.TEXT_HTML_VALUE)
+    @GetMapping(value = "/reader/bookmarks", produces = "text/html;charset=UTF-8")
     @ResponseBody
-    public String bookmarks() {
+    public String bookmarks(@RequestParam(defaultValue = "all") String state,
+                            @RequestParam(defaultValue = "") String tag) {
+        return bookmarks(new BookmarkPage.Filter(state, tag), null);
+    }
+
+    @PostMapping(value = "/reader/bookmarks/tags", produces = "text/html;charset=UTF-8")
+    public ResponseEntity<String> editTags(@RequestParam String link, @RequestParam String tags,
+                                           @RequestParam(defaultValue = "all") String state,
+                                           @RequestParam(defaultValue = "") String tag) {
+        var filter = new BookmarkPage.Filter(state, tag);
+        try {
+            if (feedStore == null) throw new SQLException("Store unavailable");
+            if (!feedStore.reading().replaceBookmarkTags(CurrentUser.id(), link, BookmarkTags.parse(tags))) {
+                return ResponseEntity.status(404).body(bookmarks(filter, "该收藏已不存在，请刷新后重试。"));
+            }
+            return ResponseEntity.status(HttpStatus.SEE_OTHER)
+                    .location(URI.create(filter.url(filter.tag()) + "#bookmark-content")).build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(bookmarks(filter, e.getMessage()));
+        } catch (SQLException e) {
+            return ResponseEntity.status(503).body(bookmarks(filter, "标签保存失败，请稍后重试。"));
+        }
+    }
+
+    private String bookmarks(BookmarkPage.Filter filter, String error) {
         List<BookmarkedItem> items = List.of();
         List<String> readLinks = null;
         if (feedStore != null) {
-            try { items = feedStore.reading().loadBookmarks(CurrentUser.id()); }
-            catch (Exception e) { log.warn("failed to load bookmarks: {}", e.getMessage()); }
-            Set<String> pageLinks = items.stream().map(BookmarkedItem::link).collect(Collectors.toSet());
-            try { readLinks = onPage(feedStore.reading().loadReadLinks(CurrentUser.id()), pageLinks); }
-            catch (Exception e) { log.warn("failed to load bookmark read states: {}", e.getMessage()); }
+            try {
+                items = feedStore.reading().loadBookmarks(CurrentUser.id());
+                readLinks = feedStore.reading().readBookmarkLinks(CurrentUser.id());
+            } catch (SQLException e) {
+                log.warn("bookmark page unavailable: {}", e.getMessage());
+                if (error == null) error = "收藏或已读状态暂时无法加载，请稍后重试。";
+            }
+        } else if (error == null) {
+            error = "收藏夹暂时无法加载，请稍后重试。";
         }
-        return templates.bookmarksPage(items, readLinks);
+        return templates.bookmarksPage(BookmarkPage.of(items, readLinks, filter, error));
     }
 
     /** Read state is kept forever, so pages embed only the links they show. */
