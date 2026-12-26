@@ -3,6 +3,7 @@ package app.reader;
 import app.auth.CurrentUser;
 import app.store.FeedStore;
 import app.store.ReadingState.FollowedTopic;
+import app.store.ReadingState.SavedFilter;
 import app.store.SearchHit;
 import app.store.SearchIndex.SourceCount;
 import java.net.URI;
@@ -54,6 +55,12 @@ public class ReaderSearchResource {
         } catch (SQLException e) {
             log.warn("followed topics unavailable: {}", e.getMessage());
         }
+        List<SavedFilter> filters = null;
+        try {
+            filters = store.reading().savedFilters(userId);
+        } catch (SQLException e) {
+            log.warn("saved filters unavailable: {}", e.getMessage());
+        }
         try {
             List<SourceCount> sources = store.searchIndex().sources(userId);
             request = request.through(sources.stream().mapToLong(SourceCount::lastId).max().orElse(0));
@@ -63,11 +70,41 @@ public class ReaderSearchResource {
                             request.filter());
             List<SearchResultView> items = SearchResultView.page(hits.stream().limit(LIMIT).toList(), query);
             var page = new SearchPageView(query, items, hits.size() > LIMIT, null, topics,
-                    topicsAvailable, request, sources);
+                    topicsAvailable, request, sources, filters);
             return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(templates.searchPage(page));
         } catch (SQLException e) {
             log.warn("history search failed: {}", e.getMessage());
             return error(500, query, "搜索暂时失败，请稍后重试；已保存的文章仍保留在文章库中。");
+        }
+    }
+
+    @PostMapping("/filters")
+    public ResponseEntity<String> saveFilter(@RequestParam Map<String, String> params) {
+        String query = trimQuery(params.getOrDefault("q", ""));
+        if (!query.isEmpty() && !validQuery(query)) return error(400, query, QUERY_HINT);
+        if (store == null) return error(503, query, "个人筛选暂时不可用。");
+        String name = params.getOrDefault("name", "").strip();
+        if (name.isEmpty() || name.codePointCount(0, name.length()) > 40
+                || name.codePoints().anyMatch(Character::isISOControl)) {
+            return error(400, query, "请填写 1–40 个字符的筛选名称。");
+        }
+        try {
+            String action = params.getOrDefault("action", "save");
+            if ("remove".equals(action)) {
+                store.reading().deleteFilter(CurrentUser.id(), name);
+                return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create("/reader/search")).build();
+            }
+            if (!"save".equals(action)) return error(400, query, "请选择保存或移除筛选。");
+            LibraryRequest request = LibraryRequest.parse(params);
+            String criteria = request.criteria(query);
+            if (criteria.length() > 8000) return error(400, query, "筛选条件过长，请简化后重试。");
+            store.reading().saveFilter(CurrentUser.id(), name, criteria);
+            return ResponseEntity.status(HttpStatus.SEE_OTHER)
+                    .location(URI.create("/reader/search?" + criteria + "#saved-filters")).build();
+        } catch (IllegalArgumentException invalid) {
+            return error(400, query, invalid.getMessage());
+        } catch (SQLException error) {
+            return error(503, query, "个人筛选暂时无法保存，请稍后重试。");
         }
     }
 
@@ -118,7 +155,7 @@ public class ReaderSearchResource {
 
     private ResponseEntity<String> error(int status, String query, String message) {
         var page = new SearchPageView(query, List.of(), false, message, List.of(), false,
-                LibraryRequest.parse(Map.of()), List.of());
+                LibraryRequest.parse(Map.of()), List.of(), null);
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(templates.searchPage(page));
     }
 }
