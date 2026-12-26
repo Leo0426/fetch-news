@@ -1,3 +1,9 @@
+spring:
+  servlet:
+    multipart:
+      # Resolve uploads in the handler so OPML size errors can render the retry form.
+      resolve-lazily: true
+
 server:
   port: 14001
   compression:
