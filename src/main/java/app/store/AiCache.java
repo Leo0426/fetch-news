@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Cached AI output per article: generated summaries and extracted article text.
@@ -133,7 +134,7 @@ public final class AiCache {
                     ps.setString(4, model);
                     ps.executeUpdate();
                 }
-                store.searchIndex().refreshSearchIndex(List.of(itemLink));
+                store.searchIndex().refreshSearchIndex(Set.of(itemLink));
                 return null;
             });
         }
