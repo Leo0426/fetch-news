@@ -108,6 +108,11 @@ if (bookmarkGrid) {
     });
   });
   new MutationObserver(records => {
+    if (bookmarkGrid.dataset.paged === 'true' && records.some(record => record.removedNodes.length)) {
+      // Refill the page and update the total, including after the last item on the last page is removed.
+      window.location.reload();
+      return;
+    }
     const count = bookmarkGrid.querySelectorAll('.bm-card').length;
     document.getElementById('bookmark-count').textContent = count + ' 条收藏';
     document.getElementById('bookmark-empty').hidden = count > 0;

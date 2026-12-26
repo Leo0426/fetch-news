@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Each reader's bookmarks, read marks and followed search topics.
@@ -31,6 +32,7 @@ public final class ReadingState {
                     bookmarked_at TEXT NOT NULL,
                     PRIMARY KEY (user_id, item_link)
                 )""", "item_link, title, route_path, bookmarked_at");
+        FeedSchema.addColumnIfMissing(s, "bookmarks", "tags", "TEXT");
         migrateToPerUserTable(s, "read_items", """
                 CREATE TABLE read_items (
                     user_id   INTEGER NOT NULL,
@@ -120,6 +122,18 @@ public final class ReadingState {
         }
     }
 
+    public boolean replaceBookmarkTags(long userId, String link, BookmarkTags tags) throws SQLException {
+        synchronized (store) {
+            try (PreparedStatement ps = store.conn.prepareStatement(
+                    "UPDATE bookmarks SET tags = nullif(?, '') WHERE user_id = ? AND item_link = ?")) {
+                ps.setString(1, tags.text());
+                ps.setLong(2, userId);
+                ps.setString(3, link);
+                return ps.executeUpdate() == 1;
+            }
+        }
+    }
+
     public void removeBookmark(long userId, String link) throws SQLException {
         synchronized (store) {
             try (PreparedStatement ps = store.conn.prepareStatement(
@@ -159,31 +173,23 @@ public final class ReadingState {
         });
     }
 
+    public BookmarkQuery.Result bookmarkPage(long userId, BookmarkQuery query) throws SQLException {
+        return store.read(conn -> query.run(conn, userId));
+    }
+
     /** Returns full bookmark records newest first. */
     public List<BookmarkedItem> loadBookmarks(long userId) throws SQLException {
         return store.read(conn -> {
-            List<BookmarkedItem> result = new ArrayList<>();
             try (PreparedStatement ps = conn.prepareStatement("""
-                    SELECT item_link, title, route_path, bookmarked_at,
+                    SELECT item_link, title, route_path, bookmarked_at, tags,
                            EXISTS (SELECT 1 FROM feed_items f WHERE f.item_link = bookmarks.item_link) AS local_article
-                    FROM bookmarks WHERE user_id = ? ORDER BY bookmarked_at DESC
+                    FROM bookmarks WHERE user_id = ? ORDER BY rtrim(bookmarked_at, 'Z') DESC, rowid DESC
                     """)) {
                 ps.setLong(1, userId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        String ts = rs.getString("bookmarked_at");
-                        result.add(new BookmarkedItem(
-                                rs.getString("item_link"),
-                                rs.getString("title"),
-                                rs.getString("route_path"),
-                                ts != null ? Instant.parse(ts) : null, rs.getBoolean("local_article")));
-                    }
-                }
+                return BookmarkQuery.items(ps);
             }
-            return result;
         });
     }
-
 
     /** Marks an item as read; does nothing if already marked. */
     public void markRead(long userId, String link) throws SQLException {
@@ -236,6 +242,36 @@ public final class ReadingState {
                 }
             }
             return result;
+        });
+    }
+
+    public List<String> readLinksOnPage(long userId, Set<String> links) throws SQLException {
+        return linksOnPage(userId, links, "read_items");
+    }
+
+    public List<String> bookmarkLinksOnPage(long userId, Set<String> links) throws SQLException {
+        return linksOnPage(userId, links, "bookmarks");
+    }
+
+    private List<String> linksOnPage(long userId, Set<String> links, String table) throws SQLException {
+        if (links.isEmpty()) return List.of();
+        var page = List.copyOf(links);
+        return store.read(conn -> {
+            var result = new ArrayList<String>();
+            for (int start = 0; start < page.size(); start += 500) {
+                var batch = page.subList(start, Math.min(page.size(), start + 500));
+                String placeholders = String.join(",", Collections.nCopies(batch.size(), "?"));
+                String sql = "SELECT item_link FROM " + table + " WHERE user_id = ? AND item_link IN ("
+                        + placeholders + ")";
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setLong(1, userId);
+                    for (int i = 0; i < batch.size(); i++) ps.setString(i + 2, batch.get(i));
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) result.add(rs.getString(1));
+                    }
+                }
+            }
+            return List.copyOf(result);
         });
     }
 
