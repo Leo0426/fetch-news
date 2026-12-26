@@ -1,0 +1,82 @@
+<div class="modal-head">
+  <h2 class="modal-ttl" id="modal-title"
+      th:text="${result != null ? '导入完成' : preview != null ? '确认订阅来源' : '导入 OPML'}">导入 OPML</h2>
+  <button class="modal-x" type="button" aria-label="关闭导入" @click="modal = false">
+    <svg th:replace="~{shared/icons :: icon('close')}"></svg>
+  </button>
+</div>
+<div class="modal-body opml-import">
+  <form th:if="${preview == null and result == null}" data-subscription-create
+        hx-post="/index/subscriptions/opml/preview" hx-encoding="multipart/form-data"
+        hx-target="#modal-inner" hx-swap="innerHTML" hx-disabled-elt="find button[type='submit']" hx-sync="this:drop">
+    <p class="form-msg err" role="alert" tabindex="-1" th:if="${error != null}" th:text="${error}"></p>
+    <p>从其他阅读器迁移 RSS 或 Atom 订阅。预览时不会访问网站或保存配置。</p>
+    <label class="field">
+      <span>选择 OPML 或 XML 文件</span>
+      <input type="file" name="file" accept=".opml,.xml,text/x-opml,application/xml,text/xml" required>
+      <span class="field-hint">最大 1 MiB，每次最多 500 个来源。含个人密钥的链接会跳过。</span>
+    </label>
+    <div class="form-acts">
+      <button type="submit" class="btn primary">预览来源</button>
+      <button type="button" class="btn" @click="modal = false">取消</button>
+    </div>
+  </form>
+  <form th:if="${preview != null}" data-subscription-create hx-post="/index/subscriptions/opml/confirm"
+        hx-target="#modal-inner" hx-swap="innerHTML" hx-sync="this:drop" hx-disabled-elt="find button[type='submit']"
+        th:attr="x-data=|{ count: ${preview.available}, total: ${preview.available} }|">
+    <p role="status">可导入 <strong th:text="${preview.available}">0</strong> 个来源，
+      跳过 <strong th:text="${preview.rows.size() - preview.available}">0</strong> 项。</p>
+    <input type="hidden" name="draft" th:value="${preview.id}">
+    <div class="opml-groups" th:if="${preview.available > 0}">
+      <label th:each="group : ${preview.groups}">
+        <span th:text="${group.folder.isEmpty() ? '未分组' : group.folder}"></span>
+        <select class="ui-control" th:name="|category${group.index}|">
+          <option value="">沿用默认分类</option>
+          <option th:each="topic : ${preview.topics}" th:value="${topic}" th:text="${topic}"
+                  th:selected="${topic == group.category}"></option>
+        </select>
+      </label>
+    </div>
+    <label class="toggle-row" th:if="${preview.available > 0}">
+      <input type="checkbox" checked :checked="count === total"
+             @change="$refs.entries.querySelectorAll('input').forEach(i => i.checked = $event.target.checked);
+                      count = $refs.entries.querySelectorAll('input:checked').length">
+      全选可导入的来源
+    </label>
+    <ul class="opml-entries" x-ref="entries" @change="count = $el.querySelectorAll('input:checked').length">
+      <li th:each="row : ${preview.rows}">
+        <label th:if="${row.reason == null}">
+          <input type="checkbox" name="selected" th:value="${row.index}" checked>
+          <span>
+            <strong th:text="${row.name}"></strong>
+            <small th:if="${preview.groups.size() > 1}" th:text="${preview.groups[row.group].folder}"></small>
+            <small th:text="${row.url}"></small>
+          </span>
+        </label>
+        <span th:unless="${row.reason == null}">
+          <span th:text="${row.name}"></span><small th:text="${row.reason}"></small>
+        </span>
+      </li>
+    </ul>
+    <p class="field-hint" th:if="${preview.available > 0}">预览保留 10 分钟。保存后，选择更新频率并启用才会抓取。</p>
+    <div class="form-acts">
+      <button type="submit" class="btn primary" th:if="${preview.available > 0}" :disabled="count === 0">
+        保存 <span x-text="count" th:text="${preview.available}"></span> 个来源
+      </button>
+      <button type="button" class="btn" hx-get="/index/subscriptions/opml" hx-target="#modal-inner">重选文件</button>
+    </div>
+  </form>
+  <th:block th:if="${result != null}">
+    <p role="status" th:if="${!result.isEmpty()}">已保存 <strong th:text="${result.size()}"></strong> 个来源。
+      选择一个来源，设置更新频率并开始抓取。</p>
+    <p role="status" th:if="${result.isEmpty()}">所选来源已存在，未修改原有配置。</p>
+    <ul class="opml-entries" th:if="${!result.isEmpty()}">
+      <li th:each="source : ${result}">
+        <button type="button" class="btn" th:hx-get="|/index/subscriptions?q=${#uris.escapeQueryParam(source.alias)}|"
+                hx-target="#subscriptions-view" hx-swap="outerHTML" @click="modal = false"
+                th:text="${source.alias}"></button>
+      </li>
+    </ul>
+    <button class="btn" type="button" @click="modal = false">完成</button>
+  </th:block>
+</div>

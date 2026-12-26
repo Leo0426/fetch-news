@@ -15,6 +15,8 @@
               hx-swap="innerHTML" hx-include="unset" @click="modal = true">
         <svg th:replace="~{shared/icons :: icon('plus')}"></svg>添加 RSS 订阅
       </button>
+      <button class="btn" type="button" hx-get="/index/subscriptions/opml" hx-target="#modal-inner"
+              hx-swap="innerHTML" hx-include="unset" @click="modal = true">导入 OPML</button>
       <a class="btn" href="/hot"><svg th:replace="~{shared/icons :: icon('chart')}"></svg>热点榜单</a>
       <a class="btn" href="/reader"><svg th:replace="~{shared/icons :: icon('book')}"></svg>进入速览</a>
     </div>

@@ -236,6 +236,10 @@ class AuthIntegrationTest {
         given().cookie(AuthFilter.COOKIE, session).header("Origin", "http://localhost:" + port)
                 .post("/index/ai/enabled").then().statusCode(403);
         given().cookie(AuthFilter.COOKIE, session).header("Origin", "http://localhost:" + port)
+                .post("/index/subscriptions/opml/preview").then().statusCode(403);
+        given().cookie(AuthFilter.COOKIE, session).header("Origin", "http://localhost:" + port)
+                .post("/index/subscriptions/opml/confirm").then().statusCode(403);
+        given().cookie(AuthFilter.COOKIE, session).header("Origin", "http://localhost:" + port)
                 .post("/reader/radar/runs").then().statusCode(410);
 
         given().cookie(AuthFilter.COOKIE, session).header("Origin", "http://localhost:" + port)
