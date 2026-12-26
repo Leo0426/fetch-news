@@ -106,6 +106,12 @@ public final class FeedSchema {
                         model      TEXT NOT NULL,
                         created_at TEXT NOT NULL
                     )""");
+            s.execute("""
+                    CREATE TABLE IF NOT EXISTS cover_backfill_state (
+                        id INTEGER PRIMARY KEY CHECK (id = 1),
+                        version INTEGER NOT NULL,
+                        last_id INTEGER NOT NULL
+                    )""");
             SummaryQueue.createSchema(s);
             PickStore.createSchema(s);
             AccountStore.createSchema(s);

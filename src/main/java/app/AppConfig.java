@@ -15,6 +15,7 @@ import app.feishu.FeishuPusher;
 import app.store.FeedStore;
 import app.support.SourceLabels;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.HashMap;
@@ -49,9 +50,20 @@ public class AppConfig {
     public FeedStore feedStore(ObjectMapper objectMapper) throws SQLException {
         Path dbPath = Path.of(System.getProperty("fetch-news.db", "feed-store.db"));
         FeedStore store = new FeedStore(dbPath, objectMapper);
-        int covers = store.backfillCoverImages();
-        if (covers > 0) LoggerFactory.getLogger(AppConfig.class).info("covers backfilled for {} stored items", covers);
-        return store;
+        try {
+            int covers = store.backfillNewCoverImages();
+            if (covers > 0) {
+                LoggerFactory.getLogger(AppConfig.class).info("covers backfilled for {} stored items", covers);
+            }
+            return store;
+        } catch (SQLException | RuntimeException | Error failure) {
+            try {
+                store.close();
+            } catch (IOException closeFailure) {
+                failure.addSuppressed(closeFailure);
+            }
+            throw failure;
+        }
     }
 
     /**
