@@ -173,49 +173,23 @@ public final class ReadingState {
         });
     }
 
-    public List<String> readBookmarkLinks(long userId) throws SQLException {
-        return store.read(conn -> {
-            var links = new ArrayList<String>();
-            try (PreparedStatement ps = conn.prepareStatement("""
-                    SELECT b.item_link FROM bookmarks b
-                    JOIN read_items r ON r.user_id = b.user_id AND r.item_link = b.item_link
-                    WHERE b.user_id = ?
-                    """)) {
-                ps.setLong(1, userId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) links.add(rs.getString(1));
-                }
-            }
-            return links;
-        });
+    public BookmarkQuery.Result bookmarkPage(long userId, BookmarkQuery query) throws SQLException {
+        return store.read(conn -> query.run(conn, userId));
     }
 
     /** Returns full bookmark records newest first. */
     public List<BookmarkedItem> loadBookmarks(long userId) throws SQLException {
         return store.read(conn -> {
-            List<BookmarkedItem> result = new ArrayList<>();
             try (PreparedStatement ps = conn.prepareStatement("""
                     SELECT item_link, title, route_path, bookmarked_at, tags,
                            EXISTS (SELECT 1 FROM feed_items f WHERE f.item_link = bookmarks.item_link) AS local_article
-                    FROM bookmarks WHERE user_id = ? ORDER BY bookmarked_at DESC
+                    FROM bookmarks WHERE user_id = ? ORDER BY rtrim(bookmarked_at, 'Z') DESC, rowid DESC
                     """)) {
                 ps.setLong(1, userId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        String ts = rs.getString("bookmarked_at");
-                        result.add(new BookmarkedItem(
-                                rs.getString("item_link"),
-                                rs.getString("title"),
-                                rs.getString("route_path"),
-                                ts != null ? Instant.parse(ts) : null, rs.getBoolean("local_article"),
-                                BookmarkTags.parse(rs.getString("tags"))));
-                    }
-                }
+                return BookmarkQuery.items(ps);
             }
-            return result;
         });
     }
-
 
     /** Marks an item as read; does nothing if already marked. */
     public void markRead(long userId, String link) throws SQLException {

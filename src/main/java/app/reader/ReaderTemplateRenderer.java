@@ -109,7 +109,7 @@ public class ReaderTemplateRenderer {
 
     public String bookmarksPage(BookmarkPage page) {
         Context ctx = readerContext();
-        ctx.setVariable("items", page.items());
+        ctx.setVariable("items", page.result().items());
         ctx.setVariable("page", page);
         ctx.setVariable("sourceLabels", sourceLabels());
         return engine.process("reader/bookmarks", ctx);

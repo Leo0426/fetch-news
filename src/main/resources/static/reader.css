@@ -383,6 +383,17 @@
   gap: 12px;
 }
 .bm-filters { margin: 0 0 24px; }
+.bm-pager {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 14px 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.bm-pager a { align-content: center; min-height: 44px; color: var(--accent-dk); }
+.bm-latest { margin-inline-start: auto; }
 .bm-filters label {
   display: grid;
   min-width: 0;
