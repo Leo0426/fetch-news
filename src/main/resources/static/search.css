@@ -142,3 +142,27 @@
 @media (max-width: 620px) {
   .saved-filter-list button, .saved-filter-list a { min-width: 44px; min-height: 44px; align-content: center; }
 }
+
+.source-read-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-inline-end: auto;
+  font-size: 13px;
+  color: var(--accent-dk);
+}
+.source-read {
+  max-width: 640px;
+  margin: 36px auto;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.source-read-name { margin: 24px 0; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.source-read-name strong { display: block; font-size: 20px; }
+.source-read-name span, .source-read p { color: var(--ink-soft); }
+.source-read p { margin: 14px 0; }
+.source-read .err { color: var(--warn); }
+.source-read-count { font: 600 26px var(--font-display); color: var(--accent-dk); }
+.source-read label { display: flex; align-items: center; gap: 10px; cursor: pointer; min-height: 44px; }
+.source-read input { flex-shrink: 0; width: 18px; height: 18px; accent-color: var(--accent); }
+.source-read button, .source-read a { min-height: 44px; margin: 14px 8px 0 0; }

@@ -75,6 +75,23 @@ class LibraryReaderTest {
     }
 
     @Test
+    void sourceReadLinkRequiresMultiplePagesOfOneUnfilteredUnreadSource() throws Exception {
+        store.saveItems("/alpha", articles(1, 101));
+        store.saveItems("/beta", articles(102, 102));
+        String url = "/reader/search?state=unread&source=%2Falpha";
+        var result = page(owner, url);
+        assertEquals(1, result.select(".library-mark [type=submit]").size());
+        assertEquals("/reader/search/read-source?state=unread&source=%2Falpha&through=102",
+                result.select(".source-read-link").attr("href"));
+        for (String extra : List.of("&q=news", "&saved=1", "&from=2000-01-01", "&to=2099-12-31")) {
+            assertTrue(page(owner, url + extra).select(".source-read-link").isEmpty());
+        }
+        assertTrue(page(owner, "/reader/search?state=unread").select(".source-read-link").isEmpty());
+        assertTrue(page(owner, "/reader/search?state=all&source=%2Falpha").select(".source-read-link").isEmpty());
+        assertTrue(page(owner, "/reader/search?state=unread&source=%2Fbeta").select(".source-read-link").isEmpty());
+    }
+
+    @Test
     void identicalTimestampsAndNewArrivalsDoNotDisplaceTheNextPageOrChangeBulkTargets() throws Exception {
         store.saveItems("/alpha", articles(1, 103));
         var first = page(owner, "/reader/search?q=news&state=unread&sort=recent&source=%2Falpha");

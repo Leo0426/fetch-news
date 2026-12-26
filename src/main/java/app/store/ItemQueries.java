@@ -141,13 +141,7 @@ public final class ItemQueries {
                 // Keep the original reader available and signal that personal filtering was skipped.
                 count = -1;
             }
-            String mute = count <= 0 ? "" : """
-                    AND NOT EXISTS (
-                        SELECT 1 FROM reader_mutes m
-                        WHERE m.user_id = ? AND (m.source = '' OR m.source = feed_items.route_path)
-                          AND (m.term = '' OR instr(lower(feed_items.title), lower(m.term)) > 0)
-                    )
-                    """;
+            String mute = count <= 0 ? "" : ReaderMutes.VISIBLE;
             String filter = end == null ? "" : "AND rtrim(first_seen_at, 'Z') < ?";
             List<StoredItem> items = new ArrayList<>();
             try (PreparedStatement ps = conn.prepareStatement(FeedStore.selectItems("""
