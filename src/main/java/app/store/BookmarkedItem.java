@@ -12,10 +12,11 @@ public record BookmarkedItem(
         String title,
         String routePath,
         Instant bookmarkedAt,
-        boolean localArticle) {
+        boolean localArticle,
+        BookmarkTags tags) {
 
     public BookmarkedItem(String link, String title, String routePath, Instant bookmarkedAt) {
-        this(link, title, routePath, bookmarkedAt, true);
+        this(link, title, routePath, bookmarkedAt, true, BookmarkTags.parse(null));
     }
 
     public boolean showReaderLink() {

@@ -375,3 +375,41 @@
   color: var(--on-accent);
 }
 
+
+.bm-filters, .bm-edit form, .bm-tags {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.bm-filters { margin: 0 0 24px; }
+.bm-filters label {
+  display: grid;
+  min-width: 0;
+  flex: 0 1 240px;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.bm-filters .btn, .bm-filters a, .bm-edit button { min-height: 44px; }
+.bm-filters a { align-content: center; font-size: 13px; }
+.bm-tags { gap: 6px; margin-top: 12px; }
+.bm-tags a {
+  padding: 4px 10px;
+  border-radius: 7px;
+  color: var(--accent-dk);
+  background: var(--accent-bg);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.bm-tags a:hover { text-decoration: underline; }
+.bm-edit { margin-top: 8px; border-top: 1px solid var(--line); }
+.bm-edit summary { padding: 12px 0 2px; font-size: 13px; cursor: pointer; color: var(--accent-dk); }
+.bm-edit form { margin-top: 10px; gap: 8px; }
+.bm-edit label { flex: 1 1 140px; min-width: 0; }
+.bm-edit small { flex-basis: 100%; color: var(--ink-soft); line-height: 1.6; }
+@media (max-width: 650px) {
+  .bm-filters label { flex: 1 1 44%; }
+  .bm-edit summary { min-height: 44px; }
+}
