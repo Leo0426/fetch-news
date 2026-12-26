@@ -170,9 +170,10 @@ public final class SearchIndex {
 
     void initializeSearchIndex(boolean migratedItems) throws SQLException {
         try (Statement statement = store.conn.createStatement()) {
+            // The implicit rowid is the article id. A reverse scan also reverses ties.
             statement.execute("""
                     CREATE INDEX IF NOT EXISTS idx_feed_items_discovered
-                    ON feed_items(rtrim(first_seen_at, 'Z') DESC, id DESC)
+                    ON feed_items(rtrim(first_seen_at, 'Z'))
                     """);
             statement.execute("""
                     CREATE INDEX IF NOT EXISTS idx_feed_items_readable_source
