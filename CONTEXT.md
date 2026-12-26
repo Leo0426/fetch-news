@@ -44,11 +44,13 @@ The project is intentionally smaller than RSSHub. Core mechanics:
 | URL | Purpose |
 |---|---|
 | `/index` | Route config: enable/disable, TTL, schedule, mount aliases, health, AI settings |
-| `/index#subscriptions` | Source discovery, subscribe with an initial fetch, pause/resume, and open each source's saved article history |
+| `/index#subscriptions` | Browse sources, discover feeds from a website, import OPML, enable fetching and open saved history |
 | `/reader` | Digest reader — recent items grouped by source |
 | `/reader/article?link=…` | Saved-content reading page — source text, labeled cached extracts, and explicit read/bookmark actions |
-| `/reader/bookmarks` | Saved bookmarks |
-| `/reader/search` | Search saved titles, descriptions, and AI summaries. Follow a search under the current account to revisit matches newest first. |
+| `/reader/bookmarks` | Organize personal bookmarks by tag and read state |
+| `/reader/search` | Browse history, see source counts, search saved content and reopen personal filters |
+| `/reader/search/read-source` | Preview and confirm a single source's unread items across pages |
+| `/reader/mutes` | Manage personal rules for hiding stories in the digest and briefing |
 | `/reader/briefing` | Daily briefing grouped by category |
 | `/login` | Username/password or access-token sign-in, followed by an HttpOnly browser session |
 | `/account` | Manage your password, named access tokens, RSS key, OPML export and sign-out |
@@ -82,14 +84,43 @@ The project is intentionally smaller than RSSHub. Core mechanics:
 - Summary submission returns queued/running JSON immediately. Reader cards, article detail pages, briefing primary and related stories, and admin item rows poll read-only status every two seconds, stop at terminal states, and restore pending work after reload. Connection failures stop polling and offer an explicit status check; briefing failures also link to the article page for manual recovery. Polling never submits generation work. Cached summaries remain visible with AI disabled. Detail-page generation and retries are explicit and do not block read/bookmark actions or navigation.
 - Reader read and bookmark requests submit explicit desired states, coalesce pending clicks, and retain the last confirmed state on failure. Retrying after a lost response preserves the intended selection. Saves time out after 15 seconds and release controls for explicit retry. Bookmark deletion removes a card only after a successful response. Admin navigation ignores stale responses and commits its title and selection only after a successful content swap.
 - Bookmark cards load persisted read state in one batch. Opening an external title, including a modified or middle click, marks that URL read idempotently without delaying navigation. Only a successful save updates the indicator; failures retain its prior state and offer a retry. Opening the separate detail link remains read-only.
-- Reader shortcuts: `j`/`k` move through visible articles; `o` opens and marks an article read; `b` toggles bookmark; `r` toggles read state; `?` opens the shortcut hint. Form fields and modified key presses keep their native behavior.
+- Reader shortcuts include `j`/`k` to navigate, `o` to open the original, `i` for saved content, `b` for bookmarks,
+  `r` for read state, `/` for search and `?` for help. Form fields and modified keys retain their native behavior.
 - The curated catalog includes 51 fixed sources. Its additional health, psychology, education, humanities, visual arts, architecture, data, maker, game-development and game-culture groups use verified publisher RSS/Atom endpoints and explicit recommendations. New sources remain disabled and unscheduled until subscribed. Reader and bookmark source names share one `SourceLabels` mapping; configured aliases still take precedence.
 - All four reading lists expose a secondary “站内阅读” link; their existing external titles and `o` shortcut retain their behavior. Client-enhanced detail links preserve the current list path, query, and fragment as `returnTo`; the server accepts only exact reader list paths. Per-tab session storage remembers the filters and article position for a one-time return, while read/bookmark state comes from the refreshed server view. If the completed article disappears, restoration selects the next remaining visible article. Missing or unavailable storage falls back to normal navigation.
 - Article detail GETs are read-only and load one `StoredArticle` snapshot from SQLite. Original descriptions of at least 200 Unicode code points take precedence; a shorter teaser uses a cached extract of at least 200 code points when available. Cached extracted content is labeled, and a missing body is distinct from a load error. Cached summaries stay visually separate. No article or model requests run while opening this page.
 - `ArticleContent` is the only HTML rendering boundary for saved bodies: JSoup keeps readable structure, HTTP(S) links and body images, strips active content and embedded media, and renders cached extracts as literal text. Images load lazily without a referrer. `HtmlImages` resolves lazy-loading attributes, responsive images, noscript fallbacks and legacy CDATA wrappers for both body rendering and cover selection. RSS full content takes precedence over its summary. Missing historical covers are backfilled from saved bodies on startup.
 - Long articles with two or more section headings have a chapter directory in the sticky navigation bar. The AI summary disclosure starts collapsed when AI is off and the article has no summary or task.
 - Detail pages remember three font sizes locally. Explicit completion marks one URL read idempotently and returns only after persistence succeeds. Detail bookmark PUT requests set a desired state using canonical article metadata and preserve the original bookmark time, so a lost response can be retried without toggling the state backward or reordering saved items. Save requests time out after 15 seconds and release controls for explicit retry. Returning from the browser back/forward cache reloads reader pages with GET to refresh saved state.
-- History search accepts 2–200 Unicode characters. Whitespace-separated keywords must all match within one article, possibly in different fields. It shows highlighted titles and plain-text excerpts from descriptions or summaries, with source/date context. Up to 100 results are shown; an extra row detects truncation. Invalid input, unavailable storage, query failure, and no results have separate states.
+
+### Reading history and personal settings
+
+- Submit the history form with an empty query to browse the library. `?state=unread` opens all unread items.
+  A nonempty query takes 2–200 Unicode characters. All terms must match the same article, possibly in different
+  fields across title, description and cached summary. Automatic sorting ranks matches by relevance and lists
+  unqueried items newest first. Date bounds include both days in the server's time zone and use first discovery.
+- Source, read state and bookmark filters apply before pagination. History shows up to 100 rows and requests
+  one extra to detect the next page. Page links carry an upper ID bound to exclude new arrivals. A read state
+  change can still move an item out of the current filter. Source counts describe the whole readable library.
+- A followed topic saves keywords. A named filter saves criteria and ordering in `saved_filters` for one account.
+  Reopening a filter starts at page one with a new upper bound. Each account can name up to 30 filters.
+- History's page action marks only the submitted article IDs. A separate preview covers a single source in the
+  unread view with no query, date or bookmark constraint. It excludes personal mutes and newer arrivals.
+  Confirmation consumes a five-minute, account-specific preview and rechecks the set inside the same transaction
+  as the write. A changed selection requires a fresh preview. There is no bulk undo.
+- Each bookmark can carry up to ten tags of 24 characters each. Bookmarks paginate by time and row ID, 100 per
+  page, with an upper row ID bound. A bookmark without a local article still supports tags and filtering.
+- Up to 50 `reader_mutes` per account match a literal title substring, a source or both. Removing a rule restores
+  visibility. History and bookmarks still include hidden articles. Rules never change read or saved state.
+
+### Adding subscriptions
+
+- Admins can preview a local OPML file for ten minutes. The parser limits uploads to 1 MiB, 500 feed entries
+  and 32 levels. Preview never fetches URLs. Confirmation rechecks duplicates and saves selected sources paused.
+- Website discovery checks the initial address and redirects for public HTTP(S) addresses on default ports.
+  A recognized feed can be selected directly. For HTML, only declared links are offered. Choosing one fills
+  the manual form without fetching the candidate.
+  These checks do not pin DNS answers at connection time. Use network egress controls where isolation is required.
 
 ---
 
