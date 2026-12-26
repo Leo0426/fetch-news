@@ -13,35 +13,80 @@
   <link rel="stylesheet" href="/briefing.css">
   <link rel="stylesheet" href="/article.css">
   <link rel="stylesheet" href="/search.css">
+  <script th:inline="javascript">
+    const _fnBookmarks = /*[[${page.savedLinks()}]]*/ [];
+    const _fnReads = /*[[${page.readLinks()}]]*/ [];
+  </script>
   <script defer src="/ui.js"></script>
   <script defer src="/article.js"></script>
+  <script defer src="/reader.js"></script>
+  <script defer src="/reader-page.js"></script>
+  <script defer src="/alpine.min.js"></script>
   <link rel="stylesheet" href="/ui-controls.css">
   <link rel="stylesheet" href="/theme-control.css">
 </head>
-<body class="reader-page search-page">
+<body class="reader-page search-page" data-reader x-data="readerState()">
 <a class="skip-link" href="#search-content">跳到搜索结果</a>
 <main class="rd-wrap">
   <nav th:replace="~{reader/navigation :: bar('search')}"></nav>
 
   <header class="rd-head search-head">
     <div>
-      <h1 class="rd-title">搜索历史</h1>
-      <p class="rd-date">搜索所有时间范围内已保存的标题、正文描述与 AI 摘要。</p>
+      <h1 class="rd-title">历史文章</h1>
+      <p class="rd-date">浏览全部收录内容，或搜索标题、正文和 AI 摘要。</p>
     </div>
+    <a class="library-count" href="/reader/search?state=unread" th:if="${page.error == null}">
+      全部未读 <strong th:text="${page.unreadCount()}"
+                   th:data-others="${page.unreadCount() - page.items.size() + page.readLinks().size()}"
+                   x-text="Math.max(0, Number($el.dataset.others) + unreadCount())">0</strong>
+    </a>
   </header>
 
-  <section class="reader-toolbar search-toolbar" aria-label="搜索历史内容">
-    <form action="/reader/search" method="get" class="rd-search-form" role="search">
-      <label class="sr-only" for="history-query">搜索标题、正文描述与 AI 摘要</label>
-      <input id="history-query" class="ui-control rd-search-input" type="search" name="q"
-             th:value="${page.query}"
-             placeholder="搜索已保存的文章…" pattern=".{2,200}" title="请输入 2–200 个字符" required
-             aria-describedby="history-search-hint" autocomplete="off"
-             th:autofocus="${page.query.isEmpty() and page.topics.isEmpty()}">
-      <button type="submit" class="rd-search-submit"><svg th:replace="~{shared/icons :: icon('search')}"></svg>搜索</button>
+  <section class="reader-toolbar search-toolbar" aria-label="搜索历史内容"
+           th:with="request=${page.request}, filter=${request.filter}">
+    <form action="/reader/search" method="get" class="library-query" role="search">
+      <div class="rd-search-form">
+        <label class="sr-only" for="history-query">搜索标题、正文描述与 AI 摘要</label>
+        <input id="history-query" class="ui-control rd-search-input" type="search" name="q"
+               th:value="${page.query}" placeholder="关键词（可留空）" pattern=".{2,200}"
+               title="请输入 2–200 个字符" aria-describedby="history-search-hint" autocomplete="off">
+        <button type="submit" class="rd-search-submit">
+          <svg th:replace="~{shared/icons :: icon('search')}"></svg>查看
+        </button>
+      </div>
+      <div class="library-fields">
+        <label>阅读状态
+          <select name="state" class="ui-control">
+            <option value="all">全部文章</option>
+            <option value="unread" th:selected="${request.state() == 'unread'}">未读</option>
+            <option value="read" th:selected="${request.state() == 'read'}">已读</option>
+          </select>
+        </label>
+        <label>订阅来源
+          <select name="source" class="ui-control">
+            <option value="">全部来源</option>
+            <option th:each="source : ${page.sources}" th:value="${source.path}"
+                    th:selected="${source.path == filter.source}" th:text="${page.sourceLabel(source, sourceLabels)}">
+            </option>
+          </select>
+        </label>
+        <label>排序
+          <select name="sort" class="ui-control">
+            <option value="">自动排序</option>
+            <option value="recent" th:selected="${request.sort == 'recent'}">从新到旧</option>
+            <option value="oldest" th:selected="${request.sort == 'oldest'}">从旧到新</option>
+          </select>
+        </label>
+        <label>收录开始日期<input type="date" class="ui-control" name="from" th:value="${filter.from}"></label>
+        <label>收录结束日期<input type="date" class="ui-control" name="to" th:value="${filter.to}"></label>
+        <div class="library-tools">
+          <label><input name="saved" type="checkbox" value="1" th:checked="${filter.saved}"> 仅收藏</label>
+          <a href="/reader/search">清空筛选</a>
+        </div>
+      </div>
     </form>
-    <p id="history-search-hint" class="reader-toolbar-hint">输入 2–200 个字符。用空格分隔多个关键词，可缩小搜索范围。</p>
-    <details class="search-topics" th:if="${!page.topics.isEmpty()}" th:open="${page.query.isEmpty()}">
+    <p id="history-search-hint" class="reader-toolbar-hint">输入 2–200 个字符，用空格分隔多个词。自动排序按相关度排列，留空时优先显示最新收录。</p>
+    <details class="search-topics" th:if="${!page.topics.isEmpty()}" th:open="${!page.active()}">
       <summary>我关注的话题 <span th:text="${page.topics.size()}">0</span></summary>
       <nav class="search-topic-list" aria-label="我关注的话题">
         <a th:each="topic : ${page.topics}" th:href="${page.topicUrl(topic.query)}" th:text="${topic.query}"
@@ -61,32 +106,45 @@
     </div>
 
     <th:block th:if="${page.error == null}">
-      <p th:if="${page.query.isEmpty()}" class="search-welcome">
+      <p th:if="${!page.active()}" class="search-welcome">
         例如，搜索「电池 回收」会找到同时提到这两个词的文章。
       </p>
 
-      <th:block th:if="${!page.query.isEmpty()}">
+      <th:block th:if="${page.active()}">
         <div class="rd-result-meta search-result-meta" role="status">
-          <span class="search-query">“<strong th:text="${page.query}">关键词</strong>”</span>
+          <span class="search-query" th:if="${!page.query.isEmpty()}">“<strong th:text="${page.query}">关键词</strong>”</span>
           <span th:if="${page.items.isEmpty()}">暂无匹配内容</span>
-          <span th:if="${!page.items.isEmpty() and !page.hasMore}">找到 <strong th:text="${page.items.size()}">0</strong> 条结果</span>
-          <span th:if="${page.hasMore}">展示前 <strong th:text="${page.items.size()}">100</strong> 条结果</span>
+          <span th:if="${!page.items.isEmpty() and !page.hasMore and page.request.number == 1}">找到 <strong th:text="${page.items.size()}">0</strong> 条结果</span>
+          <span th:if="${page.hasMore and page.request.number == 1}">展示前 <strong th:text="${page.items.size()}">100</strong> 条结果</span>
           <span th:if="${page.newestFirst and !page.items.isEmpty()}">按获取时间从新到旧</span>
-          <form th:if="${page.topicsAvailable}" method="post" action="/reader/search/follow" class="search-follow">
+          <span th:if="${page.request.number > 1}" th:text="|第 ${page.request.number} 页|"></span>
+          <span th:if="${page.request.sort == 'oldest'}">按获取时间从旧到新</span>
+          <form th:if="${page.topicsAvailable and !page.query.isEmpty()}" method="post" action="/reader/search/follow" class="search-follow">
             <input type="hidden" name="q" th:value="${page.query}">
             <input type="hidden" name="followed" th:value="${!page.followed()}">
-            <button class="btn" type="submit" th:text="${page.followed()} ? '取消关注' : '关注此搜索'">关注此搜索</button>
+            <button class="btn" type="submit" title="只保存关键词，不包含其他筛选" th:text="${page.followed()} ? '取消关注' : '关注此搜索'">关注此搜索</button>
           </form>
+          <th:block th:if="${!page.items.isEmpty()}">
+            <details th:replace="~{reader/navigation :: shortcuts('搜索历史')}"></details>
+          </th:block>
         </div>
 
+        <form class="library-mark" action="/reader/search/read" method="post"
+              th:if="${page.items.size() > page.readLinks().size()}">
+          <input type="hidden" name="returnTo" th:value="${page.pageUrl(page.request.number)}">
+          <input th:each="item : ${page.items}" type="hidden" name="ids" th:value="${item.id}">
+          <button type="submit" class="btn" :disabled="anyReadPending()">本页全部标为已读</button>
+        </form>
         <div th:if="${page.items.isEmpty()}" class="rd-empty">
-          <strong>还没有找到这条线索</strong>
-          <p>试试更短的词，或减少关键词；多个关键词需要同时出现在一篇文章中。</p>
-          <a href="#history-query" class="reader-empty-action">换个关键词</a>
+          <strong>当前筛选下没有更多文章</strong>
+          <p>试试扩大日期范围、切换阅读状态，或减少关键词。</p>
+          <a href="#history-query" class="reader-empty-action">调整筛选</a>
         </div>
 
         <div th:if="${!page.items.isEmpty()}" class="search-results">
-          <article th:each="item : ${page.items}" class="rd-card search-result">
+          <article th:each="item : ${page.items}" class="rd-card search-result"
+                   th:data-link="${item.article.link}" x-data="{ link: $el.dataset.link }"
+                   :class="isRead(link) && 'rd-card--read'">
             <h2 class="search-result-heading">
               <a class="rd-card-title" th:href="${item.article.link()}" target="_blank" rel="noopener noreferrer"><th:block th:each="part : ${item.titleParts}"><mark th:if="${part.matched}" th:text="${part.text}"></mark><th:block th:unless="${part.matched}" th:text="${part.text}"></th:block></th:block></a>
             </h2>
@@ -99,13 +157,24 @@
               <span class="rd-age" th:text="'获取 ' + ${item.article.formattedFetchedAt()}">获取 —</span>
               <span class="rd-age" th:text="'发布 ' + ${item.article.formattedPublishedAt()}">发布 —</span>
               <a class="reader-article-link" th:href="${'/reader/article?link=' + #uris.escapeQueryParam(item.article.link())}" th:data-article-title="${item.article.title()}" data-article-link>站内阅读</a>
+              <button class="rd-read-dot" type="button" :aria-pressed="isRead(link)"
+                      :disabled="readBusy(link)" @click="toggleRead(link)"
+                      :aria-label="isRead(link) ? '标为未读' : '标为已读'"
+                      x-text="isRead(link) ? '已读' : '未读'" th:text="${item.read} ? '已读' : '未读'"></button>
+              <button class="rd-bookmark-btn" type="button" :aria-pressed="isBookmarked(link)"
+                      :disabled="bookmarkPending[link]" @click="toggleBookmark(link)"
+                      x-text="isBookmarked(link) ? '已收藏' : '收藏'" th:text="${item.saved} ? '已收藏' : '收藏'"></button>
               <a class="reader-article-link" th:href="${item.article.link()}" target="_blank"
                  rel="noopener noreferrer">打开原文 <span aria-hidden="true">↗</span></a>
             </div>
           </article>
         </div>
 
-        <p th:if="${page.hasMore}" class="search-limit-note">还有更多匹配内容。增加关键词，可以进一步缩小范围。</p>
+        <nav class="search-limit-note" aria-label="文章分页" th:if="${page.hasMore or page.request.number > 1}">
+          <a th:if="${page.request.number > 1}" rel="prev" th:href="${page.pageUrl(page.request.number - 1)}">← 上一页</a>
+          <span th:text="|第 ${page.request.number} 页|"></span>
+          <a th:if="${page.hasMore}" rel="next" th:href="${page.pageUrl(page.request.number + 1)}">下一页 →</a>
+        </nav>
       </th:block>
     </th:block>
   </section>
