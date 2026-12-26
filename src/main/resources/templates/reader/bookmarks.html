@@ -32,7 +32,8 @@
   <header class="bm-head">
     <div>
       <h1 class="bm-title">收藏夹</h1>
-      <div id="bookmark-count" class="bm-count" role="status" aria-live="polite" th:text="${#lists.size(items)} + ' 条收藏'">0 条收藏</div>
+      <div id="bookmark-count" class="bm-count" role="status" aria-live="polite"
+           th:text="|${page.result.total} 条收藏|">0 条收藏</div>
     </div>
   </header>
 
@@ -47,7 +48,7 @@
     <label>我的标签
       <select name="tag" class="ui-control">
         <option value="">全部标签</option>
-        <option th:each="tag : ${page.tags}" th:value="${tag}" th:text="${tag}"
+        <option th:each="tag : ${page.result.tags}" th:value="${tag}" th:text="${tag}"
                 th:selected="${tag.equalsIgnoreCase(page.filter.tag)}"></option>
       </select>
     </label>
@@ -57,6 +58,13 @@
   <p class="form-msg err" role="alert" th:if="${page.error != null}" th:text="${page.error}"></p>
 
   <section id="bookmark-content" tabindex="-1" aria-label="已收藏文章">
+  <nav th:fragment="bookmarkPager" th:if="${page.result.pages() > 1}" class="bm-pager" aria-label="收藏分页">
+    <a th:if="${page.filter.page > 1}" th:href="${page.pageUrl(page.filter.page - 1)}" rel="prev">← 上一页</a>
+    <span th:text="|第 ${page.filter.page} / ${page.result.pages()} 页|"></span>
+    <a th:if="${page.filter.page < page.result.pages()}" th:href="${page.pageUrl(page.filter.page + 1)}"
+       rel="next">下一页 →</a>
+    <a class="bm-latest" th:href="${page.tagUrl(page.filter.tag)}">查看最新</a>
+  </nav>
   <div id="bookmark-empty" th:hidden="${not #lists.isEmpty(items) or page.error != null}" class="bm-empty">
     <div th:if="${page.filter.active()}">
       <strong>当前筛选下没有收藏</strong>
@@ -73,7 +81,8 @@
     </th:block>
   </div>
 
-  <div class="bm-grid" data-bookmark-grid th:hidden="${#lists.isEmpty(items)}">
+  <div class="bm-grid" data-bookmark-grid th:hidden="${#lists.isEmpty(items)}"
+       th:data-paged="${page.result.pages() > 1}">
     <div th:each="item, is : ${items}" class="bm-card reveal"
          th:with="read=${page.readState(item.link())}" th:data-link="${item.link()}" th:data-read="${read}">
 
@@ -83,7 +92,7 @@
          target="_blank" rel="noopener noreferrer">标题</a>
 
       <div class="bm-tags" th:if="${!item.tags.values.isEmpty()}">
-        <a th:each="tag : ${item.tags.values}" th:href="${page.filter.url(tag)}" th:text="${tag}"></a>
+        <a th:each="tag : ${item.tags.values}" th:href="${page.tagUrl(tag)}" th:text="${tag}"></a>
       </div>
       <div class="bm-card-meta">
         <span class="bm-src" th:text="${sourceLabels != null and sourceLabels[item.routePath()] != null ? sourceLabels[item.routePath()] : item.sourceLabel()}">来源</span>
@@ -112,6 +121,10 @@
           <input type="hidden" name="link" th:value="${item.link()}">
           <input type="hidden" name="state" th:value="${page.filter.state}">
           <input type="hidden" name="tag" th:value="${page.filter.tag}">
+          <th:block th:if="${page.result.pages() > 1}">
+            <input type="hidden" name="page" th:value="${page.filter.page}">
+            <input type="hidden" name="through" th:value="${page.filter.through}">
+          </th:block>
           <label>
             <span class="sr-only">标签</span>
             <input class="ui-control" name="tags" maxlength="1024" th:value="${item.tags.text()}"
@@ -129,6 +142,7 @@
     </div>
   </div>
 
+  <nav th:replace="~{::bookmarkPager}"></nav>
   </section>
 </main>
 </body>
