@@ -86,6 +86,35 @@
       </div>
     </form>
     <p id="history-search-hint" class="reader-toolbar-hint">输入 2–200 个字符，用空格分隔多个词。自动排序按相关度排列，留空时优先显示最新收录。</p>
+    <details id="saved-filters" class="search-topics" th:if="${page.savedFilters != null and
+             (page.active() or !page.savedFilters.isEmpty())}" th:open="${!page.savedFilters.isEmpty()}">
+      <summary>我的筛选 <span th:if="${!page.savedFilters.isEmpty()}" th:text="${page.savedFilters.size()}"></span>
+        <span th:if="${page.active() and page.savedFilters.isEmpty()}"> · 保存当前条件</span>
+      </summary>
+      <nav class="saved-filter-list" aria-label="已保存的筛选" th:unless="${page.savedFilters.isEmpty()}">
+        <div th:each="filter : ${page.savedFilters}">
+          <a th:href="${'/reader/search?' + filter.criteria}" th:text="${filter.name}"
+             th:attr="aria-current=${page.matches(filter) ? 'page' : null}"></a>
+          <form method="post" action="/reader/search/filters">
+            <input type="hidden" name="name" th:value="${filter.name}">
+            <button type="submit" name="action" value="remove"
+                    th:attr="aria-label=|移除筛选：${filter.name}|" title="移除筛选">×</button>
+          </form>
+        </div>
+      </nav>
+      <form th:if="${page.active()}" class="save-filter" th:action="${page.saveAction()}" method="post">
+        <label>
+          <span class="sr-only">筛选名称</span>
+          <input class="ui-control" name="name" required maxlength="80" placeholder="例如：未读的技术文章"
+                 aria-describedby="save-filter-hint" autocomplete="off">
+        </label>
+        <button type="submit" class="btn">保存当前筛选</button>
+        <small id="save-filter-hint">名称最多 40 字，可保存 30 组条件和排序。再次打开从第一页查看最新结果。</small>
+      </form>
+    </details>
+    <p class="reader-toolbar-hint" role="status" th:if="${page.savedFilters == null and page.error == null}">
+      个人筛选暂时无法加载，仍可搜索。
+    </p>
     <details class="search-topics" th:if="${!page.topics.isEmpty()}" th:open="${!page.active()}">
       <summary>我关注的话题 <span th:text="${page.topics.size()}">0</span></summary>
       <nav class="search-topic-list" aria-label="我关注的话题">

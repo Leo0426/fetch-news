@@ -1,6 +1,7 @@
 package app.reader;
 
 import app.store.ReadingState.FollowedTopic;
+import app.store.ReadingState.SavedFilter;
 import app.store.SearchIndex.Order;
 import app.store.SearchIndex.SourceCount;
 import app.support.SourceLabels;
@@ -11,11 +12,12 @@ import java.util.Map;
 
 public record SearchPageView(String query, List<SearchResultView> items, boolean hasMore, String error,
                              List<FollowedTopic> topics, boolean topicsAvailable, LibraryRequest request,
-                             List<SourceCount> sources) {
+                             List<SourceCount> sources, List<SavedFilter> savedFilters) {
     public SearchPageView {
         items = List.copyOf(items);
         topics = List.copyOf(topics);
         sources = List.copyOf(sources);
+        if (savedFilters != null) savedFilters = List.copyOf(savedFilters);
     }
 
     public boolean active() {
@@ -43,6 +45,14 @@ public record SearchPageView(String query, List<SearchResultView> items, boolean
         String name = labels.get(path);
         if (name == null) name = SourceLabels.shortName(path) + "  " + path;
         return name + " · " + source.unread() + " 未读";
+    }
+
+    public String saveAction() {
+        return "/reader/search/filters?" + request.criteria(query);
+    }
+
+    public boolean matches(SavedFilter filter) {
+        return active() && filter.criteria().equals(request.criteria(query));
     }
 
     public String pageUrl(int number) {
