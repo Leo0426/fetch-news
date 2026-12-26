@@ -16,13 +16,18 @@ import app.auth.UserAccount;
 import app.core.FeedItem;
 import app.core.RouteConfig;
 import app.store.FeedStore;
+import com.sun.net.httpserver.HttpServer;
 import io.restassured.RestAssured;
+import io.restassured.path.json.JsonPath;
 import io.restassured.response.Response;
 import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jsoup.Jsoup;
@@ -64,6 +69,14 @@ class AuthIntegrationTest {
                 .then().statusCode(401).header("WWW-Authenticate", containsString("Basic"));
         given().when().get("/admin.css").then().statusCode(200);
         given().when().get("/login").then().statusCode(200).body(containsString("访问令牌"));
+    }
+
+    @Test
+    void oversizedOpmlKeepsTheImportFormUsable() {
+        given().header("Authorization", "Bearer " + ADMIN_TOKEN).header("HX-Request", "true")
+                .multiPart("file", "large.opml", new byte[1_048_577], "application/xml")
+                .post("/index/subscriptions/opml/preview").then().statusCode(422)
+                .body(containsString("文件过大")).body(containsString("预览来源"));
     }
 
     @Test
@@ -221,6 +234,17 @@ class AuthIntegrationTest {
     }
 
     @Test
+    void onlyAnAdministratorMayRequestFeedDiscovery() {
+        String path = "/index/subscriptions/discover";
+        given().header("HX-Request", "true").post(path).then().statusCode(401);
+        String member = createAccount("discover-" + shortId(), "MEMBER");
+        given().header("Authorization", "Bearer " + member).formParam("website", "https://example.test")
+                .post(path).then().statusCode(403);
+        given().header("Authorization", "Bearer " + ADMIN_TOKEN).formParam("website", "http://localhost")
+                .post(path).then().statusCode(422);
+    }
+
+    @Test
     void membersReadWithTheirOwnStateButCannotAdminister() {
         String member = createAccount("member-" + shortId(), "MEMBER");
         String session = loginWithToken(member);
@@ -235,6 +259,10 @@ class AuthIntegrationTest {
                 .then().statusCode(403);
         given().cookie(AuthFilter.COOKIE, session).header("Origin", "http://localhost:" + port)
                 .post("/index/ai/enabled").then().statusCode(403);
+        given().cookie(AuthFilter.COOKIE, session).header("Origin", "http://localhost:" + port)
+                .post("/index/subscriptions/opml/preview").then().statusCode(403);
+        given().cookie(AuthFilter.COOKIE, session).header("Origin", "http://localhost:" + port)
+                .post("/index/subscriptions/opml/confirm").then().statusCode(403);
         given().cookie(AuthFilter.COOKIE, session).header("Origin", "http://localhost:" + port)
                 .post("/reader/radar/runs").then().statusCode(410);
 
@@ -272,6 +300,65 @@ class AuthIntegrationTest {
         given().cookie(AuthFilter.COOKIE, session).when().get("/account/opml").then().statusCode(200)
                 .body(containsString("/solidot/news?key=" + key));
         runtime.routeConfigStore().remove("/solidot/news");
+    }
+
+    @Test
+    void jsonFeedUsesExistingAuthCacheLimitAndOfflineFallback() throws Exception {
+        String member = createAccount("json-" + shortId(), "MEMBER");
+        String key = accountFor(member).feedKey();
+        String path = "/json-feed-" + shortId();
+        String article = "测试正文".repeat(400);
+        var requests = new AtomicInteger();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            try (exchange) {
+                requests.incrementAndGet();
+                if (exchange.getRequestURI().getPath().equals("/offline")) {
+                    exchange.sendResponseHeaders(503, -1);
+                    return;
+                }
+                byte[] xml = """
+                        <rss version="2.0"><channel><title>新闻</title><link>https://news.test</link>
+                        <item><title>一</title><link>https://news.test%s/a</link><description>%s</description></item>
+                        <item><title>二</title><link>https://news.test%s/b</link></item>
+                        </channel></rss>
+                        """.formatted(path, article, path).getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, xml.length);
+                exchange.getResponseBody().write(xml);
+            }
+        });
+        server.start();
+        try {
+            String host = "http://127.0.0.1:" + server.getAddress().getPort();
+            runtime.routeConfigStore().save(new RouteConfig(path, "/rss", true, 300, 1800, 0, null, host, null));
+            given().queryParam("format", "jsonfeed").get(path).then().statusCode(401);
+            assertEquals(0, requests.get());
+            var response = given().queryParam("key", key).queryParam("format", "jsonfeed").queryParam("limit", 1)
+                    .header("Accept-Encoding", "gzip")
+                    .get(path).then().statusCode(200).contentType(containsString("application/feed+json"))
+                    .header("Content-Encoding", "gzip")
+                    .header("Cache-Control", containsString("private")).extract().asString();
+            assertFalse(response.contains(key));
+            var result = JsonPath.from(response);
+            assertEquals("新闻", result.getString("title"));
+            assertEquals(1, result.getList("items").size());
+            assertEquals("https://news.test" + path + "/a", result.getString("items[0].id"));
+            assertEquals(article, result.getString("items[0].content_html"));
+            given().queryParam("key", key).queryParam("format", "json").get(path).then()
+                    .statusCode(200).body("items.size()", equalTo(2)).body(not(containsString("home_page_url")));
+            given().queryParam("key", key).get(path).then().statusCode(200).contentType(containsString("rss+xml"));
+            assertEquals(1, requests.get());
+            runtime.routeConfigStore().save(new RouteConfig(path, "/rss", true, 300, 1800, 0,
+                    null, host + "/offline", null));
+            String offline = given().queryParam("key", key).queryParam("format", "jsonfeed").queryParam("limit", 1)
+                    .get(path).then().statusCode(200).contentType(containsString("application/feed+json"))
+                    .extract().asString();
+            assertTrue(JsonPath.from(offline).getString("title").contains("离线缓存"));
+            assertEquals(1, JsonPath.from(offline).getList("items").size());
+        } finally {
+            server.stop(0);
+            runtime.routeConfigStore().remove(path);
+        }
     }
 
     @Test

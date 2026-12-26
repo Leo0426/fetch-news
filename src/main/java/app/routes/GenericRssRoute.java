@@ -53,11 +53,14 @@ public class GenericRssRoute implements RouteHandler {
             throw new FetchDeferredException(previous.nextRetryAt());
         }
         HttpFeedSnapshot snapshot = store == null ? null : store.fetchState().loadHttpFeedSnapshot(url);
-        Feed cachedFeed = null;
+        FeedParser.Parsed cached = null;
         if (snapshot != null) {
             try {
-                cachedFeed = parse(snapshot.body(), url);
+                cached = parse(snapshot.body(), url);
             } catch (RouteException invalidSnapshot) {
+                // Re-fetch invalid snapshots without validators.
+            }
+            if (cached == null || !cached.allowSnapshot()) {
                 store.fetchState().deleteHttpFeedSnapshot(url);
                 snapshot = null;
             }
@@ -69,22 +72,24 @@ public class GenericRssRoute implements RouteHandler {
         }
         long start = System.nanoTime();
         FetchResponse response = null;
-        Feed feed;
-        String xml;
+        FeedParser.Parsed parsed;
+        String body;
+        boolean cacheable;
         try {
             response = client.fetch(url, headers);
             if (response.statusCode() == 304 && snapshot == null) {
                 response = client.fetch(url, Map.of());
             }
-            if (store != null && !allowsSnapshot(response)) {
+            cacheable = store != null && allowsSnapshot(response);
+            if (store != null && !cacheable) {
                 store.fetchState().deleteHttpFeedSnapshot(url);
             }
             if (response.statusCode() == 304 && snapshot != null) {
-                xml = snapshot.body();
-                feed = cachedFeed;
+                body = snapshot.body();
+                parsed = cached;
             } else if (response.statusCode() == 200) {
-                xml = response.body();
-                feed = parse(xml, url);
+                body = response.body();
+                parsed = snapshot != null && snapshot.body().equals(body) ? cached : parse(body, url);
             } else {
                 throw new RouteException(RouteError.UPSTREAM_REQUEST_FAILED,
                         "upstream returned HTTP " + response.statusCode());
@@ -101,14 +106,16 @@ public class GenericRssRoute implements RouteHandler {
             recordFailure(ctx.path(), url, previous, response, start, error);
             throw error;
         }
+        Feed feed = parsed.feed();
         if (store != null) {
             Instant now = clock.instant();
-            boolean unchanged = response.statusCode() == 304;
-            if (allowsSnapshot(response)) {
-                store.fetchState().saveHttpFeedSnapshot(new HttpFeedSnapshot(url, xml,
-                        validator(response, "ETag", unchanged ? snapshot.etag() : null),
-                        validator(response, "Last-Modified", unchanged ? snapshot.lastModified() : null)));
-            } else {
+            if (cacheable && parsed.allowSnapshot()) {
+                boolean revalidated = response.statusCode() == 304;
+                HttpFeedSnapshot next = new HttpFeedSnapshot(url, body,
+                        validator(response, "ETag", revalidated ? snapshot.etag() : null),
+                        validator(response, "Last-Modified", revalidated ? snapshot.lastModified() : null));
+                if (!next.equals(snapshot)) store.fetchState().saveHttpFeedSnapshot(next);
+            } else if (cacheable && snapshot != null) {
                 store.fetchState().deleteHttpFeedSnapshot(url);
             }
             String fingerprint = FeedFingerprint.of(feed);
@@ -183,11 +190,11 @@ public class GenericRssRoute implements RouteHandler {
         return (System.nanoTime() - start) / 1_000_000;
     }
 
-    private static Feed parse(String xml, String url) {
-        Feed feed = FeedParser.parse(xml, url);
-        if (feed.items().isEmpty()) {
+    private static FeedParser.Parsed parse(String body, String url) {
+        var parsed = FeedParser.parseDocument(body, url);
+        if (parsed.feed().items().isEmpty()) {
             throw new RouteException(RouteError.EMPTY_FEED);
         }
-        return feed;
+        return parsed;
     }
 }

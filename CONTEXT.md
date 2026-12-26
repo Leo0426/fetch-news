@@ -4,7 +4,7 @@
 
 fetch-news is a self-hosted news aggregator and RSS proxy.
 
-It receives HTTP requests for route paths, fetches content from source websites or APIs, normalises it into a common feed model, and returns RSS 2.0 or JSON. It also stores fetched items in a local SQLite database, serves a reader UI, and optionally generates AI summaries through Ollama, OpenAI-compatible Chat Completions / Responses, Anthropic Messages or Gemini generateContent.
+It receives HTTP requests for route paths, fetches content from source websites or APIs, normalises it into a common feed model, and returns RSS 2.0, JSON Feed 1.1 or JSON. It also stores fetched items in a local SQLite database, serves a reader UI, and optionally generates AI summaries through Ollama, OpenAI-compatible Chat Completions / Responses, Anthropic Messages or Gemini generateContent.
 
 The project is intentionally smaller than RSSHub. Core mechanics:
 
@@ -12,7 +12,7 @@ The project is intentionally smaller than RSSHub. Core mechanics:
 - source fetching
 - parsing and normalisation
 - in-memory caching and persistent conditional RSS refresh
-- RSS 2.0 and JSON rendering
+- RSS 2.0, JSON Feed 1.1 and JSON rendering
 - SQLite persistence (items, bookmarks, AI cache, fetch log)
 - background scheduling per route
 - local AI summarisation (Ollama)
@@ -53,7 +53,7 @@ The project is intentionally smaller than RSSHub. Core mechanics:
 | `/login` | Username/password or access-token sign-in, followed by an HttpOnly browser session |
 | `/account` | Manage your password, named access tokens, RSS key, OPML export and sign-out |
 | `/index#users` | Owner manages members, their credentials, bookmarks, read marks and pick feedback |
-| `/<route-path>` | RSS 2.0 or JSON feed output |
+| `/<route-path>` | RSS 2.0, JSON Feed 1.1 or JSON output |
 
 ### Access control
 
@@ -161,7 +161,7 @@ HTTP Request
       → RouteHandler     — fetch + parse upstream (via FetchClient + JSoup/Jackson)
         → GenericRssRoute — conditional request, snapshot validation, retry state
       → FeedStore        — upsert items, write fetch_log entry
-  → FeedRenderer       — RSS 2.0 (RssRenderer) or JSON (JsonRenderer)
+  → FeedRenderer       — RSS 2.0 (RssRenderer), JSON Feed (JsonFeedRenderer) or JSON (JsonRenderer)
   → HTTP Response
 
 Background
@@ -201,6 +201,7 @@ record FeedItem(
 |---|---|
 | `format=rss` | RSS 2.0 XML (default) |
 | `format=json` | JSON — debugging and lightweight API use |
+| `format=jsonfeed` | JSON Feed 1.1 (`application/feed+json`). Item URLs are stable IDs. The request URL is omitted to protect personal feed keys. |
 | `limit=N` | Cap item count |
 
 ---
@@ -229,7 +230,7 @@ record FeedItem(
 - Format and item limit apply only to responses; RSS/JSON and different limits reuse the complete cached Feed. Offline responses also apply the requested limit.
 - Concurrent loads of the same cache key are coalesced. TTL starts when loading completes.
 - Error responses are not cached.
-- `/rss` stores the body and ETag/Last-Modified together, keyed by the complete feed URL. A 304 without a valid snapshot triggers at most one unconditional request. Invalid replacement content never replaces a valid snapshot.
+- `/rss` stores the body and ETag/Last-Modified together, keyed by the complete feed URL. A 304 without a valid snapshot triggers at most one unconditional request. An identical 200 body reuses the feed parsed during snapshot validation. If the body and both validators match, the route skips the snapshot write but still records the check. Invalid replacement content never replaces a valid snapshot.
 - Responses with `no-store`, `private`, `Vary`, or `Set-Cookie` delete any saved HTTP snapshot. Article persistence remains independent of this HTTP cache policy. Cross-origin redirects omit validators, so those feeds may require full responses.
 - RSS failures retry after 60 seconds, doubling to at most one hour; a valid `Retry-After` can extend this deadline. Cooldown checks do not issue HTTP requests or add fetch-log failures. Success clears the backoff. Scheduled retries run on the first 60-second tick at or after the deadline.
 - Legacy `get()` retries network failures and most 5xx responses at most three times, with 250/500 ms waits. 429 and 503 return immediately to the calling route's policy.
@@ -242,7 +243,9 @@ All data lives in a single SQLite file (default `feed-store.db`, overridable via
 
 Tables: `users`, `feed_items` (including the `image` cover URL), `bookmarks`, `read_items`, `ai_extracts`, `ai_summaries`, `ai_summary_runs`, `item_picks`, `pick_feedback`, `fetch_log`, `http_feed_snapshots`, `feed_refresh_states`, `search_index_state`, and the `feed_search_fts` virtual table. General route health is computed from fetch logs. `StoreMaintenance` runs daily: it deletes fetch log entries older than 30 days, keeping each route's latest entry and latest successful entry, runs `PRAGMA optimize`, and runs `VACUUM` when at least 64 MB and a quarter of the file are free pages. The connection uses `synchronous=NORMAL` (corruption-safe in WAL; a power cut can lose the last commits) and caps the idle WAL file at 32 MB.
 
-HTTP snapshots are keyed by feed URL. Refresh state is keyed by `(route_path, feed_url)`, so an older request finishing after a source change cannot erase the new source's backoff. It records check/success/change times, HTTP status, UTF-8 response-body size, duration, failures, error, and retry deadline. Response-body size is measured after text decoding, not wire traffic. A per-subscription SHA-256 fingerprint of the parsed feed tracks content changes independently of reusable HTTP snapshots, including sources that disallow caching and aliases sharing one feed URL.
+HTTP snapshots are keyed by feed URL. For JSON Feed, the parser also checks structured URL fields, including unused links and attachments. If it detects embedded credentials or known token and signature parameters, the fetcher skips the raw snapshot and discards any prior one for that URL. Usable articles keep their ordinary links. This check does not inspect free text or HTML for secrets.
+
+Refresh state is keyed by `(route_path, feed_url)`, so an older request finishing after a source change cannot erase the new source's backoff. It records check/success/change times, HTTP status, UTF-8 response-body size, duration, failures, error, and retry deadline. Response-body size is measured after text decoding, not wire traffic. A per-subscription SHA-256 fingerprint of the parsed feed tracks content changes independently of reusable HTTP snapshots, including sources that disallow caching and aliases sharing one feed URL.
 
 Items are deduplicated globally by URL; the first source retains ownership of `route_path`. The recent reader query is capped at 500 items. Search indexes title, description, and summary with a contentless FTS5 table (`contentless_delete=1`) whose rowid is `feed_items.id`, so article text is not stored twice; rows are replaced by rowid when an article or its summary changes.
 
