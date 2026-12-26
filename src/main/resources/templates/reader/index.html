@@ -53,7 +53,10 @@
       </div>
       <button type="submit" class="rd-search-submit" title="搜索全部已保存的标题与摘要">搜索历史</button>
     </form>
-    <p class="reader-toolbar-hint" id="reader-search-hint">输入即筛选本页标题，按 Enter 搜索全部历史。</p>
+    <p class="reader-toolbar-hint" id="reader-search-hint">
+      <span>输入即筛选本页标题，按 Enter 搜索全部历史。</span>
+      <a th:replace="~{reader/navigation :: muteLink}"></a>
+    </p>
     <div class="rd-filter" th:if="${totalCount > 0}" role="group" aria-label="阅读状态">
       <button type="button" class="rd-filter-btn" :class="filter === 'all' && 'active'" :aria-pressed="filter === 'all'" @click="setFilter('all')">全部</button>
       <button type="button" class="rd-filter-btn" :class="filter === 'unread' && 'active'" :aria-pressed="filter === 'unread'" @click="setFilter('unread')">未读 <span x-text="unreadCount()"></span></button>
@@ -69,6 +72,7 @@
             title="点标签旁的「准 / 不准」反馈，AI 之后挑选时会参考">近 30 天准确率</span>
     </div>
     <div class="reader-toolbar-foot">
+      <a class="digest-library" href="/reader/search?state=unread">查看全部未读 <span aria-hidden="true">→</span></a>
       <details class="reader-refinements">
         <summary>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
@@ -114,7 +118,7 @@
             <svg th:replace="~{shared/icons :: icon('list')}"></svg><span>列表</span>
           </button>
         </div>
-        <details class="reader-shortcuts"><summary id="reader-shortcuts">键盘快捷键 <kbd>?</kbd></summary><p><kbd>j</kbd> / <kbd>k</kbd> 上下移动 · <kbd>o</kbd> 原文 · <kbd>i</kbd> 站内阅读 · <kbd>b</kbd> 收藏 · <kbd>r</kbd> 已读 · <kbd>/</kbd> 筛选标题</p></details>
+        <details th:replace="~{reader/navigation :: shortcuts('筛选标题')}"></details>
     </div>
     </div>
   </section>

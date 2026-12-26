@@ -34,7 +34,7 @@ public class ReaderTemplateRenderer {
      */
     public String readerPage(List<ReaderGroup> groups, String date, int totalCount, int hours,
                              boolean aiEnabled, List<String> bookmarkedLinks, List<String> readLinks,
-                             ReaderPicks picks) {
+                             ReaderPicks picks, int muteCount) {
         List<String> uniqueTags = groups.stream()
                 .map(ReaderGroup::tag).filter(t -> t != null && !t.isBlank())
                 .distinct().toList();
@@ -42,6 +42,7 @@ public class ReaderTemplateRenderer {
         ctx.setVariable("groups", groups);
         ctx.setVariable("date", date);
         ctx.setVariable("totalCount", totalCount);
+        ctx.setVariable("muteCount", muteCount);
         ctx.setVariable("hours", hours);
         ctx.setVariable("aiEnabled", aiEnabled);
         ctx.setVariable("bookmarkedLinks", bookmarkedLinks);
@@ -64,6 +65,20 @@ public class ReaderTemplateRenderer {
         Context ctx = new Context();
         ctx.setVariable("viewer", CurrentUser.viewer());
         return ctx;
+    }
+
+    String mutesPage(ReaderMuteResource.Page page) {
+        Context ctx = readerContext();
+        ctx.setVariable("page", page);
+        ctx.setVariable("sourceLabels", sourceLabels());
+        return engine.process("reader/mutes", ctx);
+    }
+
+    String sourceReadPage(ReaderSourceReadResource.Page page) {
+        Context ctx = readerContext();
+        ctx.setVariable("page", page);
+        ctx.setVariable("sourceLabels", sourceLabels());
+        return engine.process("reader/source-read", ctx);
     }
 
     public String hotPage() {
@@ -93,7 +108,7 @@ public class ReaderTemplateRenderer {
     /**
      * Daily briefing page — items grouped by category for the given calendar date.
      */
-    public String briefingPage(List<BriefingSection> sections, LocalDate date, int totalCount) {
+    public String briefingPage(List<BriefingSection> sections, LocalDate date, int totalCount, int muteCount) {
         Context ctx = readerContext();
         ctx.setVariable("sections", sections);
         ctx.setVariable("date", date.format(BRIEFING_DATE_FMT));
@@ -103,6 +118,7 @@ public class ReaderTemplateRenderer {
         ctx.setVariable("nextDate", date.plusDays(1).format(BRIEFING_ISO_FMT));
         ctx.setVariable("isToday", date.equals(LocalDate.now()));
         ctx.setVariable("totalCount", totalCount);
+        ctx.setVariable("muteCount", muteCount);
         ctx.setVariable("totalStoryCount", sections.stream().mapToInt(BriefingSection::totalStoryCount).sum());
         ctx.setVariable("sourceLabels", sourceLabels());
         return engine.process("reader/briefing", ctx);
