@@ -230,7 +230,7 @@ record FeedItem(
 - Format and item limit apply only to responses; RSS/JSON and different limits reuse the complete cached Feed. Offline responses also apply the requested limit.
 - Concurrent loads of the same cache key are coalesced. TTL starts when loading completes.
 - Error responses are not cached.
-- `/rss` stores the body and ETag/Last-Modified together, keyed by the complete feed URL. A 304 without a valid snapshot triggers at most one unconditional request. Invalid replacement content never replaces a valid snapshot.
+- `/rss` stores the body and ETag/Last-Modified together, keyed by the complete feed URL. A 304 without a valid snapshot triggers at most one unconditional request. An identical 200 body reuses the feed parsed during snapshot validation. If the body and both validators match, the route skips the snapshot write but still records the check. Invalid replacement content never replaces a valid snapshot.
 - Responses with `no-store`, `private`, `Vary`, or `Set-Cookie` delete any saved HTTP snapshot. Article persistence remains independent of this HTTP cache policy. Cross-origin redirects omit validators, so those feeds may require full responses.
 - RSS failures retry after 60 seconds, doubling to at most one hour; a valid `Retry-After` can extend this deadline. Cooldown checks do not issue HTTP requests or add fetch-log failures. Success clears the backoff. Scheduled retries run on the first 60-second tick at or after the deadline.
 - Legacy `get()` retries network failures and most 5xx responses at most three times, with 250/500 ms waits. 429 and 503 return immediately to the calling route's policy.
