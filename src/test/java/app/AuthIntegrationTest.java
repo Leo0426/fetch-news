@@ -229,6 +229,17 @@ class AuthIntegrationTest {
     }
 
     @Test
+    void onlyAnAdministratorMayRequestFeedDiscovery() {
+        String path = "/index/subscriptions/discover";
+        given().header("HX-Request", "true").post(path).then().statusCode(401);
+        String member = createAccount("discover-" + shortId(), "MEMBER");
+        given().header("Authorization", "Bearer " + member).formParam("website", "https://example.test")
+                .post(path).then().statusCode(403);
+        given().header("Authorization", "Bearer " + ADMIN_TOKEN).formParam("website", "http://localhost")
+                .post(path).then().statusCode(422);
+    }
+
+    @Test
     void membersReadWithTheirOwnStateButCannotAdminister() {
         String member = createAccount("member-" + shortId(), "MEMBER");
         String session = loginWithToken(member);

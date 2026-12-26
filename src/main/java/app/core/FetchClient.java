@@ -24,6 +24,11 @@ public interface FetchClient {
         return get(url);
     }
 
+    /** Site discovery reads one page, or just the redirect headers for separate target validation. */
+    default FetchResponse fetchOnce(String url) throws Exception {
+        throw new UnsupportedOperationException("Single-hop fetching is unavailable");
+    }
+
     default FetchResponse fetch(String url, Map<String, String> extraHeaders) throws Exception {
         return new FetchResponse(200, Map.of(), get(url, extraHeaders));
     }
