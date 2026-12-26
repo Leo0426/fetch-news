@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -89,10 +90,24 @@ public class RouteConfigStore {
     public synchronized RouteConfig save(RouteConfig config) {
         Map<String, RouteConfig> next = new LinkedHashMap<>(configs);
         next.put(config.path(), config);
-        write(next);
+        write(next, false);
         configs.clear();
         configs.putAll(next);
         return config;
+    }
+
+    /** Publish all new mounts together. An import must never replace an existing mount. */
+    public synchronized void addAll(List<RouteConfig> mounts) {
+        if (mounts.isEmpty()) return;
+        Map<String, RouteConfig> next = new LinkedHashMap<>(configs);
+        for (RouteConfig mount : mounts) {
+            if (next.putIfAbsent(mount.path(), mount) != null) {
+                throw new IllegalArgumentException("来源已存在，请重新预览。");
+            }
+        }
+        write(next, true);
+        configs.clear();
+        configs.putAll(next);
     }
 
     /**
@@ -104,7 +119,7 @@ public class RouteConfigStore {
     public synchronized void remove(String path) {
         Map<String, RouteConfig> next = new LinkedHashMap<>(configs);
         if (next.remove(path) != null) {
-            write(next);
+            write(next, false);
             configs.clear();
             configs.putAll(next);
         }
@@ -158,7 +173,7 @@ public class RouteConfigStore {
      *
      * @param configsToWrite complete route configuration map to persist
      */
-    private void write(Map<String, RouteConfig> configsToWrite) {
+    private void write(Map<String, RouteConfig> configsToWrite, boolean atomic) {
         try {
             Path parent = configFile.getParent();
             if (parent != null) {
@@ -189,7 +204,18 @@ public class RouteConfigStore {
                     node.put("category", config.category());
                 }
             }
-            objectMapper.writerWithDefaultPrettyPrinter().writeValue(configFile.toFile(), root);
+            if (!atomic) {
+                objectMapper.writerWithDefaultPrettyPrinter().writeValue(configFile.toFile(), root);
+                return;
+            }
+            Path target = Files.isSymbolicLink(configFile) ? configFile.toRealPath() : configFile.toAbsolutePath();
+            Path temporary = Files.createTempFile(target.getParent(), ".routes-", ".tmp");
+            try {
+                objectMapper.writerWithDefaultPrettyPrinter().writeValue(temporary.toFile(), root);
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(temporary);
+            }
         } catch (IOException e) {
             throw new RouteException(RouteError.INVALID_PARAMETER, "failed to write route config: " + e.getMessage(), e);
         }
