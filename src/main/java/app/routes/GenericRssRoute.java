@@ -71,12 +71,14 @@ public class GenericRssRoute implements RouteHandler {
         FetchResponse response = null;
         Feed feed;
         String xml;
+        boolean cacheable;
         try {
             response = client.fetch(url, headers);
             if (response.statusCode() == 304 && snapshot == null) {
                 response = client.fetch(url, Map.of());
             }
-            if (store != null && !allowsSnapshot(response)) {
+            cacheable = store != null && allowsSnapshot(response);
+            if (store != null && !cacheable) {
                 store.fetchState().deleteHttpFeedSnapshot(url);
             }
             if (response.statusCode() == 304 && snapshot != null) {
@@ -84,7 +86,7 @@ public class GenericRssRoute implements RouteHandler {
                 feed = cachedFeed;
             } else if (response.statusCode() == 200) {
                 xml = response.body();
-                feed = parse(xml, url);
+                feed = snapshot != null && snapshot.body().equals(xml) ? cachedFeed : parse(xml, url);
             } else {
                 throw new RouteException(RouteError.UPSTREAM_REQUEST_FAILED,
                         "upstream returned HTTP " + response.statusCode());
@@ -103,13 +105,12 @@ public class GenericRssRoute implements RouteHandler {
         }
         if (store != null) {
             Instant now = clock.instant();
-            boolean unchanged = response.statusCode() == 304;
-            if (allowsSnapshot(response)) {
-                store.fetchState().saveHttpFeedSnapshot(new HttpFeedSnapshot(url, xml,
-                        validator(response, "ETag", unchanged ? snapshot.etag() : null),
-                        validator(response, "Last-Modified", unchanged ? snapshot.lastModified() : null)));
-            } else {
-                store.fetchState().deleteHttpFeedSnapshot(url);
+            if (cacheable) {
+                boolean revalidated = response.statusCode() == 304;
+                HttpFeedSnapshot next = new HttpFeedSnapshot(url, xml,
+                        validator(response, "ETag", revalidated ? snapshot.etag() : null),
+                        validator(response, "Last-Modified", revalidated ? snapshot.lastModified() : null));
+                if (!next.equals(snapshot)) store.fetchState().saveHttpFeedSnapshot(next);
             }
             String fingerprint = FeedFingerprint.of(feed);
             boolean changed = previous == null || !fingerprint.equals(previous.contentFingerprint());
