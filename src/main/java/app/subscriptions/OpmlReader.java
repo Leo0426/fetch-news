@@ -66,14 +66,15 @@ final class OpmlReader {
                 continue;
             }
             if (entries.size() >= MAX_FEEDS) throw new IllegalArgumentException("一次最多预览 500 个来源，请分批导入。");
-            entries.add(new Entry(shortLabel(name), url, String.join(" / ", folders)));
+            entries.add(new Entry(name, url, String.join(" / ", folders)));
         }
         if (entries.isEmpty()) throw new IllegalArgumentException("没有找到订阅地址。请确认文件包含 xmlUrl。");
         return List.copyOf(entries);
     }
 
-    private static String shortLabel(String name) {
-        return name.codePointCount(0, name.length()) > 80 ? name.substring(0, name.offsetByCodePoints(0, 80)) : name;
+    static String shortLabel(String name) {
+        if (name.codePointCount(0, name.length()) <= 80) return name;
+        return name.substring(0, name.offsetByCodePoints(0, 79)) + "…";
     }
 
     private static String attribute(XMLStreamReader reader, String field) {

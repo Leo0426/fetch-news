@@ -67,6 +67,14 @@ class AuthIntegrationTest {
     }
 
     @Test
+    void oversizedOpmlKeepsTheImportFormUsable() {
+        given().header("Authorization", "Bearer " + ADMIN_TOKEN).header("HX-Request", "true")
+                .multiPart("file", "large.opml", new byte[1_048_577], "application/xml")
+                .post("/index/subscriptions/opml/preview").then().statusCode(422)
+                .body(containsString("文件过大")).body(containsString("预览来源"));
+    }
+
+    @Test
     void themeAssetsLoadBeforeLoginAndEveryFullPageOffersTheSameChoices() {
         given().redirects().follow(false).get("/theme.js").then().statusCode(200).contentType("text/javascript");
         given().redirects().follow(false).get("/theme-control.css").then().statusCode(200).contentType("text/css");

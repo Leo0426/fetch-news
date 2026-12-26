@@ -88,6 +88,22 @@ class OpmlImportTest {
     }
 
     @Test
+    void previewSkipsOverlongNamesWithoutReservingATruncatedAlias() {
+        String name = "🗞".repeat(80);
+        String xml = """
+                <opml><body>
+                  <outline text="%s长" xmlUrl="https://example.test/long"/>
+                  <outline text="%s" xmlUrl="https://example.test/valid"/>
+                </body></opml>
+                """.formatted(name, name);
+        var preview = importer.preview(1, xml.getBytes(StandardCharsets.UTF_8));
+        assertEquals(1, preview.available());
+        assertEquals("来源名称过长", preview.rows().getFirst().reason());
+        assertNull(preview.rows().getLast().reason());
+        assertEquals(name, preview.rows().getLast().name());
+    }
+
+    @Test
     void rechecksConcurrentEditsAndLeavesOtherSourcesUntouchedOnFailure() throws Exception {
         var preview = importer.preview(1, DOCUMENT.getBytes(StandardCharsets.UTF_8));
         assertFalse(Files.exists(configFile));

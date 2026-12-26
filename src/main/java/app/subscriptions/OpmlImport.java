@@ -68,7 +68,7 @@ public final class OpmlImport {
         }
         String name = entry.name().isEmpty() ? uri.getHost() : entry.name();
         String reason = catalog.reserve(name, uri);
-        if (reason != null) return new Row(index, name, null, -1, reason);
+        if (reason != null) return new Row(index, OpmlReader.shortLabel(name), null, -1, reason);
         Group group = groups.computeIfAbsent(entry.folder(), folder -> {
             String label = folder.substring(folder.lastIndexOf('/') + 1).strip();
             return new Group(groups.size(), folder, runtime.topics().contains(label) ? label : "");
