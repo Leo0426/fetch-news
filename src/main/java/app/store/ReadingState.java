@@ -44,6 +44,60 @@ public final class ReadingState {
                     query TEXT NOT NULL COLLATE NOCASE,
                     PRIMARY KEY (user_id, query)
                 )""");
+        s.execute("""
+                CREATE TABLE IF NOT EXISTS saved_filters (
+                    user_id INTEGER NOT NULL,
+                    name TEXT NOT NULL COLLATE NOCASE,
+                    criteria TEXT NOT NULL,
+                    PRIMARY KEY (user_id, name)
+                ) WITHOUT ROWID
+                """);
+    }
+
+    public record SavedFilter(String name, String criteria) {}
+
+    public List<SavedFilter> savedFilters(long userId) throws SQLException {
+        return store.read(conn -> {
+            var filters = new ArrayList<SavedFilter>();
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT name, criteria FROM saved_filters WHERE user_id = ? ORDER BY name")) {
+                ps.setLong(1, userId);
+                try (ResultSet rows = ps.executeQuery()) {
+                    while (rows.next()) filters.add(new SavedFilter(rows.getString(1), rows.getString(2)));
+                }
+            }
+            return List.copyOf(filters);
+        });
+    }
+
+    public void saveFilter(long userId, String name, String criteria) throws SQLException {
+        synchronized (store) {
+            try (PreparedStatement ps = store.conn.prepareStatement("""
+                    INSERT INTO saved_filters (user_id, name, criteria)
+                    SELECT id, ?, ? FROM users WHERE id = ?
+                      AND (SELECT count(*) FROM saved_filters WHERE user_id = ?) < 30
+                    ON CONFLICT DO NOTHING
+                    """)) {
+                ps.setString(1, name);
+                ps.setString(2, criteria);
+                ps.setLong(3, userId);
+                ps.setLong(4, userId);
+                if (ps.executeUpdate() == 0) {
+                    throw new IllegalArgumentException("筛选名称已存在或已达 30 条上限，请换名或先移除旧筛选。");
+                }
+            }
+        }
+    }
+
+    public void deleteFilter(long userId, String name) throws SQLException {
+        synchronized (store) {
+            try (PreparedStatement ps = store.conn.prepareStatement(
+                    "DELETE FROM saved_filters WHERE user_id = ? AND name = ?")) {
+                ps.setLong(1, userId);
+                ps.setString(2, name);
+                ps.executeUpdate();
+            }
+        }
     }
 
     public record FollowedTopic(String query, boolean matchesQuery) {}
@@ -258,10 +312,28 @@ public final class ReadingState {
         }
     }
 
+    /** Mark only articles that were rendered, even if newer matches arrived after the page loaded. */
+    public void markPageRead(long userId, List<Long> ids) throws SQLException {
+        if (ids.isEmpty()) return;
+        synchronized (store) {
+            String values = String.join(",", Collections.nCopies(ids.size(), "?"));
+            try (PreparedStatement ps = store.conn.prepareStatement("""
+                    INSERT OR IGNORE INTO read_items (user_id, item_link, read_at)
+                    SELECT ?, item_link, ? FROM feed_items WHERE id IN (%s)
+                    """.formatted(values))) {
+                ps.setLong(1, userId);
+                ps.setString(2, Instant.now().toString());
+                for (int i = 0; i < ids.size(); i++) ps.setLong(i + 3, ids.get(i));
+                ps.executeUpdate();
+            }
+        }
+    }
+
     /** Forgets personal reading data when the account is deleted. */
     void deleteAll(long userId) throws SQLException {
         synchronized (store) {
-            for (String sql : List.of("DELETE FROM bookmarks WHERE user_id = ?",
+            for (String sql : List.of("DELETE FROM saved_filters WHERE user_id = ?",
+                    "DELETE FROM bookmarks WHERE user_id = ?",
                     "DELETE FROM read_items WHERE user_id = ?",
                     "DELETE FROM followed_topics WHERE user_id = ?")) {
                 try (PreparedStatement ps = store.conn.prepareStatement(sql)) {
