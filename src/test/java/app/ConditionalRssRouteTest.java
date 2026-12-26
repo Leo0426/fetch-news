@@ -20,6 +20,7 @@ import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.sql.DriverManager;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -228,6 +229,51 @@ class ConditionalRssRouteTest {
             assertEquals(1, fetch(store).items().size());
         }
         assertEquals("\"good\"", requests.getLast().get("if-none-match"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {200, 304})
+    void unchangedResponsesUpdateHealthWithoutWritingTheSnapshot(int status) throws Exception {
+        String body = xml("A");
+        Map<String, String> headers = Map.of("ETag", "\"v1\"");
+        replies.add(new Reply(200, body, headers));
+        replies.add(new Reply(status, status == 304 ? "" : body, status == 304 ? Map.of() : headers));
+        try (FeedStore store = store()) {
+            var first = fetch(store);
+            Instant initial = clock.instant();
+            try (var conn = DriverManager.getConnection("jdbc:sqlite:" + tempDir.resolve("feed.db"));
+                 var statement = conn.createStatement()) {
+                statement.execute("""
+                        CREATE TRIGGER reject_snapshot BEFORE INSERT ON http_feed_snapshots
+                        BEGIN SELECT RAISE(ABORT, 'unexpected snapshot write'); END
+                        """);
+                statement.execute("""
+                        CREATE TRIGGER reject_update BEFORE UPDATE ON http_feed_snapshots
+                        BEGIN SELECT RAISE(ABORT, 'unexpected snapshot update'); END
+                        """);
+            }
+            clock.advance(60);
+            assertEquals(first, fetch(store));
+            var state = store.fetchState().loadFeedRefreshState("/news", url);
+            assertEquals(clock.instant(), state.lastCheckedAt());
+            assertEquals(initial, state.lastChangedAt());
+            assertEquals(status, state.lastHttpStatus());
+            assertEquals(status == 304 ? 0 : body.getBytes(StandardCharsets.UTF_8).length, state.responseBytes());
+            assertEquals(new HttpFeedSnapshot(url, body, "\"v1\"", null), store.fetchState().loadHttpFeedSnapshot(url));
+            assertEquals(2, store.fetchState().getRecentLogs("/news", 5).size());
+        }
+    }
+
+    @Test
+    void identicalBodyOn200StillClearsOmittedValidators() throws Exception {
+        String body = xml("A");
+        replies.add(new Reply(200, body, Map.of("ETag", "\"v1\"", "Last-Modified", "Sat, 03 Oct 2026 12:00:00 GMT")));
+        replies.add(new Reply(200, body, Map.of()));
+        try (FeedStore store = store()) {
+            var first = fetch(store);
+            assertEquals(first, fetch(store));
+            assertEquals(new HttpFeedSnapshot(url, body, null, null), store.fetchState().loadHttpFeedSnapshot(url));
+        }
     }
 
     @Test
