@@ -1,16 +1,13 @@
 package app.subscriptions;
 
+import app.core.FeedLinks;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /** Restrictions on sites visited by the admin feed finder, including every redirect. */
 final class WebsitePolicy {
-    private static final Pattern PRIVATE_PARAMETER = Pattern.compile(
-            "(?i)(?:^|[?&;])(?:key|token|access_token|api[_-]?key|auth|password|secret|signature|sig|passkey)=");
-
     @FunctionalInterface
     interface Resolver {
         InetAddress[] resolve(String host) throws UnknownHostException;
@@ -30,11 +27,9 @@ final class WebsitePolicy {
         } catch (IllegalArgumentException e) {
             throw invalid();
         }
-        boolean http = "http".equalsIgnoreCase(uri.getScheme());
         boolean https = "https".equalsIgnoreCase(uri.getScheme());
-        if (!http && !https || uri.getHost() == null || uri.getRawUserInfo() != null
-                || uri.getPort() != -1 && uri.getPort() != (https ? 443 : 80)
-                || uri.getQuery() != null && PRIVATE_PARAMETER.matcher(uri.getQuery()).find()) throw invalid();
+        if (!FeedLinks.isHttpWithoutCredentials(uri)
+                || uri.getPort() != -1 && uri.getPort() != (https ? 443 : 80)) throw invalid();
         String host = uri.getHost().toLowerCase(Locale.ROOT);
         if (host.contains("%") || host.endsWith(".local") || host.endsWith(".localhost")
                 || !host.contains(".") && !host.contains(":")) throw invalid();

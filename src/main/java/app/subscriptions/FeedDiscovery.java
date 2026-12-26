@@ -1,5 +1,6 @@
 package app.subscriptions;
 
+import app.core.FeedLinks;
 import app.core.FetchClient;
 import app.core.FetchResponse;
 import app.core.RouteError;
@@ -117,7 +118,7 @@ public final class FeedDiscovery {
     // Jsoup may strip user information when it resolves a relative link. Check the original first.
     private static boolean noCredentials(String value) {
         try {
-            return URI.create(value.strip()).getRawUserInfo() == null;
+            return !FeedLinks.hasCredentials(URI.create(value.strip()));
         } catch (IllegalArgumentException invalid) {
             return false;
         }

@@ -74,6 +74,27 @@ class JsonFeedParserTest {
     }
 
     @Test
+    void usesSafeFallbacksForLinksAndImagesAndKeepsPublicParametersAndAnchors() {
+        var feed = FeedParser.parse("""
+                {"version":"https://jsonfeed.org/version/1.1","title":"Links",
+                 "home_page_url":"https://magazine.test/about?%54oken=private",
+                 "items":[
+                   {"id":"42","url":"/profile?AUTH_TOKEN=private","external_url":"/story?keyword=key#section",
+                    "image":"photo.jpg?X-Amz-Signature=private","banner_image":"public.jpg"},
+                   {"id":"https://magazine.test/post#access_token=private","content_text":"Private"},
+                   {"id":"opaque","url":"//user:private@magazine.test/posts","content_text":"Private"},
+                   {"id":"44","url":"/safe?sort=key&tokenizer=lower","content_text":"Public"}
+                 ]}
+                """, BASE);
+        assertFalse(feed.toString().contains("private"));
+        assertEquals("https://magazine.test/", feed.link());
+        assertEquals(2, feed.items().size());
+        assertEquals("https://magazine.test/story?keyword=key#section", feed.items().getFirst().link());
+        assertEquals("https://magazine.test/feeds/public.jpg", feed.items().getFirst().image());
+        assertEquals("https://magazine.test/safe?sort=key&tokenizer=lower", feed.items().getLast().link());
+    }
+
+    @Test
     void invalidDocumentsUseTheExistingRouteErrorAndDoNotExposeSourceContent() {
         for (String invalid : List.of("{\"private\":", "[]", "{\"title\":\"legacy\",\"items\":[]}",
                 "{\"version\":\"https://jsonfeed.org/version/1.1\",\"items\":[]}",

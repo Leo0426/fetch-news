@@ -7,12 +7,9 @@ import java.io.StringWriter;
 import java.net.URI;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /** JSON Feed 1.1. The original JSON API keeps its own wire format. */
 public final class JsonFeedRenderer implements FeedRenderer {
-    private static final Pattern PRIVATE_PARAMETER = Pattern.compile(
-            "(?i)(?:^|[?&;])(?:key|token|access_token|api[_-]?key|auth|password|secret|signature|sig|passkey)=");
     private final ObjectMapper mapper;
 
     public JsonFeedRenderer(ObjectMapper mapper) {
@@ -86,10 +83,7 @@ public final class JsonFeedRenderer implements FeedRenderer {
     private static boolean webLink(String value) {
         if (!present(value)) return false;
         try {
-            URI uri = URI.create(value);
-            return ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
-                    && uri.getHost() != null && uri.getUserInfo() == null
-                    && (uri.getQuery() == null || !PRIVATE_PARAMETER.matcher(uri.getQuery()).find());
+            return FeedLinks.isHttpWithoutCredentials(URI.create(value));
         } catch (IllegalArgumentException invalid) {
             return false;
         }

@@ -71,7 +71,8 @@ class FeedDiscoveryTest {
         var finder = finder(Map.of(SITE, redirect("http://private.test/")));
         for (String url : List.of("file:///test", "ftp://example.test", "https://user:pw@example.test",
                 "https://localhost", "https://private.test", "https://mixed.test", "https://example.test:444",
-                SITE + "?%74oken=private", SITE + "?Key=secret", "not a URL")) {
+                SITE + "?%74oken=private", SITE + "?Key=secret", SITE + "?X-Amz-Signature=private",
+                SITE + "#access_token=private", "not a URL")) {
             assertThrows(IllegalArgumentException.class, () -> finder.find(url));
         }
         assertTrue(requests.isEmpty());
