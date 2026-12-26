@@ -72,9 +72,12 @@ public class ReaderResource {
     public String reader(@RequestParam(defaultValue = "24") int hours) {
         int safeHours = Math.min(Math.max(hours, 1), 168);
         List<StoredItem> stored = List.of();
+        int muteCount = 0;
         if (feedStore != null) {
             try {
-                stored = feedStore.items().loadRecentItems(Duration.ofHours(safeHours));
+                var window = feedStore.items().recent(CurrentUser.id(), Duration.ofHours(safeHours));
+                stored = window.items();
+                muteCount = window.ruleCount();
             } catch (Exception e) {
                 log.warn("failed to load recent items: {}", e.getMessage());
             }
@@ -96,7 +99,8 @@ public class ReaderResource {
             try { readLinks = onPage(feedStore.reading().loadReadLinks(CurrentUser.id()), pageLinks); }
             catch (Exception e) { log.warn("failed to load read links: {}", e.getMessage()); }
         }
-        return templates.readerPage(groups, date, stored.size(), safeHours, aiEnabled, bookmarkedLinks, readLinks, picks);
+        return templates.readerPage(groups, date, stored.size(), safeHours, aiEnabled, bookmarkedLinks,
+                readLinks, picks, muteCount);
     }
 
     @GetMapping(value = "/reader/article", produces = MediaType.TEXT_HTML_VALUE)
@@ -347,9 +351,12 @@ public class ReaderResource {
         }
 
         List<StoredItem> stored = List.of();
+        int muteCount = 0;
         if (feedStore != null) {
             try {
-                stored = feedStore.items().loadItemsForDate(targetDate);
+                var window = feedStore.items().forDate(CurrentUser.id(), targetDate);
+                stored = window.items();
+                muteCount = window.ruleCount();
             } catch (Exception e) {
                 log.warn("failed to load items for briefing date {}: {}", targetDate, e.getMessage());
             }
@@ -366,7 +373,7 @@ public class ReaderResource {
                 .toList();
 
         int articleCount = sections.stream().mapToInt(BriefingSection::totalCount).sum();
-        return templates.briefingPage(sections, targetDate, articleCount);
+        return templates.briefingPage(sections, targetDate, articleCount, muteCount);
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────

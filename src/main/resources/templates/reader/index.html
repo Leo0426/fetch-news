@@ -53,7 +53,10 @@
       </div>
       <button type="submit" class="rd-search-submit" title="搜索全部已保存的标题与摘要">搜索历史</button>
     </form>
-    <p class="reader-toolbar-hint" id="reader-search-hint">输入即筛选本页标题，按 Enter 搜索全部历史。</p>
+    <p class="reader-toolbar-hint" id="reader-search-hint">
+      <span>输入即筛选本页标题，按 Enter 搜索全部历史。</span>
+      <a th:replace="~{reader/navigation :: muteLink}"></a>
+    </p>
     <div class="rd-filter" th:if="${totalCount > 0}" role="group" aria-label="阅读状态">
       <button type="button" class="rd-filter-btn" :class="filter === 'all' && 'active'" :aria-pressed="filter === 'all'" @click="setFilter('all')">全部</button>
       <button type="button" class="rd-filter-btn" :class="filter === 'unread' && 'active'" :aria-pressed="filter === 'unread'" @click="setFilter('unread')">未读 <span x-text="unreadCount()"></span></button>
