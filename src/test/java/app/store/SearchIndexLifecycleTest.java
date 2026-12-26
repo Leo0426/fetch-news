@@ -21,6 +21,60 @@ class SearchIndexLifecycleTest {
     Path tempDir;
 
     @Test
+    void repeatedLinksCountOnceAndKeepTheLastNonNullCover() throws Exception {
+        try (FeedStore store = new FeedStore(tempDir.resolve("duplicates.db"), new ObjectMapper())) {
+            FeedItem first = item("one", "Initial", "obsolete").withImage("https://example.test/a.jpg");
+            FeedItem next = first.withImage("https://example.test/b.jpg");
+            FeedItem last = item("one", "Final", "current");
+            List<FeedItem> batch = List.of(first, next, last);
+            assertEquals(1, store.saveItems("/first", batch));
+            assertEquals(0, store.saveItems("/second", batch));
+            assertEquals(last.withImage(next.image()), store.loadItem(last.link()));
+            assertEquals(List.of(last.link()), matches(store, "current"));
+            assertTrue(matches(store, "obsolete").isEmpty());
+        }
+    }
+
+    @Test
+    void unchangedTextSkipsIndexWritesButRefreshesMetadataAndSources() throws Exception {
+        Path database = tempDir.resolve("refresh.db");
+        FeedItem original = item("one", "Stable", null);
+        FeedItem updated = new FeedItem("Stable", original.link(), null, null, "Editor", List.of("News"));
+        try (FeedStore store = new FeedStore(database, new ObjectMapper())) {
+            store.saveItems("/first", List.of(original, item("two", "Before", "body")));
+            store.aiCache().saveSummary(original.link(), "cached", "model");
+            execute(database, "UPDATE feed_items SET last_seen_at = '2000-01-01T00:00:00Z'");
+            execute(database, "UPDATE feed_item_sources SET last_seen_at = '2000-01-01T00:00:00Z'");
+            failIndexInsert(database, "one");
+
+            assertEquals(0, store.saveItems("/first", List.of(original)));
+            assertEquals(1, store.saveItems("/second", List.of(item("one", "Transient", "discard"), updated,
+                    item("two", "After", "body"), item("three", "New", "added"))));
+            assertEquals(updated, store.loadItem(original.link()));
+            try (var statement = store.conn.createStatement();
+                 var rows = statement.executeQuery("""
+                         SELECT COUNT(*) FROM feed_item_sources src JOIN feed_items fi USING (item_link)
+                         WHERE fi.route_path = '/first' AND fi.item_link = 'https://example.test/one'
+                           AND src.last_seen_at > '2001' AND fi.last_seen_at > '2001'
+                         """)) {
+                assertTrue(rows.next());
+                assertEquals(2, rows.getInt(1));
+            }
+            execute(database, "DROP TRIGGER fail_index_insert");
+        }
+        try (FeedStore store = new FeedStore(database, new ObjectMapper())) {
+            assertEquals(List.of(original.link()), matches(store, "Stable cached"));
+            assertEquals(List.of(link("two")), matches(store, "After"));
+            assertTrue(matches(store, "Before").isEmpty());
+            assertEquals(List.of(link("three")), matches(store, "added"));
+            store.saveItems("/first", List.of(item("one", "Stable", "replacement")));
+            assertEquals(List.of(original.link()), matches(store, "replacement cached"));
+            store.saveItems("/first", List.of(original));
+            assertTrue(matches(store, "replacement").isEmpty());
+        }
+    }
+
+    @Test
     void failedIndexUpdateRollsBackTheWholeArticleBatchAndAllowsRetry() throws Exception {
         Path database = tempDir.resolve("search.db");
         try (FeedStore store = new FeedStore(database, new ObjectMapper())) {

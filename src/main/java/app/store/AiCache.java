@@ -5,10 +5,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Cached AI output per article: generated summaries and extracted article text.
@@ -33,7 +33,7 @@ public final class AiCache {
                     .map(FeedItem::link)
                     .toList();
             if (links.isEmpty()) return items;
-            String placeholders = String.join(",", Collections.nCopies(links.size(), "?"));
+            String placeholders = FeedStore.placeholders(links.size());
             Map<String, String> extracts = new HashMap<>();
             try (PreparedStatement ps = store.conn.prepareStatement(
                     "SELECT item_link, content FROM ai_extracts WHERE item_link IN (" + placeholders + ")")) {
@@ -91,7 +91,7 @@ public final class AiCache {
         return store.read(conn -> {
             Map<String, String> result = new HashMap<>();
             if (links.isEmpty()) return result;
-            String placeholders = String.join(",", Collections.nCopies(links.size(), "?"));
+            String placeholders = FeedStore.placeholders(links.size());
             try (PreparedStatement ps = conn.prepareStatement(
                     "SELECT item_link, summary FROM ai_summaries WHERE item_link IN (" + placeholders + ")")) {
                 for (int i = 0; i < links.size(); i++) ps.setString(i + 1, links.get(i));
@@ -133,7 +133,7 @@ public final class AiCache {
                     ps.setString(4, model);
                     ps.executeUpdate();
                 }
-                store.searchIndex().refreshSearchIndex(List.of(itemLink));
+                store.searchIndex().refreshSearchIndex(Set.of(itemLink));
                 return null;
             });
         }
