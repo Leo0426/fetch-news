@@ -44,6 +44,26 @@ class DefaultFetchClientBodyTest {
     }
 
     @Test
+    void singleHopDiscoveryLimitsBothWireAndDecodedBytesWithoutChangingNormalFetches() throws Exception {
+        byte[] large = new byte[(2 << 20) + 1];
+        byte[] compressed = gzip(large);
+        try (TestServer server = new TestServer(exchange -> {
+            try (exchange) {
+                boolean zipped = exchange.getRequestURI().getQuery() != null;
+                byte[] body = zipped ? compressed : large;
+                if (zipped) exchange.getResponseHeaders().set("Content-Encoding", "gzip");
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+            }
+        })) {
+            var client = client(Duration.ofSeconds(5));
+            assertThrows(IOException.class, () -> client.fetchOnce(server.url()));
+            assertThrows(IOException.class, () -> client.fetchOnce(server.url() + "?gzip"));
+            assertEquals(large.length, client.fetch(server.url() + "?gzip", Map.of()).body().length());
+        }
+    }
+
+    @Test
     void rejectsBodiesOverTheLimitInsteadOfBufferingThem() throws Exception {
         try (TestServer server = new TestServer(exchange -> {
             try (exchange) {

@@ -46,6 +46,8 @@ class JsonFeedRendererTest {
                 new FeedItem(null, "https://example.test/b", null, null, null, List.of()),
                 new FeedItem("bad", "javascript:void(0)", "bad", null, null, List.of()),
                 new FeedItem("bad", "https://user:private@feed.test/", "bad", null, null, List.of()),
+                new FeedItem("bad", "https://feed.test/?X-Goog-Signature=private", "bad", null, null, List.of()),
+                new FeedItem("bad", "https://feed.test/#access_token=private", "bad", null, null, List.of()),
                 new FeedItem("bad", null, "bad", null, null, List.of())));
         String body = renderer.render(feed);
         assertFalse(body.contains("private"));

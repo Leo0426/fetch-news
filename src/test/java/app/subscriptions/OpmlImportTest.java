@@ -88,6 +88,19 @@ class OpmlImportTest {
     }
 
     @Test
+    void skipsSignedAddressesWithoutEchoingTheUrlOrSourceName() {
+        var preview = importer.preview(1, """
+                <opml><body>
+                  <outline text="private" xmlUrl="https://example.test/file?X-Amz-Signature=private"/>
+                  <outline text="private" xmlUrl="https://example.test/feed?Auth%2DToken=private"/>
+                  <outline text="站点" xmlUrl="https://example.test/news?keyword=auth"/>
+                </body></opml>
+                """.getBytes(StandardCharsets.UTF_8));
+        assertEquals(1, preview.available());
+        assertFalse(preview.toString().contains("private"));
+    }
+
+    @Test
     void previewSkipsOverlongNamesWithoutReservingATruncatedAlias() {
         String name = "🗞".repeat(80);
         String xml = """

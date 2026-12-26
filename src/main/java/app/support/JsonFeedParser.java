@@ -2,6 +2,7 @@ package app.support;
 
 import app.core.Feed;
 import app.core.FeedItem;
+import app.core.FeedLinks;
 import app.core.RouteError;
 import app.core.RouteException;
 import app.core.XmlEscaper;
@@ -12,19 +13,23 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import java.net.URI;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import org.jsoup.Jsoup;
 
 final class JsonFeedParser {
     private static final ObjectReader READER = new ObjectMapper().readerFor(JsonNode.class)
             .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    private static final Set<String> URL_FIELDS = Set.of("home_page_url", "feed_url", "next_url", "icon",
+            "favicon", "id", "url", "external_url", "image", "banner_image", "avatar");
 
     private JsonFeedParser() {}
 
-    static Feed parse(String body, String baseUrl) {
+    static FeedParser.Parsed parse(String body, String baseUrl) {
         JsonNode root;
         try {
             root = READER.readTree(body);
@@ -55,7 +60,31 @@ final class JsonFeedParser {
             items.put(link, article(entry, link, authors, baseUrl));
         }
         String description = text(root, "description");
-        return new Feed(title, site, description == null ? "" : description, List.copyOf(items.values()));
+        var feed = new Feed(title, site, description == null ? "" : description, List.copyOf(items.values()));
+        return new FeedParser.Parsed(feed, allowSnapshot(root));
+    }
+
+    // An HTTP snapshot includes unselected links too, such as attachment URLs and unused fallbacks.
+    private static boolean allowSnapshot(JsonNode root) {
+        var pending = new ArrayDeque<JsonNode>();
+        pending.push(root);
+        while (!pending.isEmpty()) {
+            JsonNode node = pending.pop();
+            for (JsonNode child : node) {
+                if (child.isContainerNode()) pending.push(child);
+            }
+            if (!node.isObject()) continue;
+            for (String key : URL_FIELDS) {
+                String raw = text(node, key);
+                if (raw == null || raw.indexOf('?') < 0 && raw.indexOf('#') < 0 && raw.indexOf('@') < 0) continue;
+                try {
+                    if (FeedLinks.hasCredentials(URI.create(raw.strip()))) return false;
+                } catch (IllegalArgumentException invalid) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private static FeedItem article(JsonNode entry, String link, String authors, String baseUrl) {
@@ -108,10 +137,7 @@ final class JsonFeedParser {
         try {
             URI uri = URI.create(value.strip());
             if (base != null && !uri.isAbsolute()) uri = URI.create(base).resolve(uri);
-            if (uri.getHost() == null || uri.getUserInfo() != null) return null;
-            if ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme())) {
-                return uri.toString();
-            }
+            if (FeedLinks.isHttpWithoutCredentials(uri)) return uri.toString();
         } catch (IllegalArgumentException ignored) {
             // A bad optional URL should not discard other articles.
         }

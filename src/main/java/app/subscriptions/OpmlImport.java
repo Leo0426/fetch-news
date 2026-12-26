@@ -1,6 +1,7 @@
 package app.subscriptions;
 
 import app.AppRuntime;
+import app.core.FeedLinks;
 import app.core.RouteConfig;
 import app.core.RouteException;
 import com.github.benmanes.caffeine.cache.Cache;
@@ -15,13 +16,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 
 @Service
 public final class OpmlImport {
-    private static final Pattern PRIVATE = Pattern.compile(
-            "(?i)(?:^|[?&;])(?:key|token|access_token|api[_-]?key|auth|password|secret|signature|sig|passkey)=");
     private final AppRuntime runtime;
     private final Cache<DraftKey, Preview> drafts = Caffeine.newBuilder()
             .maximumSize(32).expireAfterWrite(Duration.ofMinutes(10)).build();
@@ -63,7 +61,7 @@ public final class OpmlImport {
             return new Row(index, "第 " + (index + 1) + " 项", null, -1, "地址缺失、无效或含登录信息");
         }
         URI uri = URI.create(url);
-        if (uri.getFragment() != null || (uri.getQuery() != null && PRIVATE.matcher(uri.getQuery()).find())) {
+        if (uri.getFragment() != null || FeedLinks.hasCredentials(uri)) {
             return new Row(index, "第 " + (index + 1) + " 项", null, -1, "地址含密钥参数或片段，已跳过");
         }
         String name = entry.name().isEmpty() ? uri.getHost() : entry.name();

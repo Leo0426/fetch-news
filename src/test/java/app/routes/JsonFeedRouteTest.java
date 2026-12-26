@@ -1,7 +1,9 @@
 package app.routes;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.auth.UserAccount;
 import app.core.FetchClient;
@@ -12,6 +14,7 @@ import app.core.RouteException;
 import app.core.RouteMatch;
 import app.fetch.FeedFetcher;
 import app.store.FeedStore;
+import app.store.HttpFeedSnapshot;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -57,6 +60,56 @@ class JsonFeedRouteTest {
             assertEquals("https://example.test/cover.jpg", article.item().image());
             assertEquals("故事", article.item().title());
             assertEquals(body, store.fetchState().loadHttpFeedSnapshot(URL).body());
+        }
+    }
+
+    @Test
+    void dropsPrivateSnapshotsIncludingUrlsInUnselectedFieldsAndKeepsUsableArticles(@TempDir Path path)
+            throws Exception {
+        String privateDoc = """
+                {"version":"https://jsonfeed.org/version/1.1","title":"News",
+                 "items":[{"id":"p","url":"https://example.test/news",
+                           "external_url":"https://example.test/ref?access_token=private",
+                           "title":"Public article","content_text":"Available"}]}
+                """;
+        var client = new FetchClient() {
+            public String get(String url) {
+                throw new AssertionError("Use the shared conditional fetch path");
+            }
+
+            public FetchResponse fetch(String url, Map<String, String> headers) {
+                assertTrue(headers.isEmpty());
+                return new FetchResponse(200, Map.of("ETag", List.of("\"new\"")), privateDoc);
+            }
+        };
+        try (var store = new FeedStore(path.resolve("feed.db"), new ObjectMapper())) {
+            store.fetchState().saveHttpFeedSnapshot(new HttpFeedSnapshot(URL, privateDoc, "\"old\"", null));
+            var match = new RouteMatch(new GenericRssRoute(client, store), CONTEXT);
+            var fetcher = new FeedFetcher(store);
+            for (int i = 0; i < 2; i++) {
+                fetcher.fetch(match, CONTEXT, "/demo");
+                assertNull(store.fetchState().loadHttpFeedSnapshot(URL));
+            }
+            assertEquals(1, store.items().countItems("/demo"));
+            var saved = store.loadArticle(UserAccount.OWNER_ID, "https://example.test/news");
+            assertEquals("Public article", saved.item().title());
+        }
+    }
+
+    @Test
+    void nestedSignedAttachmentInvalidatesAPreviouslyPublicSnapshot(@TempDir Path path) throws Exception {
+        String published = """
+                {"version":"https://jsonfeed.org/version/1.1","title":"News",
+                 "items":[{"id":"a","url":"https://example.test/a","title":"Story"}]}
+                """;
+        String changed = published.replace("\"title\":\"Story\"", """
+                "title":"Story","attachments":[{"url":"media.mp3?%73ig=private","mime_type":"audio/mpeg"}]
+                """);
+        try (var store = new FeedStore(path.resolve("feed.db"), new ObjectMapper())) {
+            store.fetchState().saveHttpFeedSnapshot(new HttpFeedSnapshot(URL, published, "\"old\"", null));
+            var route = new GenericRssRoute(url -> changed, store);
+            assertEquals("Story", route.handle(CONTEXT).items().getFirst().title());
+            assertNull(store.fetchState().loadHttpFeedSnapshot(URL));
         }
     }
 

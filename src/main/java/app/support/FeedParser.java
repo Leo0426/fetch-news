@@ -16,6 +16,7 @@ import org.jsoup.parser.Parser;
  * Parses upstream RSS 2.0, Atom and JSON Feed documents into the normalized Feed model.
  */
 public final class FeedParser {
+    public record Parsed(Feed feed, boolean allowSnapshot) {}
 
     private FeedParser() {}
 
@@ -28,15 +29,19 @@ public final class FeedParser {
      * @throws RouteException when the document is not a recognized feed format
      */
     public static Feed parse(String body, String baseUrl) {
+        return parseDocument(body, baseUrl).feed();
+    }
+
+    public static Parsed parseDocument(String body, String baseUrl) {
         String input = body.stripLeading();
         if (input.startsWith("\uFEFF")) input = input.substring(1).stripLeading();
         if (input.startsWith("{") || input.startsWith("[")) return JsonFeedParser.parse(input, baseUrl);
         Document doc = Jsoup.parse(input, baseUrl, Parser.xmlParser());
         if (doc.selectFirst("channel") != null) {
-            return parseRss(doc, baseUrl);
+            return new Parsed(parseRss(doc, baseUrl), true);
         }
         if (doc.selectFirst("feed") != null) {
-            return parseAtom(doc, baseUrl);
+            return new Parsed(parseAtom(doc, baseUrl), true);
         }
         throw new RouteException(RouteError.UPSTREAM_INVALID_CONTENT,
                 "not a recognized RSS, Atom or JSON Feed document");
