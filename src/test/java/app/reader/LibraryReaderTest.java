@@ -79,6 +79,8 @@ class LibraryReaderTest {
         store.saveItems("/alpha", articles(1, 103));
         var first = page(owner, "/reader/search?q=news&state=unread&sort=recent&source=%2Falpha");
         assertEquals(100, first.select(".search-result").size());
+        assertEquals(1, first.select("#reader-shortcuts").size());
+        assertTrue(first.select(".reader-shortcuts").text().contains("搜索历史"));
         assertEquals(link(103), first.selectFirst(".search-result").attr("data-link"));
         String next = first.select("a[rel=next]").attr("href");
         assertTrue(next.contains("through=103"));

@@ -115,7 +115,7 @@
             <svg th:replace="~{shared/icons :: icon('list')}"></svg><span>列表</span>
           </button>
         </div>
-        <details class="reader-shortcuts"><summary id="reader-shortcuts">键盘快捷键 <kbd>?</kbd></summary><p><kbd>j</kbd> / <kbd>k</kbd> 上下移动 · <kbd>o</kbd> 原文 · <kbd>i</kbd> 站内阅读 · <kbd>b</kbd> 收藏 · <kbd>r</kbd> 已读 · <kbd>/</kbd> 筛选标题</p></details>
+        <details th:replace="~{reader/navigation :: shortcuts('筛选标题')}"></details>
     </div>
     </div>
   </section>

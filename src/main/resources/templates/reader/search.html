@@ -124,6 +124,9 @@
             <input type="hidden" name="followed" th:value="${!page.followed()}">
             <button class="btn" type="submit" title="只保存关键词，不包含其他筛选" th:text="${page.followed()} ? '取消关注' : '关注此搜索'">关注此搜索</button>
           </form>
+          <th:block th:if="${!page.items.isEmpty()}">
+            <details th:replace="~{reader/navigation :: shortcuts('搜索历史')}"></details>
+          </th:block>
         </div>
 
         <form class="library-mark" action="/reader/search/read" method="post"

@@ -70,6 +70,8 @@
       try { window.sessionStorage.removeItem(contextKey); } catch (_) {}
     }
     if (!Array.isArray(saved?.candidates) || !Number.isFinite(saved.offset)) return;
+    // A shortcut or click can move focus before Alpine finishes restoring the list.
+    if (document.activeElement && document.activeElement !== document.body) return;
     const anchors = new Map();
     for (const link of document.querySelectorAll('[data-article-link]')) {
       const id = articleId(link);
