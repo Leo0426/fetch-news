@@ -15,11 +15,11 @@
              placeholder="例如：我的科学阅读" maxlength="80" required autocomplete="off">
     </div>
     <div class="field">
-      <label class="field-label" for="subscription-feed-url">RSS / Atom 地址</label>
+      <label class="field-label" for="subscription-feed-url">订阅地址</label>
       <input class="ui-control" id="subscription-feed-url" name="feedUrl" type="url" th:value="${feedUrl}"
              placeholder="https://example.com/feed.xml" maxlength="2048" required autocomplete="off"
              spellcheck="false" aria-describedby="subscription-feed-hint">
-      <span class="field-hint" id="subscription-feed-hint">粘贴以 http:// 或 https:// 开头的订阅地址。</span>
+      <span class="field-hint" id="subscription-feed-hint">支持 RSS、Atom 和 JSON Feed 1.0 / 1.1，请填写完整的 HTTP(S) 地址。</span>
     </div>
     <div class="form-acts">
       <button class="btn primary" type="submit">保存来源</button>
