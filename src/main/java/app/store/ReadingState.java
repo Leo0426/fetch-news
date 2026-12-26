@@ -38,6 +38,7 @@ public final class ReadingState {
                     read_at   TEXT NOT NULL,
                     PRIMARY KEY (user_id, item_link)
                 )""", "item_link, read_at");
+        ReaderMutes.createSchema(s);
         s.execute("""
                 CREATE TABLE IF NOT EXISTS followed_topics (
                     user_id INTEGER NOT NULL,
@@ -335,6 +336,7 @@ public final class ReadingState {
             for (String sql : List.of("DELETE FROM saved_filters WHERE user_id = ?",
                     "DELETE FROM bookmarks WHERE user_id = ?",
                     "DELETE FROM read_items WHERE user_id = ?",
+                    "DELETE FROM reader_mutes WHERE user_id = ?",
                     "DELETE FROM followed_topics WHERE user_id = ?")) {
                 try (PreparedStatement ps = store.conn.prepareStatement(sql)) {
                     ps.setLong(1, userId);
