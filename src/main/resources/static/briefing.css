@@ -311,7 +311,8 @@ h2.modal-ttl { margin: 0; font-weight: 650; }
   .reader-digest-head .rd-meta { width: auto; }
   .reader-digest-head .rd-mark-all { min-height: 40px; padding: 0 12px; font-size: 12px; }
   .reader-toolbar { padding: 16px; margin-bottom: 24px; }
-  .reader-page[data-reader] .reader-toolbar-hint { display: none; }
+  .reader-page[data-reader] .reader-toolbar-hint > span { display: none; }
+  .reader-page[data-reader] #reader-search-hint { margin: 0; }
   .reader-page[data-reader] .rd-filter { margin-top: 12px; }
   .reader-refinements > summary { gap: 6px; }
   .reader-filter-group { display: block; }
@@ -439,4 +440,41 @@ h2.modal-ttl { margin: 0; font-weight: 650; }
   .subscription-frequency, .subscription-start .subscription-schedule { flex-basis: auto; }
   .subscription-start .subscription-schedule { align-self: flex-start; }
   .subscription-settings, .subscription-pause { min-height: 44px; }
+}
+
+.mute-link { display: inline-block; color: var(--accent-dk); font-size: 13px; }
+.bf-mute { text-align: right; margin: -10px 0 18px; }
+.mute-settings { max-width: 800px; margin: 32px auto; }
+.mute-settings > p { color: var(--ink-soft); line-height: 1.85; margin: 12px 0; }
+.mute-settings h2 { font-size: 20px; margin: 30px 0 14px; }
+.mute-settings h2 span { color: var(--ink-soft); font-size: 14px; font-weight: 400; }
+.mute-add {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 12px;
+  margin: 24px 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper-soft);
+}
+.mute-add label { display: grid; min-width: 0; gap: 8px; font-size: 14px; }
+.mute-add small { grid-column: 1/-1; color: var(--ink-soft); line-height: 1.7; }
+.mute-settings .btn { min-height: 44px; }
+.mute-rules { margin: 0 0 24px; padding: 0; list-style: none; }
+.mute-rules li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.mute-rules li > div { overflow-wrap: anywhere; }
+.mute-rules span { display: block; color: var(--ink-soft); font-size: 13px; margin-top: 4px; }
+.mute-rules form { flex-shrink: 0; }
+@media (max-width: 700px) {
+  .mute-add { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .mute-settings .rd-title { font-size: 30px; }
 }

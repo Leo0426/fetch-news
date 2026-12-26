@@ -112,53 +112,68 @@ public final class ItemQueries {
         return result;
     }
 
-    /**
-     * Returns all items first seen within {@code window} of now, newest first.
-     * Capped at 500 rows so the reader stays fast regardless of volume.
-     */
+    public record ReaderWindow(List<StoredItem> items, int ruleCount) {}
+
     public List<StoredItem> loadRecentItems(Duration window) throws SQLException {
+        return recent(0, window).items();
+    }
+
+    public ReaderWindow recent(long userId, Duration window) throws SQLException {
+        return readerWindow(userId, Instant.now().minus(window), null, 500);
+    }
+
+    public List<StoredItem> loadItemsForDate(LocalDate date) throws SQLException {
+        return forDate(0, date).items();
+    }
+
+    public ReaderWindow forDate(long userId, LocalDate date) throws SQLException {
+        ZoneId tz = ZoneId.systemDefault();
+        return readerWindow(userId, date.atStartOfDay(tz).toInstant(),
+                date.plusDays(1).atStartOfDay(tz).toInstant(), 1000);
+    }
+
+    private ReaderWindow readerWindow(long userId, Instant start, Instant end, int limit) throws SQLException {
         return store.read(conn -> {
-            String since = Instant.now().minus(window).toString();
-            List<StoredItem> result = new ArrayList<>();
+            int count;
+            try {
+                count = userId == 0 ? 0 : ReaderMutes.count(conn, userId);
+            } catch (SQLException unavailable) {
+                // Keep the original reader available and signal that personal filtering was skipped.
+                count = -1;
+            }
+            String mute = count <= 0 ? "" : """
+                    AND NOT EXISTS (
+                        SELECT 1 FROM reader_mutes m
+                        WHERE m.user_id = ? AND (m.source = '' OR m.source = feed_items.route_path)
+                          AND (m.term = '' OR instr(lower(feed_items.title), lower(m.term)) > 0)
+                    )
+                    """;
+            String filter = end == null ? "" : "AND rtrim(first_seen_at, 'Z') < ?";
+            List<StoredItem> items = new ArrayList<>();
             try (PreparedStatement ps = conn.prepareStatement(FeedStore.selectItems("""
                     FROM feed_items
-                    WHERE first_seen_at >= ?
-                    ORDER BY first_seen_at DESC
-                    LIMIT 500
-                    """))) {
-                ps.setString(1, since);
+                    WHERE rtrim(first_seen_at, 'Z') >= ? %s
+                    %s
+                    ORDER BY rtrim(first_seen_at, 'Z') DESC, id DESC
+                    LIMIT ?
+                    """.formatted(filter, mute)))) {
+                int index = 1;
+                ps.setString(index++, boundary(start));
+                if (end != null) ps.setString(index++, boundary(end));
+                if (count > 0) ps.setLong(index++, userId);
+                ps.setInt(index, limit);
                 try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) result.add(FeedStore.readStoredItem(rs));
+                    while (rs.next()) items.add(FeedStore.readStoredItem(rs));
                 }
             }
-            return result;
+            return new ReaderWindow(items, count);
         });
     }
 
-    /**
-     * Returns items whose {@code first_seen_at} falls within the given calendar date
-     * (system default timezone), ordered newest-first.
-     */
-    public List<StoredItem> loadItemsForDate(LocalDate date) throws SQLException {
-        return store.read(conn -> {
-            ZoneId tz = ZoneId.systemDefault();
-            String from = date.atStartOfDay(tz).toInstant().toString();
-            String to   = date.plusDays(1).atStartOfDay(tz).toInstant().toString();
-            List<StoredItem> result = new ArrayList<>();
-            try (PreparedStatement ps = conn.prepareStatement(FeedStore.selectItems("""
-                    FROM feed_items
-                    WHERE first_seen_at >= ? AND first_seen_at < ?
-                    ORDER BY first_seen_at DESC
-                    LIMIT 1000
-                    """))) {
-                ps.setString(1, from);
-                ps.setString(2, to);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) result.add(FeedStore.readStoredItem(rs));
-                }
-            }
-            return result;
-        });
+    // UTC text omits trailing fractions. Strip the suffix for exact midnight boundaries.
+    private static String boundary(Instant instant) {
+        String value = instant.toString();
+        return value.substring(0, value.length() - 1);
     }
 
     /**
