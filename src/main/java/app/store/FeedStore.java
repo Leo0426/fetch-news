@@ -62,6 +62,7 @@ public class FeedStore implements Closeable {
     private final AccountStore accounts = new AccountStore(this);
     private final ReadingState reading = new ReadingState(this);
     private final FeedSchema schema = new FeedSchema(this);
+    private final FeedItemWriter writer = new FeedItemWriter(this);
     private final ItemQueries items = new ItemQueries(this);
     private final AiCache aiCache = new AiCache(this);
     private final SearchIndex searchIndex = new SearchIndex(this);
@@ -239,69 +240,7 @@ public class FeedStore implements Closeable {
      * Upserts all items for a route and returns the count of newly inserted items.
      */
     public synchronized int saveItems(String routePath, List<FeedItem> items) throws SQLException {
-        List<FeedItem> valid = items.stream()
-                .filter(i -> i.link() != null && !i.link().isBlank())
-                .toList();
-        if (valid.isEmpty()) return 0;
-
-        return inTransaction(() -> upsertItems(routePath, valid));
-    }
-
-    private int upsertItems(String routePath, List<FeedItem> valid) throws SQLException {
-        // Count pre-existing items globally (cross-route dedup: same link = same article)
-        String placeholders = String.join(",", Collections.nCopies(valid.size(), "?"));
-        int existing = 0;
-        try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT COUNT(*) FROM feed_items WHERE item_link IN (" + placeholders + ")")) {
-            for (int i = 0; i < valid.size(); i++) ps.setString(i + 1, valid.get(i).link());
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) existing = rs.getInt(1);
-            }
-        }
-
-        // Upsert — on conflict keep original route_path and first_seen_at (first route wins)
-        String now = Instant.now().toString();
-        try (PreparedStatement ps = conn.prepareStatement("""
-                INSERT INTO feed_items
-                    (route_path,item_link,title,description,author,pub_date,categories,first_seen_at,last_seen_at,image)
-                VALUES (?,?,?,?,?,?,?,?,?,?)
-                ON CONFLICT(item_link) DO UPDATE SET
-                    title        = excluded.title,
-                    description  = excluded.description,
-                    author       = excluded.author,
-                    pub_date     = excluded.pub_date,
-                    categories   = excluded.categories,
-                    last_seen_at = excluded.last_seen_at,
-                    image        = coalesce(excluded.image, feed_items.image)
-                """)) {
-            for (FeedItem item : valid) {
-                ps.setString(1, routePath);
-                ps.setString(2, item.link());
-                ps.setString(3, item.title());
-                ps.setString(4, item.description());
-                ps.setString(5, item.author());
-                ps.setString(6, item.pubDate() != null ? item.pubDate().toString() : null);
-                ps.setString(7, toJson(item.categories()));
-                ps.setString(8, now);
-                ps.setString(9, now);
-                ps.setString(10, item.image());
-                ps.addBatch();
-            }
-            ps.executeBatch();
-        }
-        try (PreparedStatement ps = conn.prepareStatement("""
-                INSERT INTO feed_item_sources(item_link,route_path,first_seen_at,last_seen_at) VALUES(?,?,?,?)
-                ON CONFLICT(item_link,route_path) DO UPDATE SET last_seen_at=excluded.last_seen_at
-                """)) {
-            for (FeedItem item : valid) {
-                ps.setString(1, item.link()); ps.setString(2, routePath);
-                ps.setString(3, now); ps.setString(4, now); ps.addBatch();
-            }
-            ps.executeBatch();
-        }
-        searchIndex().refreshSearchIndex(valid.stream().map(FeedItem::link).toList());
-
-        return valid.size() - existing;
+        return writer.saveItems(routePath, items);
     }
 
     /**
@@ -391,6 +330,10 @@ public class FeedStore implements Closeable {
         return String.join(", ", ITEM_COLUMNS.stream().map(column -> alias + column).toList());
     }
 
+    static String placeholders(int size) {
+        return String.join(",", Collections.nCopies(size, "?"));
+    }
+
     static String selectItems(String fromClause) {
         return "SELECT " + itemColumns("") + "\n" + fromClause;
     }
@@ -453,15 +396,6 @@ public class FeedStore implements Closeable {
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────
-
-    private String toJson(List<String> list) {
-        if (list == null || list.isEmpty()) return "[]";
-        try {
-            return mapper.writeValueAsString(list);
-        } catch (Exception e) {
-            return "[]";
-        }
-    }
 
     private List<String> fromJson(String json) {
         if (json == null || json.isBlank()) return List.of();

@@ -6,8 +6,8 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -171,28 +171,19 @@ public final class SearchIndex {
         }
     }
 
-    void refreshSearchIndex(List<String> links) throws SQLException {
-        List<String> valid = links.stream()
-                .filter(link -> link != null && !link.isBlank())
-                .distinct()
-                .toList();
-        if (valid.isEmpty()) return;
-        String placeholders = String.join(",", Collections.nCopies(valid.size(), "?"));
-        try (PreparedStatement delete = store.conn.prepareStatement(
-                     "DELETE FROM feed_search_fts WHERE rowid IN (SELECT id FROM feed_items WHERE item_link IN ("
-                             + placeholders + "))");
-             PreparedStatement insert = store.conn.prepareStatement("""
-                     INSERT INTO feed_search_fts(rowid, title, description, summary)
-                     SELECT fi.id, fi.title, fi.description, s.summary
-                     FROM feed_items fi
-                     LEFT JOIN ai_summaries s ON s.item_link = fi.item_link
-                     WHERE fi.item_link IN (%s)
-                     """.formatted(placeholders))) {
-            for (int i = 0; i < valid.size(); i++) {
-                delete.setString(i + 1, valid.get(i));
-                insert.setString(i + 1, valid.get(i));
-            }
-            delete.executeUpdate();
+    void refreshSearchIndex(Set<String> links) throws SQLException {
+        if (links.isEmpty()) return;
+        String placeholders = FeedStore.placeholders(links.size());
+        // contentless_delete=1 supports replacing all indexed columns in a single statement.
+        try (PreparedStatement insert = store.conn.prepareStatement("""
+                INSERT OR REPLACE INTO feed_search_fts(rowid, title, description, summary)
+                SELECT fi.id, fi.title, fi.description, s.summary
+                FROM feed_items fi
+                LEFT JOIN ai_summaries s ON s.item_link = fi.item_link
+                WHERE fi.item_link IN (%s)
+                """.formatted(placeholders))) {
+            int index = 1;
+            for (String link : links) insert.setString(index++, link);
             insert.executeUpdate();
         }
     }
