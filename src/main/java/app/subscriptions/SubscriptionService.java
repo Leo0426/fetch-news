@@ -51,7 +51,7 @@ public class SubscriptionService {
                 throw new IllegalArgumentException("这个名称已被使用，请换一个名称；原有订阅不会更改。");
             if (configs.stream().anyMatch(config -> url.equals(config.feedUrl())))
                 throw new IllegalArgumentException("这个订阅地址已添加，请回到订阅来源查看或恢复订阅。");
-            String path = "/feeds/" + UUID.nameUUIDFromBytes(url.getBytes(StandardCharsets.UTF_8));
+            String path = rssPath(url);
             if (configs.stream().anyMatch(config -> path.equals(config.path()))
                     || !runtime.routeConfigStore().get(path).equals(RouteConfig.defaults(path)))
                 throw new IllegalArgumentException("这个订阅地址对应的来源已存在，请回到订阅来源查看。");
@@ -217,7 +217,11 @@ public class SubscriptionService {
         runtime.rssFeedUrl(config);
     }
 
-    private static void validateRssUrl(String url) {
+    static String rssPath(String url) {
+        return "/feeds/" + UUID.nameUUIDFromBytes(url.getBytes(StandardCharsets.UTF_8));
+    }
+
+    static void validateRssUrl(String url) {
         if (!url.isEmpty() && url.length() <= 2048) {
             try {
                 URI uri = URI.create(url);
