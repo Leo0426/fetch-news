@@ -26,11 +26,11 @@ public record LibraryFilter(String source, State state, boolean saved, LocalDate
         if (state == State.UNREAD) sql.append(" AND r.item_link IS NULL");
         if (saved) sql.append(" AND b.item_link IS NOT NULL");
         if (from != null) {
-            sql.append(" AND fi.first_seen_at >= ?");
+            sql.append(" AND rtrim(fi.first_seen_at, 'Z') >= ?");
             parameters.add(boundary(from));
         }
         if (to != null) {
-            sql.append(" AND fi.first_seen_at < ?");
+            sql.append(" AND rtrim(fi.first_seen_at, 'Z') < ?");
             parameters.add(boundary(to.plusDays(1)));
         }
         if (throughId > 0) {
