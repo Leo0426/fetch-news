@@ -7,7 +7,7 @@ const {runInNewContext} = require('node:vm');
 const script = readFileSync(join(__dirname, '../../main/resources/static/article.js'), 'utf8');
 
 function page(storage, {path = '/reader', links = ['first', 'second', 'third'], reader = true,
-  filter = 'unread', disclosures = {}, hidden = [], searchInput, briefing = []} = {}) {
+  filter = 'unread', disclosures = {}, hidden = [], searchInput, activeElement, briefing = []} = {}) {
   const listeners = new Map();
   const windowListeners = new Map();
   const url = new URL(path, 'http://localhost');
@@ -40,6 +40,7 @@ function page(storage, {path = '/reader', links = ['first', 'second', 'third'], 
   });
   const document = {
     readyState: 'loading',
+    activeElement,
     body: {hasAttribute: name => reader && name === 'data-reader'},
     addEventListener(name, listener) { listeners.set(name, listener); },
     getElementById: id => id === 'reader-search' && searchInput !== undefined ? {value: searchInput} : null,
@@ -101,6 +102,18 @@ test('ordinary return focuses the same article and keeps its previous viewport p
   const returned = page(storage, {links: ['new', 'first', 'second', 'third']});
   assert.equal(returned.focused, 'second');
   assert.equal(returned.scroll, 650);
+});
+
+test('return consumes the snapshot without stealing focus from an early keyboard action', () => {
+  const storage = memory();
+  const path = '/reader/search?state=unread&page=2';
+  page(storage, {path}).open('second');
+  const returned = page(storage, {
+    path, activeElement: {id: 'history-query'}, links: ['new', 'first', 'second', 'third']
+  });
+  assert.equal(returned.focused, undefined);
+  assert.equal(returned.scroll, 500);
+  assert.equal(storage.getItem('fn-reading-context'), null);
 });
 
 test('clicking before search debounce completes preserves the text currently in the search field', () => {

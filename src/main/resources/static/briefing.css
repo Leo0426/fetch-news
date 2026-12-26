@@ -230,7 +230,20 @@ input, select, textarea { accent-color: var(--accent); }
 .reader-shortcuts { margin-left: auto; position: relative; font-size: 11px; }
 .reader-shortcuts summary { min-height: 32px; display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; }
 .reader-shortcuts summary::-webkit-details-marker { display: none; }
-.reader-shortcuts p { position: absolute; right: 0; bottom: 36px; width: max-content; max-width: min(320px, 80vw); padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-soft); box-shadow: var(--sh-lg); z-index: 5; line-height: 2; }
+.reader-shortcuts p {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: max-content;
+  max-width: min(320px, 80vw);
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper-soft);
+  box-shadow: var(--sh-lg);
+  z-index: 5;
+  line-height: 2;
+}
 kbd { display: inline-block; min-width: 20px; padding: 0 4px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--paper-soft); font-family: var(--font-mono); font-size: 10px; text-align: center; }
 .reader-source-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; }
 .rd-section-name { margin: 0; font-size: 14px; font-weight: 650; }

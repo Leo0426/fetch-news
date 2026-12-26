@@ -12,11 +12,15 @@ document.addEventListener('keydown', event => {
     }
     return;
   }
-  if (event.key === '?') {
-    event.preventDefault();
-    document.getElementById('reader-shortcuts')?.click();
+  if (event.key === '?' || event.key === 'Escape') {
+    const help = document.getElementById('reader-shortcuts')?.closest('details');
+    if (help && (event.key === '?' || help.open)) {
+      event.preventDefault();
+      help.open = !help.open;
+    }
     return;
   }
+  if (!['j', 'k', 'o', 'i', 'b', 'r'].includes(event.key)) return;
   const cards = [...document.querySelectorAll('.rd-card[data-link]')].filter(card => card.getClientRects().length);
   let index = cards.findIndex(card => card.contains(document.activeElement));
   if (index < 0) index = cards.findIndex(card => card.classList.contains('fn-focused'));
@@ -28,7 +32,7 @@ document.addEventListener('keydown', event => {
     cards[next].classList.add('fn-focused');
     cards[next].querySelector('.rd-card-title')?.focus({preventScroll: true});
     cards[next].scrollIntoView({block: 'nearest', behavior: window.FetchNewsUI.motionBehavior()});
-  } else if (index >= 0 && ['o', 'i', 'b', 'r'].includes(event.key)) {
+  } else if (index >= 0) {
     event.preventDefault();
     const selector = {o: '.rd-card-title', i: '[data-article-link]', b: '.rd-bookmark-btn', r: '.rd-read-dot'}[event.key];
     cards[index].querySelector(selector)?.click();

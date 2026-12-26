@@ -14,6 +14,10 @@ import java.util.stream.Collectors;
  * The FTS5 search index over titles, descriptions and summaries, and the queries that read it.
  */
 public final class SearchIndex {
+    private static final String READABLE = """
+            trim(%1$stitle, char(9, 10, 11, 12, 13, 32)) <> ''
+            AND trim(%1$sitem_link, char(9, 10, 11, 12, 13, 32)) <> ''
+            """;
     private final FeedStore store;
 
     SearchIndex(FeedStore store) {
@@ -46,14 +50,16 @@ public final class SearchIndex {
     public List<SourceCount> sources(long userId) throws SQLException {
         return store.read(conn -> {
             List<SourceCount> result = new ArrayList<>();
+            // Group the compact source index by rowid. Resolve read links through the existing unique index.
             try (PreparedStatement ps = conn.prepareStatement("""
-                    SELECT fi.route_path, count(*) - count(r.item_link), max(fi.id)
+                    SELECT fi.route_path, sum(fi.id NOT IN (
+                        SELECT f.id FROM read_items r JOIN feed_items f ON f.item_link = r.item_link
+                        WHERE r.user_id = ?
+                    )), max(fi.id)
                     FROM feed_items fi
-                    LEFT JOIN read_items r ON r.user_id = ? AND r.item_link = fi.item_link
-                    WHERE trim(fi.title, char(9, 10, 11, 12, 13, 32)) <> ''
-                      AND trim(fi.item_link, char(9, 10, 11, 12, 13, 32)) <> ''
+                    WHERE %s
                     GROUP BY fi.route_path
-                    """)) {
+                    """.formatted(READABLE.formatted("fi.")))) {
                 ps.setLong(1, userId);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) result.add(new SourceCount(rs.getString(1), rs.getLong(2), rs.getLong(3)));
@@ -109,9 +115,8 @@ public final class SearchIndex {
             }
             sql.append("""
                     LEFT JOIN ai_summaries s ON s.item_link = fi.item_link
-                    WHERE trim(fi.title, char(9, 10, 11, 12, 13, 32)) <> ''
-                      AND trim(fi.item_link, char(9, 10, 11, 12, 13, 32)) <> ''
-                    """);
+                    WHERE %s
+                    """.formatted(READABLE.formatted("fi.")));
             for (String term : literals) {
                 sql.append(" AND (" + containsTerm("coalesce(fi.title, '')", term)
                         + " OR " + containsTerm("coalesce(fi.description, '')", term)
@@ -165,6 +170,14 @@ public final class SearchIndex {
 
     void initializeSearchIndex(boolean migratedItems) throws SQLException {
         try (Statement statement = store.conn.createStatement()) {
+            statement.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_feed_items_discovered
+                    ON feed_items(rtrim(first_seen_at, 'Z') DESC, id DESC)
+                    """);
+            statement.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_feed_items_readable_source
+                    ON feed_items(route_path) WHERE %s
+                    """.formatted(READABLE.formatted("")));
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS search_index_state (
                         id INTEGER PRIMARY KEY CHECK(id = 1),
