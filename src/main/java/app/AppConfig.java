@@ -13,6 +13,7 @@ import app.core.Topic;
 import app.feishu.FeishuConfigStore;
 import app.feishu.FeishuPusher;
 import app.store.FeedStore;
+import app.subscriptions.FeedDiscovery;
 import app.support.SourceLabels;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Path;
@@ -33,6 +34,11 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @Configuration
 @EnableScheduling
 public class AppConfig {
+    @Bean
+    public FeedDiscovery feedDiscovery(AppRuntime runtime) {
+        return new FeedDiscovery(runtime.fetchClient());
+    }
+
     /**
      * Provides the JSON mapper used by renderers and persisted route configuration.
      */
