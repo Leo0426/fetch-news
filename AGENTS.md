@@ -123,6 +123,10 @@ Fields are listed in `CONTEXT.md`. Two rules matter for code:
 
 ## Testing
 
+- Use local TDD for features and fixes. Start with a failing test, make it pass, then refactor.
+- GitHub Actions is disabled for this repository. For application changes, run `./gradlew test bootJar` and
+  `node --test src/test/js/*.test.cjs` locally. Once both pass, deploy the tested version directly to the NAS
+  and verify the change there.
 - JUnit 5 under `src/test/java`, mirroring the main packages; HTTP flows use Spring Boot + RestAssured (e.g. `RssLiteResourceTest`).
 - Gradle runs each test task in `build/test-runtime/<task>/` with its own database and config files and auth disabled; tests never touch the developer checkout.
 - Test new route paths, parameter handling and edge-case rendering. Send non-ASCII form values with `charset=UTF-8`.
