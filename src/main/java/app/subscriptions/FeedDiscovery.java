@@ -83,12 +83,12 @@ public final class FeedDiscovery {
         if (base != null && !noCredentials(base.attr("href"))) return List.of();
         var links = doc.select("link[rel][href][type]").stream()
                 .filter(FeedDiscovery::alternate)
-                .filter(el -> format(mediaType(el.attr("type"))) != null)
+                .filter(el -> declarationFormat(mediaType(el.attr("type"))) != null)
                 .limit(MAX_LINKS)
                 .toList();
         boolean specificJson = false;
         var result = new LinkedHashMap<URI, Candidate>();
-        var fallbackJson = new LinkedHashMap<URI, Candidate>();
+        var fallbackJson = new HashSet<URI>();
         for (Element el : links) {
             String mime = mediaType(el.attr("type"));
             String href = el.attr("href").strip();
@@ -103,10 +103,14 @@ public final class FeedDiscovery {
             if (name.isEmpty()) name = doc.title().strip();
             if (name.isEmpty() || name.codePointCount(0, name.length()) > 80) name = feed.getHost();
             if (mime.equals("application/feed+json")) specificJson = true;
-            var map = mime.equals("application/json") ? fallbackJson : result;
-            map.putIfAbsent(feed, new Candidate(name, feed.toString(), format(mime)));
+            if (mime.equals("application/json")) {
+                if (!result.containsKey(feed)) fallbackJson.add(feed);
+            } else if (fallbackJson.remove(feed)) {
+                result.remove(feed);
+            }
+            result.putIfAbsent(feed, new Candidate(name, feed.toString(), declarationFormat(mime)));
         }
-        if (!specificJson) fallbackJson.forEach(result::putIfAbsent);
+        if (specificJson) fallbackJson.forEach(result::remove);
         return List.copyOf(result.values());
     }
 
@@ -126,6 +130,11 @@ public final class FeedDiscovery {
 
     private static String mediaType(String value) {
         return value == null ? "" : value.split(";", 2)[0].strip().toLowerCase(Locale.ROOT);
+    }
+
+    private static String declarationFormat(String mime) {
+        if ("text/xml".equals(mime) || "application/xml".equals(mime)) return "XML（待核对）";
+        return format(mime);
     }
 
     private static String format(String mime) {

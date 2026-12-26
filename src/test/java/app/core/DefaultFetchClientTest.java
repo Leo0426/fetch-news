@@ -232,6 +232,7 @@ class DefaultFetchClientTest {
         })) {
             var response = client().fetchOnce(source.url());
             assertEquals(302, response.statusCode());
+            assertEquals("", response.body());
             assertEquals("/feed?next", response.header("Location"));
             assertEquals(1, requests.get());
         }

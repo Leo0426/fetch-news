@@ -33,6 +33,11 @@ public class DefaultFetchClient implements FetchClient {
     static final int MAX_BODY_BYTES = 16 << 20;
     private static final HttpResponse.BodyHandler<byte[]> BODY =
             HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(), MAX_BODY_BYTES);
+    private static final int MAX_PAGE_BYTES = 2 << 20;
+    private static final HttpResponse.BodyHandler<byte[]> PAGE =
+            HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(), MAX_PAGE_BYTES);
+    private static final HttpResponse.BodyHandler<byte[]> REDIRECT =
+            HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.replacing(new byte[0]), 64 << 10);
     private final HttpClient client;
     private final Duration timeout;
     private final String userAgent;
@@ -75,7 +80,8 @@ public class DefaultFetchClient implements FetchClient {
 
     @Override
     public FetchResponse fetchOnce(String url) throws IOException, InterruptedException {
-        return send(URI.create(url), Map.of());
+        return send(URI.create(url), Map.of(), info -> isRedirect(info.statusCode())
+                ? REDIRECT.apply(info) : PAGE.apply(info), MAX_PAGE_BYTES);
     }
 
     @Override
@@ -83,7 +89,7 @@ public class DefaultFetchClient implements FetchClient {
         URI uri = URI.create(url);
         Map<String, String> headers = extraHeaders;
         for (int redirects = 0; ; redirects++) {
-            FetchResponse response = send(uri, headers);
+            FetchResponse response = send(uri, headers, BODY, MAX_BODY_BYTES);
             if (!isRedirect(response.statusCode()) || redirects == MAX_REDIRECTS) {
                 return response;
             }
@@ -98,7 +104,9 @@ public class DefaultFetchClient implements FetchClient {
         }
     }
 
-    private FetchResponse send(URI uri, Map<String, String> extraHeaders) throws IOException, InterruptedException {
+    private FetchResponse send(URI uri, Map<String, String> extraHeaders,
+                               HttpResponse.BodyHandler<byte[]> handler, int maxBytes)
+            throws IOException, InterruptedException {
         HttpRequest.Builder builder = HttpRequest.newBuilder(uri)
                 .timeout(timeout)
                 .header("User-Agent", userAgent)
@@ -110,8 +118,8 @@ public class DefaultFetchClient implements FetchClient {
         try {
             permits.acquire();
             try {
-                HttpResponse<byte[]> response = await(client.sendAsync(request, BODY));
-                return new FetchResponse(response.statusCode(), response.headers().map(), decode(response));
+                HttpResponse<byte[]> response = await(client.sendAsync(request, handler));
+                return new FetchResponse(response.statusCode(), response.headers().map(), decode(response, maxBytes));
             } finally {
                 permits.release();
             }
@@ -142,15 +150,15 @@ public class DefaultFetchClient implements FetchClient {
         }
     }
 
-    private static String decode(HttpResponse<byte[]> response) throws IOException {
+    private static String decode(HttpResponse<byte[]> response, int maxBytes) throws IOException {
         byte[] body = response.body();
         HttpHeaders headers = response.headers();
         if (body.length > 0 && headers.firstValue("Content-Encoding").orElse("").equalsIgnoreCase("gzip")) {
             try (InputStream in = new GZIPInputStream(new ByteArrayInputStream(body))) {
-                body = in.readNBytes(MAX_BODY_BYTES + 1);
+                body = in.readNBytes(maxBytes + 1);
             }
-            if (body.length > MAX_BODY_BYTES) {
-                throw new IOException("decoded body exceeds " + MAX_BODY_BYTES + " bytes");
+            if (body.length > maxBytes) {
+                throw new IOException("decoded body exceeds " + maxBytes + " bytes");
             }
         }
         return new String(body, charset(headers.firstValue("Content-Type").orElse("")));

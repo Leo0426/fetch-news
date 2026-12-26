@@ -24,7 +24,7 @@ public interface FetchClient {
         return get(url);
     }
 
-    /** Single exchange for callers that validate each redirect target separately. */
+    /** Site discovery reads one page, or just the redirect headers for separate target validation. */
     default FetchResponse fetchOnce(String url) throws Exception {
         throw new UnsupportedOperationException("Single-hop fetching is unavailable");
     }

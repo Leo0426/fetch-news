@@ -47,7 +47,10 @@ final class WebsitePolicy {
         } catch (UnknownHostException e) {
             throw invalid();
         }
-        return uri.getFragment() == null ? uri : URI.create(uri.toString().split("#", 2)[0]);
+        // All accepted ports are defaults. Keep the escaped path and query intact.
+        String path = uri.getRawPath().isEmpty() ? "/" : uri.getRawPath();
+        String query = uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery();
+        return URI.create((https ? "https://" : "http://") + host + path + query);
     }
 
     private static boolean publicAddress(InetAddress address) {

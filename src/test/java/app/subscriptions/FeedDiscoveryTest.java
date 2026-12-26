@@ -49,6 +49,24 @@ class FeedDiscoveryTest {
     }
 
     @Test
+    void keepsDeclarationOrderAndDeduplicatesDefaultPortsWithoutCollapsingPathsOrQueries() {
+        var finder = finder(Map.of(SITE, html("""
+                <title>站点</title>
+                <link rel="alternate" type="application/json" href="/index.json">
+                <link rel="alternate" type="application/rss+xml" href="https://EXAMPLE.TEST:443/rss#top">
+                <link rel="alternate" type="application/rss+xml" href="/rss">
+                <link rel="alternate" type="text/xml" href="/rss/">
+                <link rel="alternate" type="application/atom+xml" href="/rss?lang=en%2Bzh">
+                <link rel="alternate" type="text/html" href="/feed.xml">
+                """)));
+        assertEquals(List.of(new Candidate("站点", SITE + "index.json", "JSON Feed"),
+                new Candidate("站点", SITE + "rss", "RSS"),
+                new Candidate("站点", SITE + "rss/", "XML（待核对）"),
+                new Candidate("站点", SITE + "rss?lang=en%2Bzh", "Atom")), finder.find("HTTPS://EXAMPLE.test:443"));
+        assertEquals(List.of(SITE), requests);
+    }
+
+    @Test
     void rejectsNonPublicTargetsAtEachHopAndSkipsCredentialLinks() {
         var finder = finder(Map.of(SITE, redirect("http://private.test/")));
         for (String url : List.of("file:///test", "ftp://example.test", "https://user:pw@example.test",

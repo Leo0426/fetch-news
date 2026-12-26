@@ -1,6 +1,6 @@
 <p th:if="${error != null}" class="form-msg err" role="alert" th:text="${error}"></p>
 <p th:if="${error == null and candidates.isEmpty()}" class="field-hint">
-  没有找到可用的订阅声明。可在网站查找 RSS 或 Atom 链接，复制到下方。
+  没有找到可用的订阅声明。可在网站查找 RSS、Atom 或 JSON Feed 链接，复制到下方。
 </p>
 <th:block th:unless="${candidates.isEmpty()}">
   <p class="field-hint">选择一项填入下方表单，核对名称和地址后再保存。</p>
