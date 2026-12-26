@@ -1,6 +1,5 @@
 package app.store;
 
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -15,23 +14,42 @@ public final class FeedSchema {
         this.store = store;
     }
 
-    void initializeSourceSchema() throws SQLException {
-        try (Statement s = store.conn.createStatement()) {
-            s.execute("CREATE TABLE IF NOT EXISTS feed_item_sources(item_link TEXT NOT NULL, route_path TEXT NOT NULL, first_seen_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, PRIMARY KEY(item_link,route_path))");
-            s.execute("INSERT OR IGNORE INTO feed_item_sources SELECT item_link,route_path,first_seen_at,last_seen_at FROM feed_items");
+    private static void initializeSources(Statement s, boolean legacyItems) throws SQLException {
+        boolean upgrade;
+        try (ResultSet tables = s.executeQuery("PRAGMA main.table_list('feed_item_sources')")) {
+            boolean exists = tables.next();
+            upgrade = exists && !tables.getBoolean("wr");
+            if (exists && !upgrade && !legacyItems) return;
         }
+        if (upgrade) {
+            s.execute("ALTER TABLE feed_item_sources RENAME TO feed_item_sources_legacy");
+        }
+        s.execute("""
+                CREATE TABLE IF NOT EXISTS feed_item_sources (
+                    item_link TEXT NOT NULL,
+                    route_path TEXT NOT NULL,
+                    first_seen_at TEXT NOT NULL,
+                    last_seen_at TEXT NOT NULL,
+                    PRIMARY KEY (item_link, route_path)
+                ) WITHOUT ROWID
+                """);
+        if (upgrade) {
+            s.execute("""
+                    INSERT INTO feed_item_sources (item_link, route_path, first_seen_at, last_seen_at)
+                    SELECT item_link, route_path, first_seen_at, last_seen_at FROM feed_item_sources_legacy
+                    """);
+            s.execute("DROP TABLE feed_item_sources_legacy");
+        }
+        // Keep existing per-route timestamps even when the article has since appeared elsewhere.
+        s.execute("""
+                INSERT INTO feed_item_sources (item_link, route_path, first_seen_at, last_seen_at)
+                SELECT item_link, route_path, first_seen_at, last_seen_at FROM feed_items WHERE true
+                ON CONFLICT(item_link, route_path) DO NOTHING
+                """);
     }
 
     void initializeSchema() throws SQLException {
-        // Migration check must run before CREATE TABLE IF NOT EXISTS so that the
-        // old schema (UNIQUE on route_path+item_link) is replaced before any new
-        // rows are written under the new global-dedup constraint.
         boolean migratedItems = hasOldFeedItemsSchema();
-        if (migratedItems) {
-            try (Statement s = store.conn.createStatement()) {
-                migrateToGlobalLinkDedup(s);
-            }
-        }
         try (Statement s = store.conn.createStatement()) {
             s.execute("""
                     CREATE TABLE IF NOT EXISTS feed_items (
@@ -48,7 +66,10 @@ public final class FeedSchema {
                         image         TEXT,
                         UNIQUE(item_link)
                     )""");
+            // Capture every legacy route before global URL deduplication discards duplicate articles.
+            initializeSources(s, migratedItems);
             addColumnIfMissing(s, "feed_items", "image", "TEXT");
+            if (migratedItems) migrateToGlobalLinkDedup(s);
             s.execute("""
                     CREATE INDEX IF NOT EXISTS idx_feed_items_route
                         ON feed_items(route_path, last_seen_at DESC)""");
@@ -130,19 +151,25 @@ public final class FeedSchema {
     }
 
     private boolean hasOldFeedItemsSchema() throws SQLException {
-        try (PreparedStatement ps = store.conn.prepareStatement(
-                "SELECT sql FROM sqlite_master WHERE type='table' AND name='feed_items'");
-             ResultSet rs = ps.executeQuery()) {
-            if (rs.next()) {
-                String sql = rs.getString(1);
-                return sql != null && sql.contains("UNIQUE(route_path");
+        try (Statement s = store.conn.createStatement();
+             ResultSet rs = s.executeQuery("""
+                     SELECT group_concat(col.name, ',' ORDER BY col.seqno) AS columns
+                     FROM pragma_index_list('feed_items') idx
+                     JOIN pragma_index_info(idx.name) col
+                     WHERE idx."unique" = 1 AND idx.partial = 0
+                     GROUP BY idx.name
+                     """)) {
+            boolean perRoute = false;
+            while (rs.next()) {
+                String columns = rs.getString(1);
+                if ("item_link".equals(columns)) return false;
+                if ("route_path,item_link".equals(columns)) perRoute = true;
             }
+            return perRoute;
         }
-        return false;
     }
 
     private void migrateToGlobalLinkDedup(Statement s) throws SQLException {
-        s.execute("DROP TABLE IF EXISTS feed_items_v2");
         s.execute("""
                 CREATE TABLE feed_items_v2 (
                     id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -155,18 +182,23 @@ public final class FeedSchema {
                     categories    TEXT,
                     first_seen_at TEXT    NOT NULL,
                     last_seen_at  TEXT    NOT NULL,
+                    image         TEXT,
                     UNIQUE(item_link)
                 )""");
         // Keep the earliest-seen row per item_link; update last_seen_at to the global max.
         s.execute("""
                 INSERT INTO feed_items_v2
                     (route_path,item_link,title,description,author,pub_date,
-                     categories,first_seen_at,last_seen_at)
+                     categories,first_seen_at,last_seen_at,image)
                 SELECT fi.route_path, fi.item_link, fi.title, fi.description, fi.author,
                        fi.pub_date, fi.categories, fi.first_seen_at,
-                       (SELECT MAX(last_seen_at) FROM feed_items WHERE item_link = fi.item_link)
-                FROM feed_items fi
-                WHERE fi.id = (SELECT MIN(id) FROM feed_items WHERE item_link = fi.item_link)
+                       grouped.last_seen_at, fi.image
+                FROM (
+                    SELECT MIN(id) AS first_id, MAX(last_seen_at) AS last_seen_at
+                    FROM feed_items GROUP BY item_link
+                ) grouped
+                JOIN feed_items fi ON fi.id = grouped.first_id
+                ORDER BY fi.id
                 """);
         s.execute("DROP TABLE feed_items");
         s.execute("ALTER TABLE feed_items_v2 RENAME TO feed_items");

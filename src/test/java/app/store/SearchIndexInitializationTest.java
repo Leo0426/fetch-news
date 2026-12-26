@@ -17,6 +17,8 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class SearchIndexInitializationTest {
     @TempDir
@@ -100,10 +102,16 @@ class SearchIndexInitializationTest {
         assertEquals(2, value(database, "SELECT version FROM search_index_state WHERE id = 1"));
     }
 
-    @Test
-    void linkDeduplicationRebuildsIndexUsingNewIdsAndFirstSourceOwnership() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void linkDeduplicationRebuildsIndexUsingNewIdsAndFirstSourceOwnership(boolean hasCover) throws Exception {
         Path database = tempDir.resolve("dedup.db");
         createLegacyDatabase(database, true);
+        if (hasCover) {
+            execute(database,
+                    "ALTER TABLE feed_items ADD COLUMN image TEXT",
+                    "UPDATE feed_items SET image = 'https://example.test/cover.jpg' WHERE id = 11");
+        }
         execute(database,
                 """
                 CREATE VIRTUAL TABLE feed_search_fts
@@ -121,11 +129,17 @@ class SearchIndexInitializationTest {
             StoredArticle article = store.loadArticle(UserAccount.OWNER_ID, "https://example.test/one");
             assertEquals("/first", article.routePath());
             assertEquals("Canonical title", article.item().title());
+            assertEquals(hasCover ? "https://example.test/cover.jpg" : null, article.item().image());
             assertEquals(Instant.parse("2026-10-01T00:00:00Z"), article.firstSeenAt());
             assertEquals(List.of("https://example.test/one"), matches(store, "winnerword cachedsummary"));
             assertEquals(List.of("https://example.test/two"), matches(store, "otherword"));
             assertTrue(store.searchIndex().search("discardword", 10).isEmpty());
         }
+        assertEquals(2, value(database, """
+                SELECT COUNT(*) FROM feed_item_sources WHERE item_link = 'https://example.test/one'
+                  AND ((route_path = '/first' AND last_seen_at = '2026-10-02T00:00:00Z')
+                    OR (route_path = '/second' AND last_seen_at = '2026-10-04T00:00:00Z'))
+                """));
         assertEquals(2, value(database, "SELECT COUNT(*) FROM feed_search_fts"));
         assertEquals(0, value(database, """
                 SELECT COUNT(*) FROM feed_search_fts f
@@ -183,7 +197,7 @@ class SearchIndexInitializationTest {
                     title TEXT, description TEXT, author TEXT, pub_date TEXT, categories TEXT,
                     first_seen_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, %s
                 )
-                """.formatted(duplicateLinks ? "UNIQUE(route_path, item_link)" : "UNIQUE(item_link)"),
+                """.formatted(duplicateLinks ? "UNIQUE (route_path, item_link)" : "UNIQUE(item_link)"),
                 """
                 CREATE TABLE ai_summaries (
                     item_link TEXT PRIMARY KEY, summary TEXT NOT NULL, model TEXT NOT NULL, created_at TEXT NOT NULL
