@@ -56,7 +56,7 @@ class OpmlImportTest {
     @Test
     void previewsAndCommitsOnlySelectedNewSourcesWithUserChosenTopics() throws Exception {
         RouteConfig saved = new RouteConfig("/existing", "/rss", true, 99, 100, 15,
-                null, "https://example.test/old", "原有", true, "AI");
+                null, "https://example.test/old", "原有", "AI");
         configs.save(saved);
         String before = Files.readString(configFile);
         var preview = importer.preview(1, DOCUMENT.getBytes(StandardCharsets.UTF_8));
@@ -81,7 +81,7 @@ class OpmlImportTest {
         assertEquals("https://example.test/a?kind=a&p=2", first.feedUrl());
         assertFalse(first.enabled());
         assertFalse(first.hasSchedule());
-        assertFalse(first.autoSummary());
+        assertFalse(Files.readString(configFile).contains("\"autoSummary\""));
         assertNull(result.getLast().category());
         assertThrows(IllegalArgumentException.class, () -> importer.confirm(1, preview.id(), List.of(1), Map.of()));
         assertEquals(1, importer.preview(1, DOCUMENT.getBytes(StandardCharsets.UTF_8)).available());

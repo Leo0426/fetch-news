@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Base64;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -88,6 +89,15 @@ class AuthFilterTest {
             byte[] credentials = (":" + token).getBytes(StandardCharsets.UTF_8);
             String basic = "Basic " + Base64.getEncoder().encodeToString(credentials);
             assertEquals(403, filterWrite(filter, basic, "https://unrelated.example"));
+            for (String path : List.of("/index/credentials", "/index/credentials/uid-cookie",
+                    "/index/routes", "/index/subscriptions/start")) {
+                var request = request("https", "https://unrelated.example", "news.example");
+                request.setRequestURI(path);
+                request.addHeader("Authorization", basic);
+                var response = new MockHttpServletResponse();
+                filter.doFilter(request, response, (req, res) -> res.flushBuffer());
+                assertEquals(403, response.getStatus(), path);
+            }
             assertEquals(204, filterWrite(filter, basic, "https://news.example"));
             assertEquals(204, filterWrite(filter, basic, null));
             assertEquals(204, filterWrite(filter, "Bearer " + token, null));

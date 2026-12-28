@@ -7,6 +7,8 @@
           th:text="${source.subscribed()} ? '已订阅' : (${source.config().enabled()} ? '仅手动更新' : (${source.config().hasSchedule()} ? '已暂停' : '未订阅'))">未订阅</span>
   </header>
   <h3 class="subscription-name" th:id="${source.cardId() + '-name'}" tabindex="-1" th:text="${source.name()}">来源名称</h3>
+  <a class="subscription-path" th:href="|/index#subscription-items=${#uris.escapeQueryParam(source.path())}|"
+     th:text="${source.path()}" th:attr="aria-label=|浏览 ${source.path()} 的文章|"></a>
   <p class="subscription-description" th:text="${source.description()}">来源介绍</p>
 
   <div class="subscription-status" th:classappend="${'subscription-status--' + source.status().kind()}" role="status" aria-live="polite" aria-atomic="true">
@@ -22,6 +24,7 @@
     </div>
   </div>
 
+  <span class="subscription-last" th:text="|最后抓取成功 · ${source.lastFetched() ?: '—'}|"></span>
   <div class="subscription-saved" th:with="origin=${source.config().sourcePath()}">
     <a th:if="${#strings.startsWith(origin, '/trending/')}" class="subscription-read"
        th:href="|/hot?source=${#uris.escapeQueryParam(#strings.substringAfter(origin, '/trending/'))}|"
@@ -63,6 +66,8 @@
     </div>
 
     <div class="subscription-secondary-actions">
+      <a th:if="${#strings.startsWith(source.config().sourcePath(), '/bilibili/')}"
+         class="subscription-settings" href="/index#credentials">凭据管理</a>
       <button type="button" class="subscription-settings" th:hx-get="${source.editUrl()}"
               hx-target="#modal-inner" hx-swap="innerHTML" @click="modal = true"
               hx-sync="closest .subscription-card:replace"

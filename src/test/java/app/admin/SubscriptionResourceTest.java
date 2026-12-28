@@ -43,7 +43,7 @@ class SubscriptionResourceTest {
         var configs = new RouteConfigStore(directory.resolve("routes.json"), mapper);
         var runtime = TestPages.runtime(configs, route);
         try (var store = new FeedStore(directory.resolve("feeds.db"), mapper)) {
-            var scheduler = new FetchScheduler(runtime, store, null, null, null);
+            var scheduler = new FetchScheduler(runtime, store);
             var service = new SubscriptionService(runtime, store, scheduler);
             var engine = TestPages.engine();
             var renderer = new AdminTemplateRenderer(engine, store, runtime, new AppInfo());

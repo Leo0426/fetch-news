@@ -3,7 +3,6 @@ package app;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import app.ai.AiConfigStore;
 import app.core.CacheService;
 import app.core.Feed;
 import app.core.FeedItem;
@@ -141,12 +140,7 @@ class RssLiteResourceUnitTest {
                 new CacheService(Duration.ofMinutes(5), Duration.ofMinutes(30)), registry, store);
 
         try (FeedStore feedStore = new FeedStore(tempDir.resolve("scheduled-feed.db"), objectMapper)) {
-            FetchScheduler scheduler = new FetchScheduler(
-                    runtime,
-                    feedStore,
-                    null,
-                    new AiConfigStore(tempDir.resolve("ai-config.json"), objectMapper),
-                    null);
+            FetchScheduler scheduler = new FetchScheduler(runtime, feedStore);
 
             scheduler.fetchNow(alias);
 

@@ -178,7 +178,13 @@
                    th:data-link="${item.article.link}" x-data="{ link: $el.dataset.link }"
                    :class="isRead(link) && 'rd-card--read'">
             <h2 class="search-result-heading">
-              <a class="rd-card-title" th:href="${item.article.link()}" target="_blank" rel="noopener noreferrer"><th:block th:each="part : ${item.titleParts}"><mark th:if="${part.matched}" th:text="${part.text}"></mark><th:block th:unless="${part.matched}" th:text="${part.text}"></th:block></th:block></a>
+              <a class="rd-card-title" title="打开原文（新窗口）" th:href="${item.article.link()}"
+                 target="_blank" rel="noopener noreferrer">
+                <th:block th:each="part : ${item.titleParts}"><mark
+                    th:if="${part.matched}" th:text="${part.text}"></mark><th:block
+                    th:unless="${part.matched}" th:text="${part.text}"></th:block></th:block>
+                <svg th:replace="~{shared/icons :: icon('external')}"></svg>
+              </a>
             </h2>
             <div th:if="${!item.excerptParts.isEmpty()}" class="search-excerpt">
               <span class="search-excerpt-label" th:text="${item.excerptLabel}">正文摘录</span>
@@ -196,8 +202,6 @@
               <button class="rd-bookmark-btn" type="button" :aria-pressed="isBookmarked(link)"
                       :disabled="bookmarkPending[link]" @click="toggleBookmark(link)"
                       x-text="isBookmarked(link) ? '已收藏' : '收藏'" th:text="${item.saved} ? '已收藏' : '收藏'"></button>
-              <a class="reader-article-link" th:href="${item.article.link()}" target="_blank"
-                 rel="noopener noreferrer">打开原文 <span aria-hidden="true">↗</span></a>
             </div>
           </article>
         </div>

@@ -44,7 +44,7 @@ class HotUpgradeTest {
         for (int boot = 0; boot < 2; boot++) {
             try (var store = open()) {
                 var runtime = upgrade(store, "baidu");
-                var scheduler = new FetchScheduler(runtime, store, null, null, null);
+                var scheduler = new FetchScheduler(runtime, store);
                 try {
                     var service = new SubscriptionService(runtime, store, scheduler);
                     assertEquals(2, service.source(current).articleCount());
@@ -84,7 +84,7 @@ class HotUpgradeTest {
             store.saveItems(old, List.of(item("archive")));
             store.saveItems("/mine", List.of(item("mine")));
             var runtime = upgrade(store, "coolapk");
-            var scheduler = new FetchScheduler(runtime, store, null, null, null);
+            var scheduler = new FetchScheduler(runtime, store);
             try {
                 scheduler.tick();
                 for (String path : List.of(current, "/mine")) {

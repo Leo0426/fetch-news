@@ -156,21 +156,23 @@ class RouteConfigStoreTest {
     }
 
     @Test
-    void keepsCategoryAndAutoSummaryThroughReloadAndToggles() {
+    void ignoresLegacyAutoSummaryAndKeepsCategoryThroughReloadAndToggles() throws Exception {
         Path file = tempDir.resolve("routes.json");
-        RouteConfigStore store = new RouteConfigStore(file, new ObjectMapper());
-        store.save(new RouteConfig("/my-feed", "/rss", true, 300, 1800, 0, null,
-                "https://example.com/feed.xml", null, true, " 科学 "));
 
-        RouteConfig reloaded = new RouteConfigStore(file, new ObjectMapper()).get("/my-feed");
+        Files.writeString(file, """
+                {"routes":{"/my-feed":{"sourcePath":"/rss","feedUrl":"https://example.com/feed.xml",
+                    "autoSummary":true,"category":" 科学 "}}}
+                """);
+        RouteConfigStore store = new RouteConfigStore(file, new ObjectMapper());
+        RouteConfig reloaded = store.get("/my-feed");
         RouteConfig toggled = reloaded.withEnabled(false).withScheduleMinutes(30);
 
+        store.save(toggled);
+        assertFalse(Files.readString(file).contains("autoSummary"));
         assertEquals("科学", reloaded.category());
-        assertTrue(reloaded.autoSummary());
         assertEquals("科学", toggled.category());
-        assertTrue(toggled.autoSummary());
         assertFalse(toggled.enabled());
         assertEquals(30, toggled.scheduleMinutes());
-        assertEquals(null, new RouteConfig("/x", "/x", true, 300, 1800, 0, null, null, null, false, " ").category());
+        assertEquals(null, new RouteConfig("/x", "/x", true, 300, 1800, 0, null, null, null, " ").category());
     }
 }

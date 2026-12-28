@@ -2,7 +2,6 @@ package app.ai;
 
 import app.core.FeedItem;
 import app.store.FeedStore;
-import app.store.SummaryQueue;
 import app.store.SummaryStatus;
 import app.support.FeedBody;
 import java.io.IOException;
@@ -48,23 +47,8 @@ public class ArticleSummarizer implements AutoCloseable {
     public synchronized SummaryProgress request(String link) throws SQLException {
         checkAvailable();
         if (store.loadItem(link) == null) throw new NoSuchElementException("Article not found");
-        store.summaryQueue().enqueue(link, Instant.now(), true, SummaryQueue.Priority.INTERACTIVE);
+        store.summaryQueue().enqueue(link, Instant.now(), true);
         return progress(link);
-    }
-
-    public int enqueue(List<FeedItem> items) throws SQLException {
-        return enqueueLinks(items.stream().map(FeedItem::link).toList());
-    }
-
-    /** Queues background summaries; they wait behind interactive requests and expire after a day. */
-    public synchronized int enqueueLinks(List<String> links) throws SQLException {
-        checkAvailable();
-        int accepted = 0;
-        for (String link : links) {
-            if (closed || !config.get().enabled()) break;
-            if (link != null && !link.isBlank() && store.summaryQueue().enqueue(link, Instant.now(), false)) accepted++;
-        }
-        return accepted;
     }
 
     public SummaryProgress progress(String link) throws SQLException {
@@ -104,12 +88,10 @@ public class ArticleSummarizer implements AutoCloseable {
     private void processClaimedItem() throws Exception {
         Instant startedAt = Instant.now();
         String model = ollama.model();
-        SummaryQueue.Claim claim = store.summaryQueue().claimNext(startedAt, model);
-        if (claim == null) return;
-        // A reader's request keeps its priority over background AI work for every model call it makes.
-        try (OllamaClient.Scope scope = claim.priority() == SummaryQueue.Priority.INTERACTIVE
-                ? ollama.interactive() : () -> {}) {
-            summarize(claim.item(), startedAt, model);
+        FeedItem item = store.summaryQueue().claimNext(startedAt, model);
+        if (item == null) return;
+        try (OllamaClient.Scope scope = ollama.interactive()) {
+            summarize(item, startedAt, model);
         }
     }
 

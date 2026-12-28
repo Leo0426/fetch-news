@@ -41,6 +41,7 @@
       <div class="field">
         <label class="field-label" for="modal-scheduleMinutes">定时抓取（分钟）</label>
         <input class="ui-control" id="modal-scheduleMinutes" name="scheduleMinutes" type="number" min="0" step="1" value="0">
+        <div th:replace="~{index/interval :: presets}"></div>
         <span class="field-hint">0 = 不启用</span>
       </div>
 
@@ -81,6 +82,9 @@
 
              th:value="${sourcePath}">
     </div>
+
+    <a th:if="${#strings.startsWith(sourcePath, '/bilibili/')}" class="btn"
+       href="/index#credentials" @click="modal = false">B 站凭据管理 →</a>
 
     <!-- One text input per :param -->
     <template x-for="p in paramNames" :key="p">
@@ -126,6 +130,7 @@
       <div class="field">
         <label class="field-label" for="modal-scheduleMinutes">定时抓取（分钟）</label>
         <input class="ui-control" id="modal-scheduleMinutes" name="scheduleMinutes" type="number" min="0" step="1" value="0">
+        <div th:replace="~{index/interval :: presets}"></div>
         <span class="field-hint">0 = 不启用</span>
       </div>
 

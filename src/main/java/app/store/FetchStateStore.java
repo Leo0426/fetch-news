@@ -121,9 +121,9 @@ public final class FetchStateStore {
     }
 
     public List<FeedRefreshState> loadFeedRefreshStates() throws SQLException {
-        synchronized (store) {
+        return store.read(conn -> {
             List<FeedRefreshState> states = new ArrayList<>();
-            try (Statement statement = store.conn.createStatement();
+            try (Statement statement = conn.createStatement();
                  ResultSet rs = statement.executeQuery("""
                          SELECT route_path, feed_url, last_checked_at, last_success_at, last_changed_at,
                                 next_retry_at, consecutive_failures, last_http_status, response_bytes,
@@ -135,7 +135,29 @@ public final class FetchStateStore {
                 }
             }
             return states;
-        }
+        });
+    }
+
+    public record History(FetchLogEntry latest, Instant lastSuccess) {}
+
+    public Map<String, History> histories() throws SQLException {
+        return store.read(conn -> {
+            Map<String, History> histories = new LinkedHashMap<>();
+            try (var query = conn.prepareStatement("""
+                    SELECT l.*, grouped.last_success FROM fetch_log l JOIN (
+                        SELECT MAX(id) latest_id, MAX(CASE WHEN status = 'ok' THEN fetched_at END) last_success
+                        FROM fetch_log GROUP BY route_path
+                    ) grouped ON l.id = grouped.latest_id
+                    """);
+                 var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    String success = rows.getString("last_success");
+                    FetchLogEntry latest = readLatest(rows);
+                    histories.put(latest.routePath(), new History(latest, success == null ? null : Instant.parse(success)));
+                }
+            }
+            return histories;
+        });
     }
 
     private static FeedRefreshState readFeedRefreshState(ResultSet rs) throws SQLException {
@@ -189,13 +211,17 @@ public final class FetchStateStore {
                 ps.setString(1, routePath);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (!rs.next()) return null;
-                    return new FetchLogEntry(rs.getLong("id"), rs.getString("route_path"),
-                            Instant.parse(rs.getString("fetched_at")), rs.getLong("duration_ms"),
-                            rs.getInt("item_count"), rs.getInt("new_item_count"),
-                            rs.getString("status"), rs.getString("error_detail"));
+                    return readLatest(rs);
                 }
             }
         }
+    }
+
+    private static FetchLogEntry readLatest(ResultSet rs) throws SQLException {
+        return new FetchLogEntry(rs.getLong("id"), rs.getString("route_path"),
+                Instant.parse(rs.getString("fetched_at")), rs.getLong("duration_ms"),
+                rs.getInt("item_count"), rs.getInt("new_item_count"),
+                rs.getString("status"), rs.getString("error_detail"));
     }
 
     /**

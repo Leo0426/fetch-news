@@ -27,7 +27,7 @@ function navigate(filters, history) {
 
 test('source history preserves the concrete route and restores applied catalogue filters after reload', () => {
   const history = {state: null, replaceState(state) { this.state = state; }};
-  const filters = {q: '科学 & AI', category: '科学', filter: 'subscribed'};
+  const filters = {q: '科学 & AI', category: '科学', filter: 'subscribed', page: '2'};
   const path = '/科学/C++';
   const hash = 'subscription-items=' + encodeURIComponent(path);
   const items = navigate(filters, history)(hash, 'subscriptions');
@@ -39,4 +39,20 @@ test('source history preserves the concrete route and restores applied catalogue
   const returned = reload('subscriptions', 'subscription-items');
   assert.equal(returned.pathname, '/index/subscriptions');
   assert.deepEqual(Object.fromEntries(returned.searchParams), filters);
+});
+
+test('old routes open their original details, advanced configuration and diagnostics', () => {
+  const history = {state: null, replaceState(state) { this.state = state; }};
+  const open = navigate(null, history);
+  const category = open('cat=' + encodeURIComponent('科技资讯'), 'stats');
+  assert.equal(category.pathname, '/index/category');
+  assert.equal(category.searchParams.get('name'), '科技资讯');
+  const path = '/science/C++';
+  assert.equal(open('items=' + encodeURIComponent(path), 'stats').searchParams.get('path'), path);
+  assert.equal(open('health', 'stats').pathname, '/index/health');
+  const logs = open('logs=' + encodeURIComponent(path), 'health');
+  assert.equal(logs.pathname, '/index/logs');
+  assert.equal(logs.searchParams.get('q'), path);
+  history.state = {logFilters: 'q=demo&page=2'};
+  assert.equal(open('logs', 'health').search, '?q=demo&page=2');
 });

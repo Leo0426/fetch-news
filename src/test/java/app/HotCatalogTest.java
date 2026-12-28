@@ -28,7 +28,7 @@ class HotCatalogTest {
         var configs = new RouteConfigStore(path, mapper);
         String old = "/newsnow/baidu";
         String current = "/trending/baidu";
-        var original = new RouteConfig(old, old, true, 600, 3600, 30, null, null, "热搜", true, "科技资讯");
+        var original = new RouteConfig(old, old, true, 600, 3600, 30, null, null, "热搜", "科技资讯");
         configs.save(original);
         configs.save(original.withPaths("/my-list", old));
         configs.renameSource(old, current);

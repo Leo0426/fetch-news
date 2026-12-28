@@ -1,14 +1,12 @@
 <section class="subscriptions-view" id="subscriptions-view"
-         th:attr="data-q=${page.q()},data-category=${page.category()},data-filter=${page.filter()}"
+         th:attr="data-page=${page.page()},data-q=${page.q()},data-category=${page.category()},data-filter=${page.filter()}"
          hx-get="/index/subscriptions" hx-trigger="routeSaved from:body"
-         hx-include="#subscription-filters" hx-target="this" hx-swap="outerHTML"
+         hx-include="#subscription-filters, #current-page" hx-target="this" hx-swap="outerHTML"
          hx-sync="#main-content:replace">
   <header class="subscriptions-header">
     <div>
-      <span class="page-eyebrow">让值得读的内容，自己到来</span>
-      <h2>订阅来源</h2>
-      <p>选择来源和更新频率，抓取完成后就能开始阅读。</p>
-      <p>首次抓取会沿用现有的 AI 摘要和推送设置。</p>
+      <h2>订阅列表</h2>
+      <p>查看已存文章、最后抓取时间和更新计划。</p>
     </div>
     <div class="reader-source-empty-actions">
       <button class="btn primary" type="button" hx-get="/index/subscriptions/new" hx-target="#modal-inner"
@@ -17,24 +15,38 @@
       </button>
       <button class="btn" type="button" hx-get="/index/subscriptions/opml" hx-target="#modal-inner"
               hx-swap="innerHTML" hx-include="unset" @click="modal = true">导入 OPML</button>
-      <a class="btn" href="/hot"><svg th:replace="~{shared/icons :: icon('chart')}"></svg>热点榜单</a>
-      <a class="btn" href="/reader"><svg th:replace="~{shared/icons :: icon('book')}"></svg>进入速览</a>
+      <button type="button" class="btn" hx-get="/index/subscriptions" hx-target="#subscriptions-view"
+              hx-swap="outerHTML" hx-disabled-elt="this">刷新列表</button>
     </div>
   </header>
 
   <div class="subscriptions-overview">
     <span><strong th:text="${page.totalCount()}">0</strong> 个来源</span>
     <span><strong data-subscription-count th:text="${page.subscribedCount()}">0</strong> 个自动更新</span>
-    <span class="subscriptions-overview-note">按你的兴趣订阅，随时可以暂停。</span>
+    <span role="status" th:text="|筛选结果 ${page.matches()} 个|"></span>
   </div>
 
+  <details class="subscription-advanced">
+    <summary>高级配置 · 分类、模板、实例与别名</summary>
+    <nav class="console-links" aria-label="按分类管理路由">
+      <a class="btn" th:each="group : ${page.groups()}"
+         th:href="|/index#cat=${#uris.escapeQueryParam(group.key)}|">
+        <span th:text="${group.key}"></span>
+        <span th:text="${group.value}"></span>
+        <span th:if="${page.failing().contains(group.key)}" class="health-dot health-dot--err"
+              role="img" aria-label="有来源抓取失败"></span>
+      </a>
+    </nav>
+  </details>
+
+  <input type="hidden" id="current-page" name="page" th:value="${page.page()}">
   <form id="subscription-filters" class="subscription-filters" action="/index/subscriptions" method="get"
         hx-get="/index/subscriptions" hx-target="#subscriptions-view" hx-swap="outerHTML"
         hx-sync="#main-content:replace" hx-include="unset">
     <label class="subscription-search">
       <span class="ui-field-label">查找来源</span>
       <input class="ui-control" type="search" name="q" th:value="${page.q()}" maxlength="200"
-             placeholder="搜索名称、介绍或主题">
+             placeholder="搜索名称、路径、别名或分类">
     </label>
     <label>
       <span class="ui-field-label">内容分类</span>
@@ -49,6 +61,8 @@
       <select class="ui-control" name="filter">
         <option value="all" th:selected="${page.filter() == 'all'}">全部来源</option>
         <option value="subscribed" th:selected="${page.filter() == 'subscribed'}">已订阅</option>
+        <option value="enabled" th:selected="${page.filter() == 'enabled'}">已启用</option>
+        <option value="saved" th:selected="${page.filter() == 'saved'}">有已存文章</option>
         <option value="attention" th:selected="${page.filter() == 'attention'}">需要关注</option>
       </select>
     </label>
@@ -64,12 +78,22 @@
     <button class="btn primary" type="button" hx-get="/index/subscriptions/new" hx-target="#modal-inner"
             hx-swap="innerHTML" hx-include="unset" @click="modal = true">添加 RSS 订阅</button>
   </div>
+  <nav th:fragment="pager" th:if="${page.pages() > 1}" class="console-links subscription-pager"
+       aria-label="来源分页" hx-target="#subscriptions-view" hx-swap="outerHTML"
+       hx-include="#subscription-filters">
+    <button type="button" class="btn" hx-get="/index/subscriptions" name="page" th:value="${page.page() - 1}"
+            th:disabled="${page.page() == 0}">上一页</button>
+    <span th:text="|第 ${page.page() + 1} / ${page.pages()} 页|"></span>
+    <button type="button" class="btn" hx-get="/index/subscriptions" name="page" th:value="${page.page() + 1}"
+            th:disabled="${page.page() + 1 == page.pages()}">下一页</button>
+  </nav>
   <div th:unless="${page.sources().isEmpty()}" class="subscription-grid" aria-label="订阅来源列表">
     <th:block th:each="source : ${page.sources()}">
       <th:block th:replace="~{index/subscription-card :: card(${source})}"></th:block>
     </th:block>
   </div>
 
+  <th:block th:replace="~{:: pager}"></th:block>
   <footer class="subscriptions-note">
     <p>暂停订阅会保留已保存的文章，已经开始的抓取会继续完成。更新频率和 Cron 可在高级设置中调整。</p>
   </footer>

@@ -9,9 +9,6 @@ import app.auth.AuthFilter;
 import app.auth.AuthService;
 import app.auth.PersonalLogin;
 import app.core.RouteConfig;
-import app.core.Topic;
-import app.feishu.FeishuConfigStore;
-import app.feishu.FeishuPusher;
 import app.store.FeedStore;
 import app.subscriptions.FeedDiscovery;
 import app.support.SourceLabels;
@@ -19,8 +16,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
-import java.util.HashMap;
-import java.util.List;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -145,24 +140,5 @@ public class AppConfig {
                 return route.alias() != null ? route.alias() : SourceLabels.shortName(routePath);
             }
         }, objectMapper);
-    }
-
-    /**
-     * Feishu config store — persists webhook URL and settings to {@code feishu-config.json}.
-     */
-    @Bean
-    public FeishuConfigStore feishuConfigStore(ObjectMapper objectMapper) {
-        Path path = Path.of(System.getProperty("fetch-news.feishu-config", "feishu-config.json"));
-        var renamed = new HashMap<String, List<String>>();
-        Topic.RENAMED.forEach((name, topics) -> renamed.put(name, topics.stream().map(Topic::label).toList()));
-        return new FeishuConfigStore(path, objectMapper, renamed);
-    }
-
-    /**
-     * Feishu pusher — sends new feed items to the configured webhook after each scheduled fetch.
-     */
-    @Bean
-    public FeishuPusher feishuPusher(FeishuConfigStore feishuConfigStore, ObjectMapper objectMapper) {
-        return new FeishuPusher(feishuConfigStore, objectMapper);
     }
 }

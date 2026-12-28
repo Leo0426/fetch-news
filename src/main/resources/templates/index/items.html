@@ -1,4 +1,4 @@
-<div class="items-view" th:attr="data-path=${routePath},data-page=${page}">
+<div class="items-view">
 
   <div class="items-header">
     <div class="items-header-left">
@@ -7,31 +7,13 @@
             th:text="${total == 0} ? '暂无数据' : |第 ${startItem}–${endItem} 条，共 ${total} 条|"></span>
     </div>
     <div class="items-header-right">
-      <!-- Batch AI summarize (concrete paths only, AI must be enabled) -->
-      <th:block th:if="${aiEnabled and not #strings.contains(routePath, ':')}">
-        <form style="display:contents">
-          <input type="hidden" name="path" th:value="${routePath}">
-          <button type="button" class="btn"
-                  hx-post="/index/items/summarize-batch"
-                  hx-target="#batch-sum-msg"
-                  hx-swap="innerHTML"
-                  hx-include="closest form"
-                  hx-indicator="#batch-spin"
-                  hx-disabled-elt="this">
-            ✦ 批量生成摘要
-          </button>
-          <span id="batch-spin" class="htmx-indicator"
-                style="font-size:11px;color:var(--muted);align-self:center;">提交中…</span>
-        </form>
-        <span id="batch-sum-msg" style="font-size:12px;align-self:center;"></span>
-      </th:block>
       <a class="btn" th:href="${routePath}" target="_blank" rel="noopener">RSS ↗</a>
-      <a class="btn" href="/index#stats"
+      <a class="btn" href="/index#subscriptions"
          :href="activePage.startsWith('cat:') ? '/index#cat=' + encodeURIComponent(activePage.slice(4))
            : activePage === 'health' ? '/index#health'
-           : activePage === 'subscription-items' ? '/index#subscriptions' : '/index#stats'"
+           : '/index#subscriptions'"
          @click="navigate($event, $el.hash.slice(1))"
-         x-text="activePage === 'subscription-items' ? '← 返回订阅来源' : '← 返回列表'">← 返回列表</a>
+         x-text="activePage === 'subscription-items' ? '← 返回订阅管理' : '← 返回列表'">← 返回列表</a>
     </div>
   </div>
 

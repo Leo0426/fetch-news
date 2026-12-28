@@ -4,10 +4,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The topics sources are grouped by in the reader, triage and Feishu. Labels are what users see and
- * what route-config.json and feishu-config.json store.
- */
+/** Topics used by the reader and triage. Labels are persisted in route-config.json. */
 public enum Topic {
     NEWS("时事要闻"),
     AI("AI"),
@@ -25,7 +22,7 @@ public enum Topic {
 
     /**
      * Categories renamed when sources were regrouped by topic, mapped to the topics that took over
-     * their sources. Settings keyed by an old name (e.g. Feishu push rules) are carried over on load.
+     * their sources.
      */
     public static final Map<String, List<Topic>> RENAMED = Map.ofEntries(
             Map.entry("GitHub 项目", List.of(SOFTWARE, AI)),

@@ -54,7 +54,7 @@ public class BilibiliCookieVerifier {
             }
             return CredentialCheck.ok(label, "有效：已登录为 " + uname);
         } catch (Exception e) {
-            return CredentialCheck.failed(label, "无法完成验证：" + e.getMessage());
+            return CredentialCheck.failed(label, "无法完成验证，请检查凭据和网络连接");
         }
     }
 }

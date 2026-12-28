@@ -441,6 +441,38 @@ class AuthIntegrationTest {
         assertFalse(isRead(UserAccount.OWNER_ID, link));
     }
 
+    @Test
+    void subscriptionHubKeepsImportAndDiscoveryButNotRetiredAdminTools() {
+        for (String path : List.of("/index", "/index/subscriptions", "/index/subscriptions/new",
+                "/index/ai", "/index/users", "/reader", "/reader/briefing", "/reader/search")) {
+            String html = given().header("Authorization", "Bearer " + ADMIN_TOKEN)
+                    .redirects().follow(false).get(path).then().statusCode(200).extract().asString();
+            var page = Jsoup.parse(html);
+            for (String retired : List.of("/index/feishu", "summarize-batch", "/reader/radar", "autoSummary",
+                    "飞书推送", "自动摘要", "批量摘要", "精选日报")) {
+                assertFalse(html.contains(retired), path + " still exposes " + retired);
+            }
+            if (path.equals("/index/subscriptions")) {
+                assertEquals(1, page.select("#subscriptions-view button[hx-get=/index/subscriptions/opml]").size());
+                assertEquals(1, page.select("button[hx-get=/index/subscriptions][hx-target=#subscriptions-view]").size());
+                assertEquals(1, page.select("#subscription-filters").size());
+            } else if (path.equals("/index/subscriptions/new")) {
+                assertEquals(1, page.select("form[hx-post=/index/subscriptions/discover]").size());
+            } else if (path.equals("/index/users")) {
+                assertFalse(html.matches("(?s).*/index/users/[0-9]+/content.*"));
+            }
+        }
+    }
+
+    @Test
+    void memberCannotOpenImportOrManagementFragmentsThroughOldLinks() {
+        String session = loginWithToken(createAccount("scope-" + shortId(), "MEMBER"));
+        for (String path : List.of("/index/subscriptions", "/index/subscriptions/opml", "/index/logs", "/index/health")) {
+            given().cookie(AuthFilter.COOKIE, session).header("HX-Request", "true")
+                    .redirects().follow(false).get(path).then().statusCode(403);
+        }
+    }
+
     private boolean isRead(long userId, String link) {
         try {
             return store.reading().isRead(userId, link);

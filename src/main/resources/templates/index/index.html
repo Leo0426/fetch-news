@@ -49,45 +49,21 @@
           <svg th:replace="~{shared/icons :: icon('chart')}"></svg>
           数据统计
         </a>
-        <a class="nav-item" :class="{ active: activePage === 'health' }"
-           :aria-current="activePage === 'health' ? 'page' : null"
+        <a class="nav-item" :class="{ active: ['health', 'logs'].includes(activePage) }"
+           :aria-current="['health', 'logs'].includes(activePage) ? 'page' : null"
            @click="navigate($event, 'health')"
            href="/index#health">
           <svg th:replace="~{shared/icons :: icon('health')}"></svg>
-          Feed 健康
-        </a>
-        <a class="nav-item" :class="{ active: activePage === 'logs' }"
-           :aria-current="activePage === 'logs' ? 'page' : null"
-           @click="navigate($event, 'logs')"
-           href="/index#logs">
-          <svg th:replace="~{shared/icons :: icon('list')}"></svg>
-          抓取日志
+          运行诊断
         </a>
 
         <div class="nav-label">来源管理</div>
-        <a class="nav-item" :class="{ active: activePage === 'subscriptions' }"
-           :aria-current="activePage === 'subscriptions' ? 'page' : null"
+        <a class="nav-item" :class="{ active: pageGroup === '来源管理' }"
+           :aria-current="pageGroup === '来源管理' ? 'page' : null"
            @click="navigate($event, 'subscriptions')" href="/index#subscriptions">
           <svg th:replace="~{shared/icons :: icon('rss')}"></svg>
-          订阅来源
+          订阅管理
         </a>
-        <details class="console-categories" x-effect="if (activePage.startsWith('cat:')) $el.open = true">
-          <summary><svg th:replace="~{shared/icons :: icon('folder')}"></svg>路由分类 <span th:text="${#lists.size(categoryList)}">0</span></summary>
-          <th:block th:each="cat : ${categoryList}">
-            <a class="nav-item"
-               :class="{ active: activePage === 'cat:' + $el.dataset.cat }"
-               th:attr="data-cat=${cat.name}"
-               :aria-current="activePage === 'cat:' + $el.dataset.cat ? 'page' : null"
-               th:href="'/index#cat=' + ${#uris.escapeQueryParam(cat.name)}"
-               @click="navigate($event, 'cat=' + encodeURIComponent($el.dataset.cat))">
-              <svg th:replace="~{shared/icons :: icon('folder')}"></svg><span th:text="${cat.name}">分类</span>
-              <span class="nav-badge" th:text="${cat.count}">0</span>
-              <span th:if="${failingCategories != null and failingCategories.contains(cat.name)}"
-                    class="health-dot health-dot--err"
-                    title="该分类下有路由抓取失败"></span>
-            </a>
-          </th:block>
-        </details>
 
         <div class="nav-label">系统设置</div>
         <a class="nav-item" :class="{ active: activePage === 'ai' }"
@@ -102,14 +78,7 @@
            @click="navigate($event, 'credentials')"
            href="/index#credentials">
           <svg th:replace="~{shared/icons :: icon('key')}"></svg>
-          凭据配置
-        </a>
-        <a class="nav-item" :class="{ active: activePage === 'feishu' }"
-           :aria-current="activePage === 'feishu' ? 'page' : null"
-           @click="navigate($event, 'feishu')"
-           href="/index#feishu">
-          <svg th:replace="~{shared/icons :: icon('send')}"></svg>
-          飞书推送
+          凭据管理
         </a>
         <a class="nav-item" :class="{ active: activePage === 'users' }"
            :aria-current="activePage === 'users' ? 'page' : null"
@@ -120,10 +89,6 @@
         </a>
       </div>
       <div class="console-reading">
-        <a class="nav-item" href="/reader">
-          <svg th:replace="~{shared/icons :: icon('book')}"></svg>
-          今日速览
-        </a>
         <a class="nav-item" href="/hot">
           <svg th:replace="~{shared/icons :: icon('chart')}"></svg>
           热点榜单

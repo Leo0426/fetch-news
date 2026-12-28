@@ -139,7 +139,6 @@ public class AdminResource {
             @RequestParam(required = false) String scheduleCron,
             @RequestParam(required = false) String feedUrl,
             @RequestParam(required = false) String alias,
-            @RequestParam(defaultValue = "false") boolean autoSummary,
             @RequestParam(required = false) String category,
             @RequestParam(defaultValue = "false") boolean isNew) {
         try {
@@ -156,7 +155,6 @@ public class AdminResource {
                     cron,
                     url,
                     label,
-                    autoSummary,
                     category);
             if (config.category() != null && !runtime.topics().contains(config.category())) {
                 throw new RouteException(RouteError.INVALID_PARAMETER, "未知的分类：" + config.category());
@@ -210,7 +208,6 @@ public class AdminResource {
     public ResponseEntity<String> fetchNow(@RequestParam String path, @RequestParam String category) {
         if (runtime.isTemplate(runtime.routeConfigStore().get(path))) return templateRouteRejected();
         fetchScheduler.triggerFetch(path);
-        templates.invalidateHealthCache();
         return ResponseEntity.ok(templates.categorySection(routes(), category));
     }
 
@@ -249,7 +246,8 @@ public class AdminResource {
         if (feedStore != null) {
             try {
                 total = feedStore.fetchState().countLogs(q);
-                entries = feedStore.fetchState().getAllRecentLogs(q, Math.max(0, page) * pageSize, pageSize);
+                page = Math.clamp(page, 0, Math.max(0, Math.ceilDiv(total, pageSize) - 1));
+                entries = feedStore.fetchState().getAllRecentLogs(q, page * pageSize, pageSize);
                 todayCount = feedStore.fetchState().countLogsToday();
                 errorCount = feedStore.fetchState().countErrorsToday();
             } catch (Exception e) {

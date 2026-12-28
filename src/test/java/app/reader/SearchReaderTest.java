@@ -115,8 +115,24 @@ class SearchReaderTest {
         assertEquals(1, page.select(".search-result").size());
         assertEquals("阅读 <script>我的来源</script>", page.selectFirst(".rd-src").text());
         assertEquals(link, page.selectFirst(".rd-card-title").attr("href"));
+        assertEquals(List.of(link), page.select(".search-result a[target=_blank]").eachAttr("href"));
+        assertEquals(1, page.select(".rd-card-title svg[aria-hidden=true] path").size());
+        assertEquals("站内阅读", page.select(".search-result a[data-article-link]").text());
         assertTrue(page.select(".search-result script").isEmpty());
         assertEquals("模型", page.selectFirst("#history-query").val());
+    }
+
+    @Test
+    void searchKeepsPersonalActionsAndExactlyOneOriginalLink() throws Exception {
+        String url = "https://example.test/reading?x=one&y=two";
+        store.saveItems("/demo", List.of(new FeedItem("交付核对", url, "示例", null, null, List.of())));
+        var result = Jsoup.parse(search(store, "交付").getBody()).expectFirst(".search-result");
+        assertEquals(url, result.attr("data-link"));
+        assertEquals(List.of(url), result.select("a[target=_blank]").eachAttr("href"));
+        assertEquals(1, result.select("a[data-article-link]").size());
+        assertEquals("toggleRead(link)", result.expectFirst("button.rd-read-dot").attr("@click"));
+        assertEquals("toggleBookmark(link)", result.expectFirst("button.rd-bookmark-btn").attr("@click"));
+        assertFalse(result.html().contains("/index/users/"));
     }
 
     private ResponseEntity<String> search(FeedStore feedStore, String query) {

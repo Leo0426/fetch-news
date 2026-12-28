@@ -3,6 +3,8 @@ package app.admin;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -24,6 +26,7 @@ import app.store.FeedStore;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -61,7 +64,7 @@ class CredentialsResourceTest {
         configs.save(RouteConfig.defaults("/science").withEnabled(true).withScheduleMinutes(60));
         runtime.credentialConfigStore().save(CredentialConfig.defaults());
         try (var store = new FeedStore(directory.resolve("feeds.db"), mapper)) {
-            var scheduler = new FetchScheduler(runtime, store, null, null, null);
+            var scheduler = new FetchScheduler(runtime, store);
             try {
                 MockMvc mvc = mvc(runtime, scheduler);
                 String page = mvc.perform(post("/index/credentials")
@@ -93,7 +96,7 @@ class CredentialsResourceTest {
         var runtime = TestPages.runtime(configs);
         runtime.credentialConfigStore().save(CredentialConfig.defaults());
         try (var store = new FeedStore(directory.resolve("feeds.db"), mapper)) {
-            var scheduler = new FetchScheduler(runtime, store, null, null, null);
+            var scheduler = new FetchScheduler(runtime, store);
             try {
                 String html = mvc(runtime, scheduler).perform(post("/index/credentials/verify")
                                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
@@ -116,6 +119,50 @@ class CredentialsResourceTest {
                 scheduler.shutdown();
             }
         }
+    }
+
+    @Test
+    void editsAreScopedVersionedAndNeverRedisplaySecrets() throws Exception {
+        var runtime = TestPages.runtime(new RouteConfigStore(directory.resolve("routes.json"), mapper));
+        var store = runtime.credentialConfigStore();
+        var original = new CredentialConfig("global-secret", Map.of("11", "uid-secret", "22", "other-secret"),
+                Map.of("11", "label"), "twitter-secret");
+        store.save(original);
+        var mvc = mvc(runtime, mock(FetchScheduler.class));
+        String url = "/index/credentials";
+        String html = mvc.perform(get(url)).andReturn().getResponse().getContentAsString();
+        assertFalse(html.contains("-secret"));
+        String revision = Jsoup.parse(html).select("[name=revision]").val();
+        var route = new RouteConfig("/bilibili/followings/video/11", "/bilibili/followings/video/:uid",
+                false, 300, 1800);
+        var renderer = new AdminTemplateRenderer(TestPages.engine(), null, runtime, new AppInfo());
+        String modal = renderer.routeModal(List.of(route), route.path(), false, null, null);
+        assertFalse(modal.contains("-secret"));
+        assertFalse(modal.contains("uid-cookie"));
+        assertTrue(modal.contains("/index#credentials"));
+        mvc.perform(post(url + "/uid-cookie").param("uid", "11").param("cookie", ""))
+                .andExpect(status().isGone());
+        mvc.perform(post(url).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("uidKey", "11", "11").param("uidCookie", "", "bad")).andExpect(status().is(422));
+        mvc.perform(post(url).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("bilibiliCookie", "old-secret")).andExpect(status().is(422));
+        assertEquals(original, store.getStored());
+        String result = mvc.perform(post(url).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("revision", revision).param("uidKey", "11").param("uidCookie", "new-secret,a=b")
+                .param("bilibiliCookie", "")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertFalse(result.contains("-secret"));
+        var updated = new CredentialConfig("global-secret", Map.of("11", "new-secret,a=b", "22", "other-secret"),
+                original.bilibiliUidNames(), "twitter-secret");
+        assertEquals(updated, store.getStored());
+        mvc.perform(post(url).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("revision", revision).param("remove-bilibiliCookie", "on")).andExpect(status().is(422));
+        assertEquals(updated, store.getStored());
+        mvc.perform(post(url).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("revision", store.revision()).param("uidKey", "11").param("uidCookie", "")
+                .param("removeUid", "11")).andExpect(status().isOk());
+        assertEquals(new CredentialConfig("global-secret", Map.of("22", "other-secret"), Map.of(), "twitter-secret"),
+                store.getStored());
+        store.save(CredentialConfig.defaults());
     }
 
     private MockMvc mvc(AppRuntime runtime, FetchScheduler scheduler) {

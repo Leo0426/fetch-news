@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import app.ai.AiConfigStore;
 import app.core.CacheService;
 import app.core.DefaultFetchClient;
 import app.core.FetchDeferredException;
@@ -150,8 +149,7 @@ class SharedFeedFetchIntegrationTest {
     }
 
     private FetchScheduler scheduler(AppRuntime runtime, FeedStore store) {
-        return new FetchScheduler(runtime, store, null,
-                new AiConfigStore(tempDir.resolve("ai.json"), mapper), null);
+        return new FetchScheduler(runtime, store);
     }
 
     private static RouteConfig config(String feedUrl) {

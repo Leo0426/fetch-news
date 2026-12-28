@@ -1,68 +1,79 @@
 <div class="health-view" id="health-view">
 
+  <nav th:replace="~{index/diagnostics :: tabs('health')}"></nav>
   <!-- summary cards -->
-  <div class="stats-row" style="margin-bottom:20px;">
+  <div class="stats-row">
     <div class="stat-card">
-      <div class="stat-label">有定时</div>
+      <div class="stat-label">诊断来源</div>
       <div class="stat-value" th:text="${totalCount}">0</div>
     </div>
     <div class="stat-card">
-      <div class="stat-label">全部正常</div>
+      <div class="stat-label">抓取正常</div>
       <div class="stat-value"
            th:style="${healthyCount == totalCount and totalCount > 0} ? 'color:var(--green)' : ''"
-           th:text="${healthyCount}">0</div>
+          th:text="${healthyCount}">0</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">有失败</div>
       <div class="stat-value"
            th:style="${failingCount > 0} ? 'color:var(--warn)' : ''"
-           th:text="${failingCount}">0</div>
+          th:text="${failingCount}">0</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">从未抓取</div>
       <div class="stat-value"
            th:style="${neverCount > 0} ? 'color:var(--subtle)' : ''"
-           th:text="${neverCount}">0</div>
+          th:text="${neverCount}">0</div>
     </div>
   </div>
 
   <section th:if="${not #lists.isEmpty(rssRefreshStatuses)}" id="rss-refresh-status"
-           class="card" style="padding:0;overflow-x:auto;margin-bottom:20px;">
+           class="card" style="padding:0;">
     <div class="card-head">
       <span class="card-title">RSS 刷新状态</span>
       <span style="font-size:11px;color:var(--subtle);">时间为 UTC · 正文大小按 UTF-8 计算</span>
     </div>
-    <table class="rtable" style="margin:0;white-space:nowrap;">
-      <thead>
-        <tr>
-          <th style="padding-left:20px;">路径</th>
-          <th>状态</th>
-          <th>最后检查</th>
-          <th>最后成功</th>
-          <th>内容变化</th>
-          <th>HTTP 状态</th>
-          <th>正文大小</th>
-          <th>耗时</th>
-          <th>连续失败</th>
-          <th>下一次重试</th>
-          <th style="padding-right:20px;">错误信息</th>
+    <table class="rtable diagnostic-table" aria-label="RSS 刷新状态 · UTC" role="table" style="margin:0;">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">路径</th>
+          <th scope="col" role="columnheader">状态</th>
+          <th scope="col" role="columnheader">最后检查</th>
+          <th scope="col" role="columnheader">最后成功</th>
+          <th scope="col" role="columnheader">内容变化</th>
+          <th scope="col" role="columnheader">HTTP 状态</th>
+          <th scope="col" role="columnheader">正文大小</th>
+          <th scope="col" role="columnheader">耗时</th>
+          <th scope="col" role="columnheader">连续失败</th>
+          <th scope="col" role="columnheader">下一次重试</th>
+          <th scope="col" role="columnheader">错误信息</th>
         </tr>
       </thead>
-      <tbody>
-        <tr th:each="refresh : ${rssRefreshStatuses}">
-          <td class="stats-path-tpl" style="padding-left:20px;" th:text="${refresh.routePath()}">/feed</td>
-          <td><span th:class="${refresh.statusClass()}" th:text="${refresh.status()}">刷新成功</span></td>
-          <td class="stats-time" th:text="${refresh.lastChecked()}">—</td>
-          <td class="stats-time" th:text="${refresh.lastSuccess()}">—</td>
-          <td class="stats-time" th:text="${refresh.lastChanged()}">—</td>
-          <td th:text="${refresh.httpStatus()}">—</td>
-          <td th:text="${refresh.responseBytes()} + ' B'">0 B</td>
-          <td th:text="${refresh.durationMs()} + ' ms'">0 ms</td>
-          <td th:text="${refresh.consecutiveFailures()}">0</td>
-          <td class="stats-time" th:text="${refresh.nextRetry()}">—</td>
-          <td style="padding-right:20px;max-width:260px;">
-            <span class="health-err-text" th:title="${refresh.error()}"
-                  th:text="${#strings.abbreviate(refresh.error(), 80)}">—</span>
+      <tbody role="rowgroup">
+        <tr role="row" th:each="refresh : ${rssRefreshStatuses}">
+          <td role="cell" data-label="路径" class="stats-path-tpl" th:text="${refresh.routePath()}">/feed</td>
+          <td role="cell" data-label="状态">
+            <span th:class="${refresh.statusClass()}" th:text="${refresh.status()}">刷新成功</span>
+          </td>
+          <td role="cell" data-label="最后检查" class="stats-time">
+            <time th:replace="~{index/diagnostics :: timestamp(${refresh.lastChecked()})}"></time>
+          </td>
+          <td role="cell" data-label="最后成功" class="stats-time">
+            <time th:replace="~{index/diagnostics :: timestamp(${refresh.lastSuccess()})}"></time>
+          </td>
+          <td role="cell" data-label="内容变化" class="stats-time">
+            <time th:replace="~{index/diagnostics :: timestamp(${refresh.lastChanged()})}"></time>
+          </td>
+          <td role="cell" data-label="HTTP 状态" th:text="${refresh.httpStatus()}">—</td>
+          <td role="cell" data-label="正文大小" th:text="${refresh.responseBytes()} + ' B'">0 B</td>
+          <td role="cell" data-label="耗时" th:text="${refresh.durationMs()} + ' ms'">0 ms</td>
+          <td role="cell" data-label="连续失败" th:text="${refresh.consecutiveFailures()}">0</td>
+          <td role="cell" data-label="下一次重试" class="stats-time">
+            <time th:replace="~{index/diagnostics :: timestamp(${refresh.nextRetry()})}"></time>
+          </td>
+          <td role="cell" data-label="错误信息">
+            <span th:class="${refresh.error() == '—' ? 'stats-dash' : 'health-err-text'}"
+                  th:text="${refresh.error()}">—</span>
           </td>
         </tr>
       </tbody>
@@ -75,42 +86,44 @@
     暂无抓取记录——请先为路由启用定时抓取
   </div>
 
-  <div th:if="${not #maps.isEmpty(healthMap)}" class="card" style="padding:0;overflow-x:auto;">
+  <div th:if="${not #maps.isEmpty(healthMap)}" class="card" style="padding:0;">
     <div class="card-head">
       <span class="card-title">路由健康状态</span>
       <span style="font-size:11px;color:var(--subtle);">基于最近 10 次抓取</span>
     </div>
-    <table class="rtable" style="margin:0;">
-      <thead>
-        <tr>
-          <th style="padding-left:20px;">路径</th>
-          <th>状态</th>
-          <th>最近抓取</th>
-          <th>成功率</th>
-          <th>均耗时</th>
-          <th style="padding-right:20px;">错误信息</th>
+    <table class="rtable diagnostic-table" aria-label="路由健康状态" role="table" style="margin:0;">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">路径</th>
+          <th scope="col" role="columnheader">状态</th>
+          <th scope="col" role="columnheader">最近抓取</th>
+          <th scope="col" role="columnheader">成功率</th>
+          <th scope="col" role="columnheader">均耗时</th>
+          <th scope="col" role="columnheader">错误信息</th>
         </tr>
       </thead>
-      <tbody>
-        <tr th:each="entry : ${healthMap}"
+      <tbody role="rowgroup">
+        <tr role="row" th:each="entry : ${healthMap}"
             th:with="h=${entry.value}"
             th:class="${h.everFetched() and !h.healthy()} ? 'health-row-err' : ''">
 
-          <td style="padding-left:20px;">
+          <td role="cell" data-label="路径">
             <a th:if="${not #strings.contains(entry.key, ':')}"
                class="stats-path-link"
-               hx-get="/index/items"
+               th:href="|/index#items=${#uris.escapeQueryParam(entry.key)}|" hx-get="/index/items"
                hx-target="#main-content"
                hx-swap="innerHTML"
                th:hx-vals="${'{&quot;path&quot;:&quot;' + entry.key + '&quot;}'}"
-               th:text="${entry.key}">path</a>
+              th:text="${entry.key}">path</a>
             <span th:if="${#strings.contains(entry.key, ':')}"
                   class="stats-path-tpl"
-                  th:text="${entry.key}">path</span>
+                 th:text="${entry.key}">path</span>
           </td>
 
           <!-- status badge -->
-          <td>
+          <td role="cell" data-label="状态">
+            <a class="diagnostic-log" th:href="|/index#logs=${#uris.escapeQueryParam(entry.key)}|"
+               th:attr="aria-label=|查看 ${entry.key} 抓取日志|">日志</a>
             <span th:if="${!h.everFetched()}"
                   class="pill" style="background:var(--surface2);color:var(--subtle);">—</span>
             <span th:if="${h.everFetched() and h.healthy()}"
@@ -119,29 +132,28 @@
                   class="pill off">✕ 失败</span>
           </td>
 
-          <td class="stats-time" th:text="${h.formattedAge()}">—</td>
+          <td role="cell" data-label="最近抓取" class="stats-time" th:text="${h.formattedAge()}">—</td>
 
           <!-- success rate bar -->
-          <td>
-            <div th:if="${h.recentRuns() > 0}" class="health-rate-wrap">
+          <td role="cell" data-label="成功率">
+            <div th:if="${h.recentRuns()> 0}" class="health-rate-wrap">
               <div class="health-rate-bar">
                 <div class="health-rate-fill"
                      th:style="'width:' + ${h.successPercent()} + '%;background:' + ${h.barColor()}"></div>
               </div>
               <span class="health-rate-num"
-                    th:text="${h.recentOk()} + '/' + ${h.recentRuns()}"></span>
+                   th:text="${h.recentOk()} + '/' + ${h.recentRuns()}"></span>
             </div>
             <span th:if="${h.recentRuns() == 0}" class="stats-dash">—</span>
           </td>
 
-          <td class="stats-time" th:text="${h.formattedDuration()}">—</td>
+          <td role="cell" data-label="均耗时" class="stats-time" th:text="${h.formattedDuration()}">—</td>
 
-          <!-- error detail (truncated, full in title tooltip) -->
-          <td style="padding-right:20px;max-width:220px;">
+
+          <td role="cell" data-label="错误信息">
             <span th:if="${h.lastError() != null}"
                   class="health-err-text"
-                  th:title="${h.lastError()}"
-                  th:text="${#strings.abbreviate(h.lastError(), 60)}">—</span>
+                 th:text="${h.lastError()}">—</span>
             <span th:if="${h.lastError() == null}" class="stats-dash">—</span>
           </td>
         </tr>

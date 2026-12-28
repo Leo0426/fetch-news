@@ -19,6 +19,7 @@
 .search-results .search-result { min-width: 0; min-height: 0; padding: 24px 26px; }
 .search-result-heading { font-size: inherit; }
 .search-result .rd-card-title { margin-bottom: 0; font-size: 18px; line-height: 1.7; }
+.search-result .rd-card-title .ui-icon { vertical-align: -0.12em; color: var(--ink-soft); }
 .search-result mark { padding: 0; border-radius: 2px; color: inherit; background: color-mix(in srgb, var(--gold) 30%, var(--paper-soft)); box-shadow: 0 1px 0 var(--gold); }
 .search-excerpt { margin-top: 13px; }
 .search-excerpt-label { display: block; margin-bottom: 5px; color: var(--ink-faint); font-size: 10px; letter-spacing: 0.05em; }

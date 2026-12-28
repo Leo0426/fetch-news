@@ -15,8 +15,7 @@ import org.springframework.scheduling.support.CronExpression;
  *                     over scheduleMinutes when non-null. Example: {@code "0 0 8 * * *"} = 8 AM daily.
  * @param feedUrl RSS/Atom feed URL for the generic {@code /rss} route; null for all other routes
  * @param alias   optional human-readable label for this route; shown in the admin UI instead of the path
- * @param autoSummary whether scheduled fetches queue AI summaries for newly discovered items
- * @param category topic shown in the reader and used by triage and Feishu; null inherits the source route's
+ * @param category topic shown in the reader and used by triage; null inherits the source route's
  */
 public record RouteConfig(
         String path,
@@ -28,7 +27,6 @@ public record RouteConfig(
         String scheduleCron,
         String feedUrl,
         String alias,
-        boolean autoSummary,
         String category) {
     public static final int DEFAULT_ROUTE_CACHE_TTL_SECONDS = 300;
     public static final int DEFAULT_DETAIL_CACHE_TTL_SECONDS = 1800;
@@ -36,17 +34,9 @@ public record RouteConfig(
     /** Creates a configuration that inherits its source route's category. */
     public RouteConfig(String path, String sourcePath, boolean enabled,
                        int routeCacheTtlSeconds, int detailCacheTtlSeconds,
-                       int scheduleMinutes, String scheduleCron, String feedUrl, String alias, boolean autoSummary) {
-        this(path, sourcePath, enabled, routeCacheTtlSeconds, detailCacheTtlSeconds,
-                scheduleMinutes, scheduleCron, feedUrl, alias, autoSummary, null);
-    }
-
-    /** Creates a configuration with automatic summaries off. */
-    public RouteConfig(String path, String sourcePath, boolean enabled,
-                       int routeCacheTtlSeconds, int detailCacheTtlSeconds,
                        int scheduleMinutes, String scheduleCron, String feedUrl, String alias) {
         this(path, sourcePath, enabled, routeCacheTtlSeconds, detailCacheTtlSeconds,
-                scheduleMinutes, scheduleCron, feedUrl, alias, false);
+                scheduleMinutes, scheduleCron, feedUrl, alias, null);
     }
 
     /** Creates a configuration whose exposed path is also its source path, with no schedule. */
@@ -107,17 +97,17 @@ public record RouteConfig(
 
     public RouteConfig withPaths(String exposed, String source) {
         return new RouteConfig(exposed, source, enabled, routeCacheTtlSeconds, detailCacheTtlSeconds,
-                scheduleMinutes, scheduleCron, feedUrl, alias, autoSummary, category);
+                scheduleMinutes, scheduleCron, feedUrl, alias, category);
     }
 
     public RouteConfig withEnabled(boolean value) {
         return new RouteConfig(path, sourcePath, value, routeCacheTtlSeconds, detailCacheTtlSeconds,
-                scheduleMinutes, scheduleCron, feedUrl, alias, autoSummary, category);
+                scheduleMinutes, scheduleCron, feedUrl, alias, category);
     }
 
     public RouteConfig withScheduleMinutes(int value) {
         return new RouteConfig(path, sourcePath, enabled, routeCacheTtlSeconds, detailCacheTtlSeconds,
-                value, scheduleCron, feedUrl, alias, autoSummary, category);
+                value, scheduleCron, feedUrl, alias, category);
     }
 
     /** Returns whether this route can be scheduled (concrete path, no pattern params). */

@@ -3,13 +3,12 @@
 
   const pages = {
     stats: ['/index/stats', '数据统计'],
-    subscriptions: ['/index/subscriptions', '订阅来源'],
+    subscriptions: ['/index/subscriptions', '订阅管理'],
     ai: ['/index/ai', 'AI 设置'],
     users: ['/index/users', '用户管理'],
-    credentials: ['/index/credentials', '凭据配置'],
-    feishu: ['/index/feishu', '飞书推送'],
-    health: ['/index/health', 'Feed 健康'],
-    logs: ['/index/logs', '抓取日志']
+    credentials: ['/index/credentials', '凭据管理'],
+    health: ['/index/health', '运行诊断'],
+    logs: ['/index/logs', '运行诊断']
   };
   const activeRequests = new Set();
   const failedRequests = new WeakSet();
@@ -24,6 +23,7 @@
   let navigationVersion = 0;
   let pendingNavigation;
   let subscriptionFilters = '';
+  let logFilters = '';
   let loadedTimer;
   let previousOverflow;
 
@@ -82,12 +82,6 @@
 
   function summaryRequest(elt) {
     if (!elt) return null;
-    if (elt.getAttribute('hx-post') === '/index/items/summarize-batch') {
-      const view = elt.closest('.items-view');
-      return {kind: 'batch', button: elt, view,
-        path: view?.dataset.path || elt.closest('form')?.querySelector('input[name="path"]')?.value,
-        page: Number(view?.dataset.page || 0)};
-    }
     const region = elt.closest('.item-summary-gen');
     if (!region) return null;
     const post = elt.getAttribute('hx-post');
@@ -103,7 +97,7 @@
         return null;
       }
     }
-    return {kind: 'item', region, link};
+    return {region, link};
   }
 
   function replaceRequestElement(previous, replacement) {
@@ -121,13 +115,9 @@
     button.textContent = label;
     button.setAttribute('hx-get', url);
     button.setAttribute('hx-target', target);
-    button.setAttribute('hx-swap', target === '#main-content' ? 'innerHTML' : 'outerHTML');
+    button.setAttribute('hx-swap', 'outerHTML');
     button.setAttribute('hx-disabled-elt', 'this');
     return button;
-  }
-
-  function batchItemsUrl(request) {
-    return '/index/items?' + new URLSearchParams({path: request.path || '', page: request.page});
   }
 
   function recoverSummaryRequest(event) {
@@ -135,16 +125,6 @@
     if (!request) return false;
     const content = contentRequests.get(event.detail.xhr);
     if (content && content.version !== navigationVersion) return true;
-    if (request.kind === 'batch') {
-      if (!request.button.isConnected || (request.view && !request.view.isConnected)) return true;
-      const message = request.button.closest('.items-header')?.querySelector('#batch-sum-msg');
-      if (message) {
-        message.textContent = '提交结果暂时无法确认，请刷新列表查看已排队任务。';
-        message.setAttribute('role', 'alert');
-      }
-      replaceRequestElement(request.button, statusCheckButton(batchItemsUrl(request), '刷新列表确认', '#main-content', 'btn'));
-      return true;
-    }
     if (!request.region.isConnected) return true;
     const replacement = document.createElement('div');
     replacement.className = 'item-summary-gen';
@@ -211,7 +191,7 @@
     if (xhr) failedRequests.add(xhr);
     if (recoverSummaryRequest(event)) return;
     if (recoverSubscriptionRequest(event)) return;
-    if (event.detail.elt?.closest('[data-ai-settings]') && xhr?.responseText) {
+    if (event.detail.elt?.closest('[data-ai-settings], [data-credentials]') && xhr?.responseText) {
       const error = new DOMParser().parseFromString(xhr.responseText, 'text/html').querySelector('.form-msg.err');
       if (error?.textContent) { window.FetchNewsUI.notify(error.textContent, 'error'); return; }
     }
@@ -231,19 +211,6 @@
         if (this.activePage.startsWith('cat:')
             || ['items', 'subscription-items', 'subscriptions'].includes(this.activePage)) return '来源管理';
         return '系统设置';
-      },
-      routeQuery: '',
-      routeScope: 'all',
-      filterStats(directory, query, scope) {
-        const term = query.trim().toLowerCase();
-        let found = 0;
-        for (const row of directory.querySelectorAll('tr[data-route]')) {
-          const matches = row.dataset.route.toLowerCase().includes(term)
-            && (scope === 'all' || row.dataset[scope] === 'true');
-          row.hidden = !matches;
-          if (matches) found += 1;
-        }
-        return found;
       },
       sbOpen: false,
       isMobile: mobileQuery.matches,
@@ -289,8 +256,27 @@
         if (hash === 'main-content') return;
         let key = hash || 'stats';
         let page = Object.hasOwn(pages, key) ? pages[key] : null;
-        if (key === 'subscriptions' && this.activePage === 'subscription-items' && subscriptionFilters) {
+        const directory = document.getElementById('subscriptions-view');
+        if (directory && key !== 'subscriptions') {
+          const {q = '', category = '', filter = 'all', page} = directory.dataset;
+          const params = new URLSearchParams({q, category, filter});
+          if (page) params.set('page', page);
+          subscriptionFilters = params.toString();
+          history.replaceState({...history.state, subscriptionFilters}, '');
+        } else if (key !== 'stats' && history.state?.subscriptionFilters) {
+          subscriptionFilters = history.state.subscriptionFilters;
+        }
+        if (key === 'subscriptions' && subscriptionFilters)
           page = [pages.subscriptions[0] + '?' + subscriptionFilters, pages.subscriptions[1]];
+        if (key === 'logs' && (history.state?.logFilters || logFilters)) {
+          page = ['/index/logs?' + (history.state?.logFilters || logFilters), pages.logs[1]];
+        }
+        if (hash.startsWith('logs=')) {
+          try {
+            const q = decodeURIComponent(hash.slice(5));
+            key = 'logs';
+            page = ['/index/logs?' + new URLSearchParams({q}), pages.logs[1]];
+          } catch (_) { page = null; }
         }
         const fromSubscriptions = hash.startsWith('subscription-items=');
         if (hash.startsWith('items=') || fromSubscriptions) {
@@ -299,15 +285,6 @@
             if (path.startsWith('/')) {
               page = ['/index/items?' + new URLSearchParams({path}), '已存条目'];
               key = fromSubscriptions ? 'subscription-items' : 'items';
-              if (fromSubscriptions) {
-                const directory = document.getElementById('subscriptions-view');
-                subscriptionFilters = history.state?.subscriptionFilters || '';
-                if (directory) {
-                  const {q = '', category = '', filter = 'all'} = directory.dataset;
-                  subscriptionFilters = new URLSearchParams({q, category, filter}).toString();
-                  history.replaceState({...history.state, subscriptionFilters}, '');
-                }
-              }
             }
           } catch (_) {
             window.FetchNewsUI.notify('条目链接无效，已返回数据统计。', 'error');
@@ -316,9 +293,9 @@
         if (hash.startsWith('cat=')) {
           try {
             const category = decodeURIComponent(hash.slice(4));
-            if (category && Array.from(document.querySelectorAll('[data-cat]')).some(link => link.dataset.cat === category)) {
+            if (category && category.length <= 100) {
               key = 'cat:' + category;
-              page = ['/index/category?name=' + encodeURIComponent(category), category];
+              page = ['/index/category?name=' + encodeURIComponent(category), '高级配置 · ' + category];
             }
           } catch (_) {
             window.FetchNewsUI.notify('分类链接无效，已返回数据统计。', 'error');
@@ -436,18 +413,24 @@
         }
       }
     }
-    const summary = summaryRequests.get(event.detail.xhr);
-    if (summary?.kind === 'batch' && event.detail.target?.id === 'batch-sum-msg'
-        && summary.button.isConnected && (!summary.view || summary.view.isConnected)
-        && (!request || request.version === navigationVersion)) {
-      summaryRequests.delete(event.detail.xhr);
-      const result = event.detail.target;
-      if (result.querySelector('.sum-status.ok')) {
-        window.FetchNewsUI.notify(result.textContent.trim());
-        replaceRequestElement(summary.button, statusCheckButton(batchItemsUrl(summary), '刷新列表确认', '#main-content', 'btn'));
-        htmx.ajax('GET', batchItemsUrl(summary), {source: '#main-content', target: '#main-content', swap: 'innerHTML'}).catch(() => {});
-      } else if (result.querySelector('.sum-status.err')) {
-        replaceRequestElement(summary.button, statusCheckButton(batchItemsUrl(summary), '刷新列表确认', '#main-content', 'btn'));
+    if (event.detail.target?.id === 'main-content') {
+      const logs = document.getElementById('logs-view');
+      if (logs) {
+        const {q = '', page} = logs.dataset;
+        logFilters = new URLSearchParams({q, page}).toString();
+        history.replaceState({...history.state, logFilters}, '', '#logs');
+      }
+    }
+    if (event.detail.target?.id === 'subscriptions-view') {
+      const directory = document.getElementById('subscriptions-view');
+      if (directory) {
+        const {q, category, filter, page} = directory.dataset;
+        subscriptionFilters = new URLSearchParams({q, category, filter, page}).toString();
+        history.replaceState({...history.state, subscriptionFilters}, '');
+        if (event.detail.requestConfig?.elt?.closest('.subscription-pager')) {
+          directory.querySelector('.subscription-pager button:not(:disabled)')?.focus();
+          directory.scrollIntoView({block: 'start'});
+        }
       }
     }
     if (event.detail.target?.id === 'main-content' && request?.navigation && request.version === navigationVersion) {

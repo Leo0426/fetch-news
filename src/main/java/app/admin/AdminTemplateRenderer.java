@@ -5,14 +5,13 @@ import app.ai.AiSettingsPage;
 import app.ai.OllamaClient;
 import app.auth.CurrentUser;
 import app.core.RouteConfig;
-import app.feishu.FeishuConfig;
 import app.store.FeedRefreshState;
 import app.store.FeedStore;
 import app.store.FetchLogEntry;
 import app.store.RouteHealth;
 import app.store.StoredItem;
 import app.store.SummaryStatus;
-import java.time.Duration;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -46,18 +45,7 @@ public class AdminTemplateRenderer {
     private final Map<String, String> strategies;
     private final Map<String, String> fetchDetails;
 
-    // 60-second TTL cache for the health-check SQL query (window function, runs on every page)
-    private volatile Set<String> failingCache = Set.of();
-    private volatile long failingCacheExpiry = 0L;
-
     record RouteGroup(String category, List<RouteConfig> routes) {
-    }
-
-    record CategoryInfo(String name, long count) {
-    }
-
-    record RouteStats(RouteConfig config, String category, String description,
-                      int itemCount, String lastFetched) {
     }
 
     record RssRefreshStatus(String routePath, String status, String statusClass,
@@ -83,9 +71,6 @@ public class AdminTemplateRenderer {
     public String page(List<RouteConfig> routes) {
         Context ctx = baseContext(routes);
         ctx.setVariable("viewer", CurrentUser.viewer());
-        List<RouteStats> stats = buildRouteStats(routes);
-        ctx.setVariable("routeStats", stats);
-        ctx.setVariable("hasData", stats.stream().anyMatch(s -> s.itemCount() > 0));
         return engine.process("index/index", ctx);
     }
 
@@ -94,9 +79,6 @@ public class AdminTemplateRenderer {
      */
     public String statsSection(List<RouteConfig> routes) {
         Context ctx = baseContext(routes);
-        List<RouteStats> stats = buildRouteStats(routes);
-        ctx.setVariable("routeStats", stats);
-        ctx.setVariable("hasData", stats.stream().anyMatch(s -> s.itemCount() > 0));
         return engine.process("index/stats", ctx);
     }
 
@@ -172,14 +154,10 @@ public class AdminTemplateRenderer {
         }
         ctx.setVariable("topics", runtime.topics());
 
-        // For concrete Bilibili followings routes, expose the UID and stored cookie
-        if (selected != null
-                && selected.sourcePath().startsWith("/bilibili/followings/")
-                && !selected.path().contains(":")) {
+        if (selected != null && selected.sourcePath().startsWith("/bilibili/followings/")
+                && !runtime.isTemplate(selected)) {
             String uid = selected.path().substring(selected.path().lastIndexOf('/') + 1);
-            String storedCookie = runtime.credentialConfigStore().getBilibiliCookieForUid(uid);
-            ctx.setVariable("cookieUid", uid);
-            ctx.setVariable("cookieStored", storedCookie != null ? storedCookie : "");
+            if (uid.matches("[0-9]+")) ctx.setVariable("cookieUid", uid);
         }
 
         return engine.process("index/route-modal", ctx);
@@ -201,14 +179,6 @@ public class AdminTemplateRenderer {
         ctx.setVariable("defaultRouteTtl", RouteConfig.DEFAULT_ROUTE_CACHE_TTL_SECONDS);
         ctx.setVariable("defaultDetailTtl", RouteConfig.DEFAULT_DETAIL_CACHE_TTL_SECONDS);
         return engine.process("index/instance-modal", ctx);
-    }
-
-    public String feishuSettings(FeishuConfig config, List<String> allCategories, String message) {
-        Context ctx = new Context();
-        ctx.setVariable("config", config);
-        ctx.setVariable("allCategories", allCategories);
-        ctx.setVariable("message", message);
-        return engine.process("index/feishu-settings", ctx);
     }
 
     public String aiSettings(AiSettingsPage page, int extractCount, int summaryCount, String message) {
@@ -236,7 +206,7 @@ public class AdminTemplateRenderer {
                                 List<FeedRefreshState> refreshStates) {
         Map<String, RouteHealth> full = new LinkedHashMap<>(healthMap);
         for (RouteConfig r : routes) {
-            if (r.hasSchedule() && !r.path().contains(":") && !full.containsKey(r.path())) {
+            if (r.hasSchedule() && !runtime.isTemplate(r) && !full.containsKey(r.path())) {
                 full.put(r.path(), RouteHealth.neverFetched(r.path()));
             }
         }
@@ -340,39 +310,6 @@ public class AdminTemplateRenderer {
 
     // ── private helpers ────────────────────────────────────────────────────────
 
-    private List<RouteStats> buildRouteStats(List<RouteConfig> routes) {
-        return routes.stream().map(r -> {
-            int count = 0;
-            String lastFetched = "—";
-            if (feedStore != null && !runtime.isTemplate(r)) {
-                try {
-                    count = feedStore.items().countItems(r.path());
-                } catch (Exception ignored) {
-                }
-                try {
-                    Instant last = feedStore.fetchState().lastFetchedAt(r.path());
-                    if (last != null) lastFetched = formatRelative(last);
-                } catch (Exception ignored) {
-                }
-            }
-            return new RouteStats(
-                    r,
-                    runtime.categoryOf(r),
-                    descriptions.get(r.path()),
-                    count,
-                    lastFetched);
-        }).toList();
-    }
-
-    private String formatRelative(Instant instant) {
-        long minutes = Duration.between(instant, Instant.now()).toMinutes();
-        if (minutes < 1) return "刚刚";
-        if (minutes < 60) return minutes + " 分钟前";
-        long hours = minutes / 60;
-        if (hours < 24) return hours + " 小时前";
-        return hours / 24 + " 天前";
-    }
-
     private Context baseContext(List<RouteConfig> routes) {
         Context ctx = new Context();
         ctx.setVariable("routes", routes);
@@ -387,44 +324,12 @@ public class AdminTemplateRenderer {
         ctx.setVariable("uptime", appInfo.formattedUptime());
         ctx.setVariable("version", AppInfo.VERSION);
         ctx.setVariable("templateRoutes", templatePaths(routes));
-        ctx.setVariable("categoryList", computeCategoryList(routes));
-        ctx.setVariable("failingCategories", computeFailingCategories());
-        return ctx;
-    }
-
-    /** Invalidates the failing-categories cache so the next page load re-queries. */
-    public void invalidateHealthCache() {
-        failingCacheExpiry = 0L;
-    }
-
-    private Set<String> computeFailingCategories() {
-        long now = System.currentTimeMillis();
-        if (now < failingCacheExpiry) return failingCache;
-        if (feedStore == null) return Set.of();
         try {
-            Set<String> result = feedStore.fetchState().loadRouteHealth().values().stream()
-                    .filter(h -> h.everFetched() && !h.healthy())
-                    .map(h -> runtime.categoryOf(h.routePath()))
-                    .collect(Collectors.toSet());
-            failingCache = result;
-            failingCacheExpiry = now + 60_000L;
-            return result;
-        } catch (Exception e) {
-            return Set.of();
+            ctx.setVariable("hasData", feedStore != null && feedStore.items().hasItems());
+        } catch (SQLException unavailable) {
+            ctx.setVariable("hasData", true);
         }
-    }
-
-    private List<CategoryInfo> computeCategoryList(List<RouteConfig> routes) {
-        Map<String, Long> counts = new LinkedHashMap<>();
-        for (RouteConfig r : routes) {
-            if (r.path().equals(r.sourcePath())) {
-                String cat = runtime.categoryOf(r);
-                counts.merge(cat, 1L, Long::sum);
-            }
-        }
-        return counts.entrySet().stream()
-                .map(e -> new CategoryInfo(e.getKey(), e.getValue()))
-                .toList();
+        return ctx;
     }
 
     List<RouteGroup> groupRoutes(List<RouteConfig> routes) {

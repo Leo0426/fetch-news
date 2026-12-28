@@ -93,7 +93,7 @@ public final class OpmlImport {
                 if (catalog.reserve(row.name(), URI.create(row.url())) != null) continue;
                 added.add(new RouteConfig(SubscriptionService.rssPath(row.url()), "/rss", false,
                         RouteConfig.DEFAULT_ROUTE_CACHE_TTL_SECONDS, RouteConfig.DEFAULT_DETAIL_CACHE_TTL_SECONDS,
-                        0, null, row.url(), row.name(), false, category));
+                        0, null, row.url(), row.name(), category));
             }
             if (!ids.isEmpty()) throw new IllegalArgumentException("所选来源无效，请重新预览。");
             runtime.routeConfigStore().addAll(added);

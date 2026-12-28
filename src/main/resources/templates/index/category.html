@@ -4,6 +4,10 @@
      hx-swap="outerHTML"
      th:hx-vals="${'{&quot;name&quot;:&quot;' + category + '&quot;}'}">
 
+  <nav class="console-links" aria-label="高级配置">
+    <a class="btn" href="/index#subscriptions">← 返回订阅管理</a>
+    <span>高级配置 · 分类路由</span>
+  </nav>
   <div class="cat-header">
     <div class="cat-header-left">
       <span class="cat-title" th:text="${category}">分类</span>
@@ -17,7 +21,7 @@
     该分类下暂无路由
   </div>
 
-  <div th:if="${not #lists.isEmpty(routes)}" class="card" style="padding:0;">
+  <div th:if="${not #lists.isEmpty(routes)}" class="card" style="padding:0;overflow-x:auto;">
     <table class="rtable" style="margin:0;">
       <thead>
         <tr>
@@ -105,7 +109,8 @@
                   th:title="${route.scheduleCron}"></span>
             <span th:if="${route.scheduleCron == null and route.scheduleMinutes > 0}"
                   class="pill sched"
-                  th:text="'⏱ ' + ${route.scheduleMinutes} + 'm'"></span>
+                  th:text="${route.scheduleMinutes == 1440 ? '每天一次' :
+                           (route.scheduleMinutes == 4320 ? '每 3 天' : route.scheduleMinutes + ' 分钟')}"></span>
             <span th:if="${route.scheduleCron == null and route.scheduleMinutes == 0}"
                   style="color:var(--subtle);font-size:12px;">—</span>
           </td>

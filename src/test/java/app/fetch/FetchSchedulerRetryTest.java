@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.AppRuntime;
 import app.TestPages;
-import app.ai.AiConfigStore;
 import app.core.FetchClient;
 import app.core.FetchResponse;
 import app.core.Route;
@@ -48,8 +47,7 @@ class FetchSchedulerRetryTest {
     }
 
     private FetchScheduler scheduler(AppRuntime runtime, FeedStore store) {
-        return new FetchScheduler(runtime, store, null,
-                new AiConfigStore(tempDir.resolve("ai.json"), objectMapper), null);
+        return new FetchScheduler(runtime, store);
     }
 
     @Test

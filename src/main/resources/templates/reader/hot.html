@@ -21,34 +21,64 @@
 <a class="skip-link" href="#hot-board">跳到当前榜单</a>
 <main class="bm-wrap">
   <nav th:replace="~{reader/navigation :: bar('hot')}"></nav>
-  <header class="hot-head">
-    <h1 class="bm-title">热点榜单</h1>
-    <span>每 5 分钟自动刷新</span>
-    <button id="hot-refresh" class="btn" type="button">
-      <svg th:replace="~{shared/icons :: icon('refresh')}"></svg>刷新
-    </button>
-  </header>
   <noscript>请启用 JavaScript 以加载榜单。</noscript>
   <div class="hot-layout">
-    <nav aria-label="切换榜单" id="hot-platforms">
-      <input class="ui-control" type="search" placeholder="查找平台" aria-label="查找平台" id="hot-search">
-      <div id="hot-sources"></div>
-      <p id="hot-none" hidden>没有匹配的平台</p>
+    <nav class="hot-nav" aria-label="切换榜单">
+      <div class="hot-sidebar">
+        <h1>热点榜单</h1>
+        <button id="hot-all" type="button" disabled aria-haspopup="dialog" aria-label="搜索全部榜单">
+          <svg th:replace="~{shared/icons :: icon('search')}"></svg><span>全部榜单</span>
+        </button>
+        <div id="hot-groups" aria-label="分类" role="group"></div>
+      </div>
+      <div class="hot-track hot-tabs">
+        <div id="hot-tabs" aria-label="同类榜单" role="group"></div>
+        <button type="button" aria-label="翻动榜单" hidden>
+          <svg th:replace="~{shared/icons :: icon('right')}"></svg>
+        </button>
+      </div>
     </nav>
-    <select id="hot-select" class="ui-control" aria-label="切换榜单" disabled></select>
-    <section id="hot-board" tabindex="-1" aria-label="当前榜单">
+    <section id="hot-board" tabindex="-1" aria-label="当前榜单"
+             th:attr="data-viewer=${viewer == null ? 'owner' : viewer.id()}">
       <header>
-        <div>
+        <div class="hot-identity">
           <h2 id="hot-title"></h2>
-          <p id="hot-info" role="status"></p>
+          <button id="hot-pin" type="button" hidden></button>
+          <button id="hot-refresh" type="button" aria-label="刷新当前榜单" title="每 5 分钟自动刷新">
+            <svg th:replace="~{shared/icons :: icon('refresh')}"></svg>
+          </button>
         </div>
-        <a id="hot-home" target="_blank" rel="noopener noreferrer" hidden>访问官网 ↗</a>
+        <div class="hot-meta">
+          <p id="hot-info" role="status"></p>
+          <span>每 5 分钟刷新</span>
+          <a id="hot-home" target="_blank" rel="noopener noreferrer" hidden>原站 ↗</a>
+        </div>
       </header>
       <p id="hot-note" role="alert"></p>
       <ol id="hot-items"></ol>
     </section>
   </div>
 </main>
+<dialog class="hot-dialog" id="hot-dialog" aria-labelledby="hot-label">
+  <header>
+    <h2 id="hot-label">全部榜单</h2>
+    <button id="hot-close" type="button" aria-label="关闭">
+      <svg th:replace="~{shared/icons :: icon('close')}"></svg>
+    </button>
+  </header>
+  <input class="ui-control" type="search" placeholder="搜索平台、榜单或分类"
+         aria-label="查找平台" id="hot-search" autofocus>
+  <div id="hot-sources"></div>
+  <p id="hot-none" role="status" hidden>没有匹配的榜单</p>
+</dialog>
+<dialog class="hot-dialog" id="hot-replace" aria-labelledby="hot-replace-label" aria-describedby="hot-prompt">
+  <header>
+    <h2 id="hot-replace-label">替换常看榜单</h2>
+    <button id="hot-cancel" type="button" autofocus>取消</button>
+  </header>
+  <p id="hot-prompt"></p>
+  <div id="hot-choices"></div>
+</dialog>
 <template id="hot-row">
   <li>
     <span class="hot-rank" aria-hidden="true"></span>

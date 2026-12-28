@@ -114,26 +114,6 @@ public class AdminItemsResource {
         }
     }
 
-    @PostMapping(
-            value = "/items/summarize-batch",
-            consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE,
-            produces = MediaType.TEXT_HTML_VALUE)
-    @ResponseBody
-    public String summarizeBatch(@RequestParam String path) {
-        if (feedStore == null) return "<span class='sum-status err'>文章存储不可用，请稍后再试。</span>";
-        if (!aiEnabled()) return "<span class='sum-status err'>AI 未启用，请先在设置中配置 Ollama。</span>";
-        if (articleSummarizer == null) return "<span class='sum-status err'>摘要服务暂不可用，请稍后再试。</span>";
-        try {
-            int accepted = articleSummarizer.enqueue(feedStore.loadItems(path));
-            return accepted == 0
-                    ? "<span class='sum-status ok'>没有新增任务；已有摘要或已排队的文章会跳过，失败任务可逐条重试。</span>"
-                    : "<span class='sum-status ok'>已加入队列 " + accepted + " 条，将依次生成摘要。</span>";
-        } catch (Exception e) {
-            log.warn("batch summarize submit failed: {}", e.toString());
-            return "<span class='sum-status err'>暂时无法确认提交结果，请刷新文章列表查看任务状态。</span>";
-        }
-    }
-
     private boolean aiEnabled() {
         return aiConfigStore != null && aiConfigStore.get().enabled();
     }
