@@ -90,8 +90,8 @@ test('failed requests also remove expired rows when browser timers were suspende
 
 const catalog = [
   ['baidu', '百度热搜'], ['douyin', '抖音热榜'], ['hackernews', 'Hacker News 热榜'],
-  ['bilibili-ranking', '哔哩哔哩排行榜'], ['bilibili-hot-search', '哔哩哔哩热搜'],
-  ['bilibili-hot-video', '哔哩哔哩热门视频'], ['cls-depth', '财联社深度'],
+  ['bilibili-hot-search', '哔哩哔哩热搜'],
+  ['cls-depth', '财联社深度'],
   ['github-trending-today', 'GitHub 今日热门'], ['gelonghui', '格隆汇事件'],
   ['cls-hot', '财联社热门'], ['cls-telegraph', '财联社电报']
 ].map(([id, title]) => ({id, title}));
@@ -100,13 +100,13 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 const board = (id, updatedAt) => ({id, updatedAt, items: [{rank: 1, title: id, link: 'https://example.org/' + id}]});
 
 test('deep links use the full group, and search spans groups and aliases', async () => {
-  const {nodes} = await openBoard(0, {catalog, query: '?source=bilibili-ranking', load: board});
-  assert.equal(nodes.title.textContent, '哔哩哔哩排行榜');
+  const {nodes} = await openBoard(0, {catalog, query: '?source=bilibili-hot-search', load: board});
+  assert.equal(nodes.title.textContent, '哔哩哔哩热搜');
   assert.deepEqual(nodes.tabs.children.map(a => a.textContent),
-    ['抖音热榜', 'B站热搜', 'B站热门视频', 'B站排行榜']);
+    ['抖音热榜', 'B站热搜']);
   const links = nodes.sources.children.flatMap(section => section.children.slice(1));
   assert.equal(new Set(links.map(a => a.href)).size, catalog.length);
-  const searches = [['B站', 3], ['B 站', 3], ['哔哩哔哩', 3], ['财联社', 3], ['HN', 1],
+  const searches = [['B站', 1], ['B 站', 1], ['哔哩哔哩', 1], ['财联社', 3], ['HN', 1],
     ['gh', 1], ['GitHub', 1], ['gelonghui', 1], ['github-trending-today', 1]];
   for (const [query, count] of searches) {
     nodes.search.value = query;
@@ -159,7 +159,7 @@ test('reselecting a group reveals its current tab without fetching again', async
 
 test('full quick list waits for a choice, replaces in place and keeps the same board', async () => {
   const key = 'hot-pins-member';
-  const ids = catalog.slice(0, 6).map(source => source.id);
+  const ids = catalog.map(source => source.id).filter(id => id !== 'cls-depth').slice(0, 6);
   const storage = new Map([[key, JSON.stringify(ids)]]);
   const calls = [];
   const {nodes, location} = await openBoard(0, {catalog, query: '?source=cls-depth', storage, load(id, time) {
@@ -187,4 +187,16 @@ test('three quick defaults apply only before the first custom selection', async 
   const empty = await openBoard(0, {catalog, load: board, storage});
   assert.equal(empty.nodes.groups.children[0].hidden, true);
   assert.equal(empty.nodes.title.textContent, '百度热搜');
+});
+
+test('retired pins and deep links fall back to the first available pin', async () => {
+  const storage = new Map([['hot-pins-member', JSON.stringify(['coolapk', 'hupu', 'douyin'])]]);
+  const calls = [];
+  const {nodes} = await openBoard(0, {catalog, query: '?source=hupu', storage, load(id, time) {
+    calls.push(id);
+    return board(id, time);
+  }});
+  assert.deepEqual(calls, ['douyin']);
+  assert.deepEqual(nodes.tabs.children.map(a => a.textContent), ['抖音热榜']);
+  assert.equal(nodes.groups.children.some(group => group.dataset.group === '体育赛事'), false);
 });

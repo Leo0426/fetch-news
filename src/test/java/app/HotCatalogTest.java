@@ -2,23 +2,17 @@ package app;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import static org.mockito.Mockito.mock;
 
 import app.core.RouteConfig;
 import app.core.RouteConfigStore;
-import app.fetch.FetchScheduler;
+import app.core.Topic;
 import app.routes.hot.HotRoute;
-import app.subscriptions.SubscriptionService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Path;
 import java.util.List;
-import org.jsoup.Jsoup;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.thymeleaf.context.Context;
 
 class HotCatalogTest {
     @Test
@@ -43,23 +37,28 @@ class HotCatalogTest {
     }
 
     @Test
-    void registersOneEntryPerPlatformAndDoesNotOfferExternalOnlySubscriptions() {
+    void onlyPublicBoardsAndTopicsAreRegistered() {
         var runtime = new AppRuntime(new ObjectMapper());
-        var routes = runtime.routeRegistry().routes().stream()
-                .filter(route -> route.handler() instanceof HotRoute).toList();
-        assertEquals(42, routes.size());
-        assertEquals(42, routes.stream().map(route -> route.path()).distinct().count());
-        assertTrue(routes.stream().allMatch(route -> route.path().startsWith("/trending/")));
-        assertEquals(5, routes.stream().filter(route -> ((HotRoute) route.handler()).externalOnly()).count());
-        var subscriptions = new SubscriptionService(runtime, null, mock(FetchScheduler.class));
-        String path = "/trending/coolapk";
-        var source = subscriptions.source(path);
-        assertEquals("external", source.status().kind());
-        var context = new Context();
-        context.setVariable("source", source);
-        var page = Jsoup.parse(TestPages.engine().process("index/subscription-card", context));
-        assertTrue(page.select(".subscription-start").isEmpty());
-        assertEquals("/hot?source=coolapk", page.selectFirst(".subscription-read").attr("href"));
-        assertThrows(IllegalArgumentException.class, () -> subscriptions.start(path, 60));
+        var registry = runtime.routeRegistry();
+        var boards = registry.routes().stream().filter(route -> route.handler() instanceof HotRoute).toList();
+        assertEquals(31, boards.size());
+        assertEquals(31, boards.stream().map(route -> route.path()).distinct().count());
+        for (String id : List.of("hupu", "dongqiudi", "coolapk", "36kr-renqi", "producthunt",
+                "xueqiu-hotstock", "tencent-hot", "zhihu", "weibo", "bilibili-hot-video", "bilibili-ranking")) {
+            assertFalse(registry.paths().contains("/trending/" + id), id);
+            assertEquals("/newsnow/" + id, runtime.routeConfigStore().canonicalPath("/newsnow/" + id));
+        }
+        assertTrue(registry.paths().containsAll(List.of("/producthunt/daily", "/trending/bilibili-hot-search",
+                "/bilibili/user/video/:uid", "/36kr/newsflashes")));
+        for (String path : registry.paths()) {
+            assertFalse(path.startsWith("/x/") || path.startsWith("/twitter/")
+                    || path.startsWith("/bilibili/followings/"), path);
+        }
+        for (String path : List.of("/smashing/articles", "/kff/health-news", "/stat/news", "/colossal/latest",
+                "/aperture/articles", "/dezeen/latest", "/archdaily/latest", "/geekpark/news")) {
+            assertFalse(registry.paths().contains(path), path);
+        }
+        assertFalse(Topic.labels().contains("健康医学"));
+        assertFalse(Topic.labels().contains("设计艺术"));
     }
 }

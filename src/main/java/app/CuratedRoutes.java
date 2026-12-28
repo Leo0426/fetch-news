@@ -6,15 +6,11 @@ import app.core.FetchClient;
 import app.core.Route;
 import app.core.Topic;
 import app.routes.AeonMagazineRoute;
-import app.routes.ApertureRoute;
 import app.routes.ApsResearchNewsRoute;
-import app.routes.ArchDailyRoute;
 import app.routes.CarbonBriefRoute;
 import app.routes.ChinanewsCultureRoute;
 import app.routes.ChinanewsFinanceRoute;
 import app.routes.ChinanewsSocietyRoute;
-import app.routes.ColossalRoute;
-import app.routes.DezeenRoute;
 import app.routes.EcbBlogRoute;
 import app.routes.EdSurgeNewsRoute;
 import app.routes.FactorioBlogRoute;
@@ -26,7 +22,6 @@ import app.routes.GuardianWorldRoute;
 import app.routes.HechingerReportRoute;
 import app.routes.HuxiuRoute;
 import app.routes.JstorDailyRoute;
-import app.routes.KffHealthNewsRoute;
 import app.routes.NasaNewsRoute;
 import app.routes.NoaaNewsRoute;
 import app.routes.NprWorldRoute;
@@ -38,8 +33,6 @@ import app.routes.PublicDomainReviewRoute;
 import app.routes.QuantaMagazineRoute;
 import app.routes.RthkLocalRoute;
 import app.routes.ScienceNewsRoute;
-import app.routes.SmashingMagazineRoute;
-import app.routes.StatNewsRoute;
 import app.routes.ThirtySixKrNewsflashRoute;
 import app.routes.TmtpostRoute;
 import app.routes.UnNewsChineseRoute;
@@ -159,11 +152,6 @@ final class CuratedRoutes {
                             "36氪快讯 · 创投、公司与市场即时快讯",
                             Topic.BUSINESS, "官方 RSS",
                             "www.36kr.com/feed-newsflash；无需密钥，只读取列表；更新频繁；建议每 60 分钟刷新", 60),
-                    new Route("/smashing/articles",
-                            new SmashingMagazineRoute(defaultFetchClient, feedStore),
-                            "Smashing Magazine · 网页设计、UX 与可访问性（英文）",
-                            Topic.DESIGN, "官方 RSS",
-                            "www.smashingmagazine.com/feed/；无需密钥，只读取列表；建议每 180 分钟刷新；列表响应较大，建议低频刷新", 180),
                     new Route("/aeon/essays",
                             new AeonMagazineRoute(defaultFetchClient, feedStore),
                             "Aeon · 哲学、心理与人文深度文章（英文）",
@@ -174,16 +162,6 @@ final class CuratedRoutes {
                             "中新网文化 · 文化、艺术与历史资讯",
                             Topic.HUMANITIES, "官方 RSS",
                             "www.chinanews.com.cn/rss/culture.xml；无需密钥，只读取列表；建议每 120 分钟刷新", 120),
-                    new Route("/kff/health-news",
-                            new KffHealthNewsRoute(defaultFetchClient, feedStore),
-                            "KFF Health News · 公共健康、医疗制度与健康政策深度报道（英文）",
-                            Topic.HEALTH, "官方 RSS",
-                            "kffhealthnews.org/feed/；无需密钥，只读取列表；建议每 360 分钟刷新；主要报道美国公共健康与医疗制度", 360),
-                    new Route("/stat/news",
-                            new StatNewsRoute(defaultFetchClient, feedStore),
-                            "STAT · 医学、生命科学与医疗行业新闻（英文；部分原文需订阅）",
-                            Topic.HEALTH, "官方 RSS",
-                            "www.statnews.com/feed/；无需密钥，只读取列表；建议每 180 分钟刷新；部分原文需 STAT+ 订阅", 180),
                     new Route("/psyche/magazine",
                             new PsycheMagazineRoute(defaultFetchClient, feedStore),
                             "Psyche · 心理、认知与自我理解科普（英文）",
@@ -234,26 +212,6 @@ final class CuratedRoutes {
                             "公共领域评论 · 探索历史艺术、文学与思想中的公共领域珍藏（英文）",
                             Topic.HUMANITIES, "官方 RSS",
                             "publicdomainreview.org/rss.xml；无需密钥，只读取列表；建议每 1440 分钟刷新；以摘要为主，适合低频阅读", 1440),
-                    new Route("/colossal/latest",
-                            new ColossalRoute(defaultFetchClient, feedStore),
-                            "Colossal · 当代艺术、手工艺、摄影与视觉文化精选（英文）",
-                            Topic.DESIGN, "官方 RSS",
-                            "www.thisiscolossal.com/feed/；无需密钥，只读取列表；建议每 360 分钟刷新；完整图片与作品请前往原文", 360),
-                    new Route("/aperture/articles",
-                            new ApertureRoute(defaultFetchClient, feedStore),
-                            "Aperture · 摄影作品、艺术家访谈与摄影书评论（英文）",
-                            Topic.DESIGN, "官方 RSS",
-                            "aperture.org/feed/；无需密钥，只读取列表；建议每 1440 分钟刷新；公开文章摘要可订阅，数字档案可能需另行订阅", 1440),
-                    new Route("/dezeen/latest",
-                            new DezeenRoute(defaultFetchClient, feedStore),
-                            "Dezeen · 全球建筑、室内空间与设计项目报道（英文）",
-                            Topic.DESIGN, "官方 RSS",
-                            "www.dezeen.com/feed/；无需密钥，只读取列表；建议每 180 分钟刷新；列表较大，建议低频刷新", 180),
-                    new Route("/archdaily/latest",
-                            new ArchDailyRoute(defaultFetchClient, feedStore),
-                            "ArchDaily · 全球建筑案例、城市空间与建筑行业观察（英文）",
-                            Topic.DESIGN, "官方 RSS",
-                            "feeds.feedburner.com/Archdaily；无需密钥，只读取列表；建议每 180 分钟刷新；官网指定 FeedBurner 托管；含赞助内容", 180),
                     new Route("/gcores/articles",
                             new GcoresRoute(defaultFetchClient, feedStore),
                             "机核 · 游戏文化、社区创作与活动资讯",
@@ -272,24 +230,12 @@ final class CuratedRoutes {
         return List.of(
                 hot(boards, "v2ex-share", "V2EX 最新分享",
                         "https://www.v2ex.com/?tab=share", Topic.SOFTWARE, 60),
-                hot(boards, "zhihu", "知乎热榜",
-                        "https://www.zhihu.com/hot", Topic.NEWS, 60),
-                hot(boards, "weibo", "微博实时热搜",
-                        "https://s.weibo.com/top/summary?cate=realtimehot", Topic.NEWS, 60),
                 hot(boards, "zaobao", "联合早报",
                         "https://www.zaobao.com/realtime", Topic.NEWS, 60),
-                hot(boards, "coolapk", "酷安今日最热",
-                        "https://www.coolapk.com/", Topic.TECH, 60),
                 hot(boards, "mktnews-flash", "MKTNews 快讯",
                         "https://mktnews.net", Topic.BUSINESS, 30),
-                hot(boards, "36kr-renqi", "36氪人气榜",
-                        "https://36kr.com/hot-list/renqi", Topic.BUSINESS, 60),
                 hot(boards, "douyin", "抖音热榜",
                         "https://www.douyin.com/share/billboard", Topic.NEWS, 60),
-                hot(boards, "hupu", "虎扑主干道热帖",
-                        "https://bbs.hupu.com/topic-daily-hot", Topic.GENERAL, 60),
-                hot(boards, "dongqiudi", "懂球帝头条",
-                        "https://www.dongqiudi.com", Topic.GENERAL, 60),
                 hot(boards, "tieba", "百度贴吧热议",
                         "https://tieba.baidu.com", Topic.HUMANITIES, 60),
                 hot(boards, "toutiao", "今日头条热榜",
@@ -306,8 +252,6 @@ final class CuratedRoutes {
                         "https://www.cls.cn", Topic.BUSINESS, 60),
                 hot(boards, "cls-hot", "财联社热门",
                         "https://www.cls.cn", Topic.BUSINESS, 60),
-                hot(boards, "xueqiu-hotstock", "雪球热门股票",
-                        "https://xueqiu.com/hq", Topic.BUSINESS, 60),
                 hot(boards, "gelonghui", "格隆汇事件",
                         "https://www.gelonghui.com", Topic.BUSINESS, 30),
                 hot(boards, "fastbull-express", "法布财经快讯",
@@ -316,16 +260,10 @@ final class CuratedRoutes {
                         "https://www.fastbull.com/cn/news", Topic.BUSINESS, 60),
                 hot(boards, "hackernews", "Hacker News 热榜",
                         "https://news.ycombinator.com/", Topic.SOFTWARE, 60),
-                hot(boards, "producthunt", "Product Hunt 热榜",
-                        "https://www.producthunt.com/leaderboard/daily", Topic.TECH, 60),
                 hot(boards, "github-trending-today", "GitHub 今日热门",
                         "https://github.com/trending", Topic.SOFTWARE, 60),
                 hot(boards, "bilibili-hot-search", "哔哩哔哩热搜",
                         "https://search.bilibili.com/", Topic.NEWS, 60),
-                hot(boards, "bilibili-hot-video", "哔哩哔哩热门视频",
-                        "https://www.bilibili.com/v/popular/all/", Topic.HUMANITIES, 60),
-                hot(boards, "bilibili-ranking", "哔哩哔哩排行榜",
-                        "https://www.bilibili.com/v/popular/rank/all/", Topic.HUMANITIES, 60),
                 hot(boards, "kuaishou", "快手热榜",
                         "https://www.kuaishou.com/brilliant", Topic.NEWS, 60),
                 hot(boards, "jin10", "金十数据快讯",
@@ -346,8 +284,6 @@ final class CuratedRoutes {
                         "https://www.chongbuluo.com/forum.php?mod=guide&view=hot", Topic.TECH, 60),
                 hot(boards, "douban", "豆瓣热门电影",
                         "https://movie.douban.com/explore", Topic.HUMANITIES, 60),
-                hot(boards, "tencent-hot", "腾讯新闻综合早报",
-                        "https://news.qq.com/tag/aEWqxLtdgmQ=", Topic.NEWS, 60),
                 hot(boards, "freebuf", "Freebuf 热榜",
                         "https://www.freebuf.com/", Topic.SECURITY, 60),
                 hot(boards, "qqvideo-tv-hotsearch", "腾讯视频热搜榜",

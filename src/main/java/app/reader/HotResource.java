@@ -36,7 +36,7 @@ public class HotResource {
         }
     }
 
-    record Source(String id, String title, String home, String category, boolean externalOnly) {}
+    record Source(String id, String title, String home, String category) {}
     record Row(int rank, String title, String link, boolean bookmarked, String publishedAt) {}
     record Board(String id, String updatedAt, boolean stale, String error, List<Row> items) {}
 
@@ -48,7 +48,7 @@ public class HotResource {
     @GetMapping("/hot/sources")
     public List<Source> sources() {
         return routes.values().stream().map(hot -> new Source(hot.id(), hot.title(), hot.home(),
-                runtime.categoryOf("/trending/" + hot.id()), hot.externalOnly())).toList();
+                runtime.categoryOf("/trending/" + hot.id()))).toList();
     }
 
     @GetMapping("/hot/boards/{id}")

@@ -186,14 +186,6 @@
       ["edu", "教育"]
     ]
   },
-  "/twitter/user/:id": {
-    "intro": "订阅 Twitter/X 上任意用户的公开推文，适合追踪科技博主、研究者或机构账号的最新发布。",
-    "columns": ["参数", "说明"],
-    "rows": [
-      [":id", "用户名（如 elonmusk）或 +数字ID（如 +44196397）"],
-      ["前置条件", "需在凭据页配置有效的 TWITTER_COOKIE"]
-    ]
-  },
   "/producthunt/daily": {
     "intro": "Product Hunt 是全球最知名的新产品发现平台，每日精选最值得关注的新应用、工具和服务。",
     "columns": ["领域", "内容"],
@@ -220,31 +212,6 @@
       [":uid", "UP 主的用户 UID"],
       ["前置条件", "需配置 BILIBILI_COOKIE"],
       ["动态类型", "视频、图文、纯文字、专栏、转发"]
-    ]
-  },
-  "/bilibili/followings/dynamic/:uid": {
-    "intro": "聚合已登录账号所有关注 UP 主的最新动态，相当于 B 站首页的关注动态流。",
-    "columns": ["参数", "说明"],
-    "rows": [
-      [":uid", "已登录用户自身的 UID"],
-      ["前置条件", "需配置完整的 BILIBILI_COOKIE（含 SESSDATA + bili_jct）"],
-      ["动态类型", "视频、图文、纯文字、专栏、转发"]
-    ]
-  },
-  "/bilibili/followings/video/:uid": {
-    "intro": "仅聚合已登录账号关注 UP 主的最新视频投稿，过滤掉图文和文字动态。",
-    "columns": ["参数", "说明"],
-    "rows": [
-      [":uid", "已登录用户自身的 UID"],
-      ["前置条件", "需配置 BILIBILI_COOKIE（SESSDATA 即可）"]
-    ]
-  },
-  "/bilibili/followings/article/:uid": {
-    "intro": "仅聚合已登录账号关注 UP 主发布的专栏文章（图文长文），过滤掉视频和普通动态。",
-    "columns": ["参数", "说明"],
-    "rows": [
-      [":uid", "已登录用户自身的 UID"],
-      ["前置条件", "需配置 BILIBILI_COOKIE（SESSDATA 即可）"]
     ]
   },
   "/rss": {

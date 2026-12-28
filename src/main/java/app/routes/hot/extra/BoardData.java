@@ -60,13 +60,6 @@ final class BoardData {
         }
     }
 
-    static void dongqiudi(BoardItems items, JsonNode root) {
-        for (JsonNode row : root.path("articles")) {
-            items.add(row.path("title").asText(""), row.path("url").asText(""), "dongqiudi.com",
-                    BoardItems.seconds(row.path("show_time")));
-        }
-    }
-
     static void tieba(BoardItems items, JsonNode root) {
         for (JsonNode row : root.at("/data/bang_topic/topic_list")) {
             String url = Parser.unescapeEntities(row.path("topic_url").asText(""), true);

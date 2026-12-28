@@ -58,10 +58,6 @@ class HealthLearningSourcesTest {
 
     private static Stream<Source> sources() {
         return Stream.of(
-                new Source("/kff/health-news", "https://kffhealthnews.org/feed/",
-                        client -> new KffHealthNewsRoute(client, null)),
-                new Source("/stat/news", "https://www.statnews.com/feed/",
-                        client -> new StatNewsRoute(client, null)),
                 new Source("/psyche/magazine", "https://psyche.co/feed.rss",
                         client -> new PsycheMagazineRoute(client, null)),
                 new Source("/aps/research", "https://www.psychologicalscience.org/news/releases/feed",

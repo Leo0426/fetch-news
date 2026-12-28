@@ -39,19 +39,18 @@
   }
 
   const catalog = [
-    ['热搜热议', 'baidu', 'weibo', 'toutiao', 'zhihu', 'tieba'],
-    ['新闻时事', 'thepaper', 'ifeng', 'zaobao', 'cankaoxiaoxi', 'sputniknewscn', 'tencent-hot'],
-    ['视频热榜', 'douyin', 'kuaishou', 'bilibili-hot-search', 'bilibili-hot-video', 'bilibili-ranking'],
+    ['热搜热议', 'baidu', 'toutiao', 'tieba'],
+    ['新闻时事', 'thepaper', 'ifeng', 'zaobao', 'cankaoxiaoxi', 'sputniknewscn'],
+    ['视频热榜', 'douyin', 'kuaishou', 'bilibili-hot-search'],
     ['影视剧集', 'douban', 'qqvideo-tv-hotsearch', 'iqiyi-hot-ranklist'],
-    ['体育赛事', 'dongqiudi', 'hupu'],
-    ['科技产品', 'sspai', 'chongbuluo-hot', 'chongbuluo-latest', 'coolapk', '36kr-renqi', 'producthunt'],
+    ['科技产品', 'sspai', 'chongbuluo-hot', 'chongbuluo-latest'],
     ['开发技术', 'hackernews', 'github-trending-today', 'v2ex-share', 'juejin', 'nowcoder', 'freebuf'],
     ['财经快讯', 'cls-telegraph', 'jin10', 'mktnews-flash', 'fastbull-express'],
-    ['财经热文', 'cls-hot', 'cls-depth', 'gelonghui', 'fastbull-news', 'xueqiu-hotstock']
+    ['财经热文', 'cls-hot', 'cls-depth', 'gelonghui', 'fastbull-news']
   ];
   const compact = {
     热搜热议: '热搜', 新闻时事: '新闻', 视频热榜: '视频', 影视剧集: '影视',
-    体育赛事: '体育', 科技产品: '科技', 开发技术: '开发'
+    科技产品: '科技', 开发技术: '开发'
   };
   const quick = '常看';
   const replace = byId('replace');
@@ -77,15 +76,11 @@
     return '/hot?source=' + id + (group === quick ? '&quick=1' : '');
   }
 
-  function preferred(ids) {
-    return ids.find(id => !sources.get(id).externalOnly) || ids[0];
-  }
-
   function link(id, group) {
     const source = sources.get(id);
     const anchor = document.createElement('a');
     anchor.href = boardPath(id, group);
-    anchor.textContent = source.title.replace('哔哩哔哩', 'B站') + (source.externalOnly ? ' · 仅原站' : '');
+    anchor.textContent = source.title.replace('哔哩哔哩', 'B站');
     if (id === 'hackernews' && group === quick) {
       anchor.textContent = '';
       const label = document.createElement('span');
@@ -125,7 +120,7 @@
       button.dataset.short = compact[name] || name;
       button.onclick = () => {
         const last = remembered.get(name);
-        navigate(ids.includes(last) ? last : preferred(ids), name);
+        navigate(ids.includes(last) ? last : ids[0], name);
       };
       menu.append(button);
       if (name === quick) continue;
@@ -278,7 +273,7 @@
     const params = new URLSearchParams(location.search);
     const selected = sources.get(params.get('source'));
     const pinned = groups.get(quick);
-    const first = pinned.find(id => !sources.get(id).externalOnly);
+    const first = pinned[0];
     const source = selected || sources.get(first) || sources.get('baidu') || sources.values().next().value;
     const group = (!selected || params.has('quick')) && pinned.includes(source.id) ? quick : source.group;
     if (source === current && active === group) return;

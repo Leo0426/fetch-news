@@ -145,7 +145,7 @@ The project is intentionally smaller than RSSHub. Core mechanics:
 
 **Mount alias** — a fixed path that delegates to a parameterised route. Example: `/my-hn` → sourcePath `/hn/top`. Created via the `/index` UI.
 
-**Curated social source** — a concrete, initially disabled subscription (Telegram channels in `科技资讯`, X accounts in `AI` or `软件开发`). Telegram sources read the latest public `t.me/s/<channel>` preview through `FetchClient`, preserve post permalinks and source timestamps, and skip posts without readable text or link previews. `/telegram/channel/:channel` supports additional public channels through mounts. Fixed X sources share the existing `TwitterUserRoute` and credential store; their cards state that an X login Cookie is required. No new credentials, automatic subscriptions, or delivery settings are created by registering these sources.
+**Curated social source** — a concrete, initially disabled subscription (Telegram channels in `科技资讯`). Telegram sources read the latest public `t.me/s/<channel>` preview through `FetchClient`, preserve post permalinks and source timestamps, and skip posts without readable text or link previews. `/telegram/channel/:channel` supports additional public channels through mounts. No new credentials, automatic subscriptions, or delivery settings are created by registering these sources.
 
 **Generic RSS route** — the `/rss` route accepts an HTTP(S) RSS 2.0 or Atom feed URL via `RouteConfig.feedUrl`. It keeps valid public response bodies and validators in SQLite, reuses them after a `304`, and persists failure backoff across restarts.
 

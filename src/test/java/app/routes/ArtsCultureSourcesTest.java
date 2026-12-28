@@ -65,15 +65,7 @@ class ArtsCultureSourcesTest {
                 new Source("/jstor/daily", "https://daily.jstor.org/feed/",
                         client -> new JstorDailyRoute(client, null)),
                 new Source("/public-domain-review/latest", "https://publicdomainreview.org/rss.xml",
-                        client -> new PublicDomainReviewRoute(client, null)),
-                new Source("/colossal/latest", "https://www.thisiscolossal.com/feed/",
-                        client -> new ColossalRoute(client, null)),
-                new Source("/aperture/articles", "https://aperture.org/feed/",
-                        client -> new ApertureRoute(client, null)),
-                new Source("/dezeen/latest", "https://www.dezeen.com/feed/",
-                        client -> new DezeenRoute(client, null)),
-                new Source("/archdaily/latest", "https://feeds.feedburner.com/Archdaily",
-                        client -> new ArchDailyRoute(client, null)));
+                        client -> new PublicDomainReviewRoute(client, null)));
     }
 
     private record Source(String path, String url, Function<FetchClient, RouteHandler> factory) {
