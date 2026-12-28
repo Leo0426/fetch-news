@@ -80,7 +80,7 @@ class HotBoardsTest {
             var first = pool.submit(() -> boards.load("toutiao"));
             assertTrue(started.await(3, TimeUnit.SECONDS));
             var second = pool.submit(() -> boards.load("toutiao"));
-            assertTrue(boards.load("zhihu").items().isEmpty());
+            assertTrue(boards.load("douyin").items().isEmpty());
             release.countDown();
             assertEquals(first.get(), second.get());
             assertEquals(1, calls.get());
@@ -102,8 +102,8 @@ class HotBoardsTest {
         for (String payload : List.of("<html>visitor check</html>", "",
                 "{\"code\":-352,\"data\":[{\"Title\":\"error\",\"Url\":\"https://example.org/\"}]}")) {
             var boards = new HotBoards(url -> payload, MAPPER);
-            for (String id : List.of("v2ex-share", "zhihu", "weibo", "douyin", "toutiao", "hackernews",
-                    "github-trending-today", "bilibili-hot-search", "bilibili-hot-video", "bilibili-ranking",
+            for (String id : List.of("v2ex-share", "douyin", "toutiao", "hackernews",
+                    "github-trending-today", "bilibili-hot-search",
                     "baidu", "juejin", "douban")) {
                 var result = boards.load(id);
                 assertTrue(result.items().isEmpty(), id);

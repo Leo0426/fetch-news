@@ -179,9 +179,7 @@ public class SubscriptionService {
                         feedStore.fetchState().lastFetchedAt(path));
             }
             if (history != null) lastFetched = time(history.lastSuccess());
-            status = route.handler() instanceof HotRoute hot && hot.externalOnly()
-                    ? new Status("external", "仅可前往原站", "暂不提供自动订阅。", null, false)
-                    : status(config, batch, history == null ? null : history.latest());
+            status = status(config, batch, history == null ? null : history.latest());
         } catch (RouteException | IllegalArgumentException e) {
             status = new Status("error", "请检查来源配置", e.getMessage(), null, false);
         } catch (SQLException e) {
@@ -253,9 +251,7 @@ public class SubscriptionService {
     }
 
     private void validateFeed(RouteConfig config) {
-        if (metadata(config).handler() instanceof HotRoute hot && hot.externalOnly()) {
-            throw new IllegalArgumentException(hot.detail());
-        }
+        metadata(config);
         runtime.rssFeedUrl(config);
     }
 

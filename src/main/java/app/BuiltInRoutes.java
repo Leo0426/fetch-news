@@ -21,9 +21,6 @@ import app.routes.XinhuaRoute;
 import app.routes.bbc.BBCNewsRoute;
 import app.routes.bbc.BbcLearningEnglishRoute;
 import app.routes.bilibili.BilibiliDynamicRoute;
-import app.routes.bilibili.BilibiliFollowingsArticleRoute;
-import app.routes.bilibili.BilibiliFollowingsDynamicRoute;
-import app.routes.bilibili.BilibiliFollowingsVideoRoute;
 import app.routes.bilibili.BilibiliVideoRoute;
 import app.routes.github.GithubReleaseRoute;
 import app.routes.huanqiu.HuanqiuRoute;
@@ -32,13 +29,6 @@ import app.routes.telegram.NewlearnerChannelRoute;
 import app.routes.telegram.ScitechFansChannelRoute;
 import app.routes.telegram.SolidotChannelRoute;
 import app.routes.telegram.TelegramChannelRoute;
-import app.routes.twitter.AnthropicTwitterRoute;
-import app.routes.twitter.GithubTwitterRoute;
-import app.routes.twitter.HuggingFaceTwitterRoute;
-import app.routes.twitter.KarpathyTwitterRoute;
-import app.routes.twitter.OpenAiTwitterRoute;
-import app.routes.twitter.SimonWillisonTwitterRoute;
-import app.routes.twitter.TwitterUserRoute;
 import app.store.FeedStore;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
@@ -162,41 +152,6 @@ final class BuiltInRoutes {
                             "Telegram 公开频道 — :channel 为频道用户名，不含 @；仅支持有公开网页预览的频道",
                             Topic.FOLLOWING, "HTML 解析",
                             "读取 t.me/s/:channel 最新一页；无需 Bot Token 或登录；不读取私有频道及仅有媒体的帖子", 120),
-                    new Route("/x/openai",
-                            new OpenAiTwitterRoute(defaultFetchClient, objectMapper, cacheService, credentialConfigStore),
-                            "OpenAI X · 官方模型、API 与开发工具动态（英文；需配置 X Cookie）",
-                            Topic.AI, "GraphQL API",
-                            "x.com/OpenAI；在凭据配置中设置登录 Cookie（auth_token + ct0）；仅抓取最新一页；建议每 180 分钟更新", 180),
-                    new Route("/x/anthropic",
-                            new AnthropicTwitterRoute(defaultFetchClient, objectMapper, cacheService, credentialConfigStore),
-                            "Anthropic X · Claude、研究与开发工具官方动态（英文；需配置 X Cookie）",
-                            Topic.AI, "GraphQL API",
-                            "x.com/AnthropicAI；复用 X 登录 Cookie；仅抓取最新一页；建议每 180 分钟更新", 180),
-                    new Route("/x/huggingface",
-                            new HuggingFaceTwitterRoute(defaultFetchClient, objectMapper, cacheService, credentialConfigStore),
-                            "Hugging Face X · 开放模型、数据集与开源 AI 工具（英文；需配置 X Cookie）",
-                            Topic.AI, "GraphQL API",
-                            "x.com/huggingface；复用 X 登录 Cookie；仅抓取最新一页；建议每 180 分钟更新", 180),
-                    new Route("/x/karpathy",
-                            new KarpathyTwitterRoute(defaultFetchClient, objectMapper, cacheService, credentialConfigStore),
-                            "Andrej Karpathy · AI 技术解读、模型训练与编程实践（英文；需配置 X Cookie）",
-                            Topic.AI, "GraphQL API",
-                            "x.com/karpathy；复用 X 登录 Cookie；个人观点；仅抓取最新一页；建议每 360 分钟更新", 360),
-                    new Route("/x/simonw",
-                            new SimonWillisonTwitterRoute(defaultFetchClient, objectMapper, cacheService, credentialConfigStore),
-                            "Simon Willison · LLM 应用、AI 编程与开源实践（英文；需配置 X Cookie）",
-                            Topic.AI, "GraphQL API",
-                            "x.com/simonw；复用 X 登录 Cookie；个人观点；仅抓取最新一页；建议每 180 分钟更新", 180),
-                    new Route("/x/github",
-                            new GithubTwitterRoute(defaultFetchClient, objectMapper, cacheService, credentialConfigStore),
-                            "GitHub X · 开源生态、开发工具与平台官方动态（英文；需配置 X Cookie）",
-                            Topic.SOFTWARE, "GraphQL API",
-                            "x.com/github；复用 X 登录 Cookie；仅抓取最新一页；建议每 360 分钟更新", 360),
-                    new Route("/twitter/user/:id",
-                            new TwitterUserRoute(defaultFetchClient, objectMapper, cacheService, credentialConfigStore),
-                            "Twitter/X 用户时间线 — :id 为用户名(如 elonmusk)或 +数字ID(如 +44196397)",
-                            Topic.FOLLOWING, "GraphQL API",
-                            "调用 X GraphQL /i/api/graphql/{queryId}/UserTweets；GQL query ID 从 Twitter JS 动态解析并缓存 24h，失败时回退 hardcoded fallback；需 TWITTER_COOKIE(含 auth_token+ct0)"),
                     new Route("/producthunt/daily",
                             new ProductHuntRoute(defaultFetchClient),
                             "Product Hunt daily featured products",
@@ -213,21 +168,6 @@ final class BuiltInRoutes {
                             "Bilibili UP主动态 — :uid 为用户 UID",
                             Topic.FOLLOWING, "JSON API",
                             "调用 /x/polymer/web-dynamic/v1/feed/space；按 type 分发：AV→视频封面+简介、DRAW→图文、WORD→纯文字、ARTICLE/OPUS→文章、FORWARD→转发；话题提取为 categories；需 BILIBILI_COOKIE"),
-                    new Route("/bilibili/followings/dynamic/:uid",
-                            new BilibiliFollowingsDynamicRoute(defaultFetchClient, objectMapper, cacheService, credentialConfigStore),
-                            "Bilibili 关注全部动态 — :uid 为登录用户自身 UID",
-                            Topic.FOLLOWING, "JSON API",
-                            "调用 dynamic_svr/dynamic_new?type_list=268435455；:uid 为已登录用户 UID；需 BILIBILI_COOKIE_{uid}(完整 Cookie)；解析视频/图文/文字/专栏/转发"),
-                    new Route("/bilibili/followings/video/:uid",
-                            new BilibiliFollowingsVideoRoute(defaultFetchClient, objectMapper, cacheService, credentialConfigStore),
-                            "Bilibili 关注视频动态 — :uid 为登录用户自身 UID",
-                            Topic.FOLLOWING, "JSON API",
-                            "调用 dynamic_svr/dynamic_new?type=8；:uid 为已登录用户 UID；需 BILIBILI_COOKIE_{uid}(SESSDATA 即可)；返回封面+简介"),
-                    new Route("/bilibili/followings/article/:uid",
-                            new BilibiliFollowingsArticleRoute(defaultFetchClient, objectMapper, cacheService, credentialConfigStore),
-                            "Bilibili 关注专栏动态 — :uid 为登录用户自身 UID",
-                            Topic.FOLLOWING, "JSON API",
-                            "调用 dynamic_svr/dynamic_new?type=64；:uid 为已登录用户 UID；需 BILIBILI_COOKIE_{uid}(SESSDATA 即可)；返回封面+摘要"),
                     // ── generic ───────────────────────────────────────────────────
                     new Route("/rss",
                             new GenericRssRoute(defaultFetchClient, feedStore),

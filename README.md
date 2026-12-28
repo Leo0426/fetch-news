@@ -79,18 +79,16 @@ node --test src/test/js/*.test.cjs
 | 网络安全 | Google Security、Krebs on Security、Schneier on Security              |
 | 财经商业 | 欧洲央行博客、美联储 FEDS Notes、中新网财经                                         |
 | 科学   | NASA、Quanta Magazine、Science News、Carbon Brief、NOAA、arXiv           |
-| 健康医学 | KFF Health News、STAT                                                |
 | 人文社会 | Aeon、Psyche、JSTOR Daily、Our World in Data、Pew Research              |
-| 设计艺术 | Smashing Magazine、Colossal、Aperture、Dezeen、ArchDaily                |
 | 游戏   | Godot、Factorio Friday Facts、机核、游研社                                  |
-| 关注动态 | B 站 UP 主与关注动态、X 用户时间线、Telegram 公开频道                                 |
+| 关注动态 | B 站 UP 主公开视频与动态、Telegram 公开频道                                 |
 
 
 可以在路由设置里为来源换一个主题。没有现成路由的网站，用通用路由 `/rss` 加上 `feedUrl` 即可挂载 RSS、Atom 或 JSON Feed 源。JSON Feed 只收录能找到实际文章网址的条目，优先使用 `url`，其次为 `external_url` 和网址形式的 `id`。
 
 ### 热点榜单
 
-登录后进入 [热点榜单](/hot)，在 42 个来源间切换，无需先订阅。支持用 `/hot?source=baidu` 直达。
+登录后进入 [热点榜单](/hot)，在 31 个来源间切换，无需先订阅。支持用 `/hot?source=baidu` 直达。
 页面按来源顺序展示，新闻、快讯和最新分享沿用栏目顺序。收藏保存到当前账号的收藏夹，不会把未订阅内容写入阅读流。
 管理员可在「订阅管理」搜索平台名称，单独启用支持自动更新的 `/trending/{id}`，支持原有 RSS、JSON 和定时抓取。
 旧版 `/newsnow/{id}` 链接在本地映射到同一条订阅。旧配置加载后沿用原设置，下次保存时写入新键。
@@ -99,8 +97,6 @@ node --test src/test/js/*.test.cjs
 只有当前榜单在页面可见时每 5 分钟刷新。页面和订阅共用 5 分钟缓存，最多并行抓取 4 个榜单，单次最多 12 秒。
 失败后等待 1 分钟再试，页面最多保留 6 小时的旧榜单并标记，订阅不会把缓存旧榜记为本次抓取成功。
 平台限制匿名访问、要求验证或页面结构变化时请查看榜单提示和原站入口。
-酷安、36氪人气榜、雪球热门股票、Product Hunt 和腾讯新闻综合早报目前仅提供原站入口，不能新开自动订阅。
-知乎、微博和哔哩哔哩两个视频榜的可用性受平台访问策略影响。
 
 在「订阅管理」按名称、路径、别名、分类或状态筛选，点击路径浏览历史文章。展开「高级配置」后选择分类，可从模板添加实例、修改别名、复制 RSS 链接。更新间隔可选每天一次、每 3 天或自填分钟数。Cron 优先，改用间隔时请清空 Cron。暂停后恢复会沿用原计划。
 
@@ -113,11 +109,9 @@ node --test src/test/js/*.test.cjs
 | 来源                 | 需要的凭据                                         |
 | ------------------ | --------------------------------------------- |
 | B 站公开路由（UP 主视频、动态） | `BILIBILI_COOKIE`，只需 `buvid3` 和 `buvid4`，不用登录 |
-| B 站关注动态            | `BILIBILI_COOKIE_<你的 UID>`，已登录账号的 Cookie      |
-| X（Twitter）         | `TWITTER_COOKIE`，需包含 `auth_token` 和 `ct0`     |
 
 
-X 和 B 站的接口可能因登录过期、限流或风控而失效。Telegram 频道读取公开网页预览，不需要登录或 Bot Token。
+B 站接口可能因限流或风控而失效。Telegram 频道读取公开网页预览，不需要登录或 Bot Token。
 
 - [AGENTS.md](AGENTS.md)：包结构、新增路由的步骤和代码约定。
 - [CONTEXT.md](CONTEXT.md)：领域术语和数据流。

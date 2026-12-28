@@ -12,7 +12,6 @@ import app.routes.ArsTechnicaRoute;
 import app.routes.BairBlogRoute;
 import app.routes.CloudflareBlogRoute;
 import app.routes.DeepMindBlogRoute;
-import app.routes.GeekParkRoute;
 import app.routes.GithubAiMlRoute;
 import app.routes.GithubChangelogRoute;
 import app.routes.GithubEngineeringRoute;
@@ -307,11 +306,6 @@ final class CuratedTechRoutes {
                             "爱范儿 · 消费科技、产品评测与数字生活",
                             Topic.TECH, "官方 RSS",
                             "www.ifanr.com/feed；无需密钥，只读取列表；建议每 120 分钟刷新", 120),
-                    new Route("/geekpark/news",
-                            new GeekParkRoute(defaultFetchClient, feedStore),
-                            "极客公园 · 科技公司、创新产品与行业访谈",
-                            Topic.TECH, "官方 RSS",
-                            "www.geekpark.net/rss；无需密钥，只读取列表；建议每 120 分钟刷新", 120),
                     new Route("/hackaday/posts",
                             new HackadayRoute(defaultFetchClient, feedStore),
                             "Hackaday · 硬件改造、电子工程与创客项目（英文）",

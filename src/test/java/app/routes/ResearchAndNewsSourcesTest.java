@@ -178,9 +178,7 @@ class ResearchAndNewsSourcesTest {
                 new Source("/arstechnica/latest", "https://feeds.arstechnica.com/arstechnica/index", false,
                         client -> new ArsTechnicaRoute(client, null)),
                 new Source("/ifanr/latest", "https://www.ifanr.com/feed", false,
-                        client -> new IfanrRoute(client, null)),
-                new Source("/geekpark/news", "https://www.geekpark.net/rss", false,
-                        client -> new GeekParkRoute(client, null)));
+                        client -> new IfanrRoute(client, null)));
     }
 
     private record Source(String path, String url, boolean atom, Function<FetchClient, GenericRssRoute> create) {

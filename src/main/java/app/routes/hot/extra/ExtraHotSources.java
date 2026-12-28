@@ -35,7 +35,6 @@ public final class ExtraHotSources {
                     items.add(a.attr("title"), a.absUrl("href"), "zaobao.com");
                 }
             }
-            case "hupu" -> anchors(items, "bbs.hupu.com", "/topic-daily-hot", ".bbs-sl-web-post a.p-title");
             case "chongbuluo-latest", "chongbuluo-hot" -> {
                 String view = id.equals("chongbuluo-hot") ? "hot" : "newthread";
                 anchors(items, "www.chongbuluo.com", "/forum.php?mod=guide&view=" + view, "a.xst");
@@ -62,7 +61,6 @@ public final class ExtraHotSources {
                     assignment(client.get("https://www.jin10.com/flash_newest.js"), "var newest"), true);
             case "mktnews-flash" -> BoardData.flash(items,
                     json("api.mktnews.net/api/flash?limit=50").path("data"), false);
-            case "dongqiudi" -> BoardData.dongqiudi(items, json("api.dongqiudi.com/app/tabs/web/1.json"));
             case "tieba" -> BoardData.tieba(items, json("tieba.baidu.com/hottopic/browse/topicList"));
             case "thepaper" -> BoardData.paper(items, json("cache.thepaper.cn/contentapi/wwwIndex/rightSidebar"));
             case "cankaoxiaoxi" -> BoardData.reference(items,
@@ -76,9 +74,6 @@ public final class ExtraHotSources {
                     + "?ChannelID=2&PageSize=50&PageNum=0&SceneID=2"));
             case "iqiyi-hot-ranklist" -> BoardData.iqiyi(items, json("mesh.if.iqiyi.com/portal/pcw/rankList/"
                     + "comSecRankList?v=1&page_st=0&tag=0&category_id=-1&channelId=0&pg_num=1&server=false"));
-            // No verified public ranking. Never substitute an editorial or chronological feed.
-            case "coolapk", "36kr-renqi", "xueqiu-hotstock", "producthunt", "tencent-hot" ->
-                    throw new RouteException(RouteError.UPSTREAM_REQUEST_FAILED, "restricted");
             default -> throw new IllegalArgumentException(id);
         }
         return items.result();

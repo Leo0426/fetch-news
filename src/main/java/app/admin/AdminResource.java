@@ -5,7 +5,6 @@ import app.core.RouteConfig;
 import app.core.RouteError;
 import app.core.RouteException;
 import app.fetch.FetchScheduler;
-import app.routes.hot.HotRoute;
 import app.store.FeedRefreshState;
 import app.store.FeedStore;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -344,11 +343,6 @@ public class AdminResource {
         }
         if (!runtime.routeRegistry().paths().contains(config.sourcePath())) {
             throw new RouteException(RouteError.ROUTE_NOT_FOUND);
-        }
-        if (config.enabled() && config.sourcePath().startsWith("/trending/")
-                && runtime.resolveRoute(config.path(), config.sourcePath()).handler() instanceof HotRoute hot
-                && hot.externalOnly()) {
-            throw new RouteException(RouteError.INVALID_PARAMETER, hot.detail());
         }
     }
 

@@ -2,7 +2,6 @@ package app;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.core.FeedItem;
@@ -74,37 +73,14 @@ class HotUpgradeTest {
     }
 
     @Test
-    void legacyExternalOnlySchedulesRemainReadableAndNeverRun() throws Exception {
-        String old = "/newsnow/coolapk";
-        String current = "/trending/coolapk";
+    void removedBoardAndItsAliasesAreAbsentFromScheduledSources() {
         var configs = configs();
+        String old = "/newsnow/coolapk";
         configs.save(new RouteConfig(old, old, true, 300, 900, 15));
         configs.save(new RouteConfig("/mine", old, true, 300, 900, 15));
-        try (var store = open()) {
-            store.saveItems(old, List.of(item("archive")));
-            store.saveItems("/mine", List.of(item("mine")));
-            var runtime = upgrade(store, "coolapk");
-            var scheduler = new FetchScheduler(runtime, store);
-            try {
-                scheduler.tick();
-                for (String path : List.of(current, "/mine")) {
-                    var config = runtime.routeConfigStore().get(path);
-                    assertTrue(config.enabled() && config.hasSchedule());
-                    scheduler.triggerFetch(path);
-                    scheduler.fetchNow(config);
-                    assertNull(scheduler.progress(path));
-                    var source = new SubscriptionService(runtime, store, scheduler).source(path);
-                    assertEquals("external", source.status().kind());
-                    assertEquals(1, source.articleCount());
-                    var response = new RssLiteResource(runtime, mapper, store).get(path, "rss", null);
-                    assertEquals(200, response.getStatusCode().value());
-                    assertTrue(response.getBody().toString().contains(path.equals(current) ? "/archive" : "/mine"));
-                    assertNull(store.fetchState().latestFetchLog(path));
-                }
-            } finally {
-                scheduler.shutdown();
-            }
-        }
+        var runtime = new AppRuntime(mapper);
+        var visible = configs.list(runtime.routeRegistry().paths());
+        assertFalse(visible.stream().anyMatch(config -> config.sourcePath().equals(old)));
     }
 
     @Test

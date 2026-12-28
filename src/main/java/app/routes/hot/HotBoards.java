@@ -96,7 +96,7 @@ public final class HotBoards {
                     String message = switch (ex.error()) {
                         case EMPTY_FEED -> "来源未返回可用条目";
                         case UPSTREAM_REQUEST_FAILED -> restricted(ex)
-                                ? HotRoute.restrictedHint(id) : "暂时无法连接来源";
+                                ? "来源限制公开访问，请前往原站查看" : "暂时无法连接来源";
                         default -> "来源未提供可解析的公开榜单";
                     };
                     return failed(slot, ex.error(), message, RETRY);

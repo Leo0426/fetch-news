@@ -113,8 +113,6 @@ class ExtraHotSourcesTest {
         return Stream.of(
                 Arguments.of("zaobao", "<a title='A' href='/news/story1'>time A</a>",
                         "https://www.zaobao.com/news/story1"),
-                Arguments.of("hupu", "<div class=bbs-sl-web-post><a class=p-title href='/1.html'>A</a></div>",
-                        "https://bbs.hupu.com/1.html"),
                 Arguments.of("gelonghui", "<div class=detail-right><a href='/news/2'><h2>A</h2>text</a></div>",
                         "https://www.gelonghui.com/news/2"),
                 Arguments.of("fastbull-express", "<div data-href='/cn/fastshort/2' data-title='A'></div>",
@@ -137,9 +135,6 @@ class ExtraHotSourcesTest {
                         <script>var allData = {"hotNews2":[{"title":"A","url":"https://news.ifeng.com/c/a"}],
                         "hotNewsAd":[{"title":"ad","url":"https://news.ifeng.com/c/b"}]};</script>
                         """, "https://news.ifeng.com/c/a"),
-                Arguments.of("dongqiudi", """
-                        {"articles":[{"title":"A","url":"https://n.dongqiudi.com/a"}],"recommend":[]}
-                        """, "https://n.dongqiudi.com/a"),
                 Arguments.of("mktnews-flash", """
                         {"data":[{"id":"a-b","data":{"content":"A"}}]}
                         """, "https://mktnews.net/flashDetail.html?id=a-b"),
@@ -164,10 +159,8 @@ class ExtraHotSourcesTest {
     @ParameterizedTest
     @ValueSource(strings = {"coolapk", "36kr-renqi", "xueqiu-hotstock", "producthunt", "tencent-hot"})
     void restrictedBoardsDoNotAttemptRequests(String id) {
-        var error = assertThrows(RouteException.class,
+        assertThrows(IllegalArgumentException.class,
                 () -> ExtraHotSources.fetch(id, url -> fail("unexpected request"), mapper));
-        assertEquals(RouteError.UPSTREAM_REQUEST_FAILED, error.error());
-        assertEquals("restricted", error.getMessage());
     }
 
     @Test

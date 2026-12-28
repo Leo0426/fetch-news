@@ -57,6 +57,15 @@ class RssLiteResourceTest {
         }
     }
 
+    @Test
+    void retiredBoardsAndFeedsAreNotAccessibleByDirectUrl() {
+        for (String path : List.of("/hot/boards/coolapk", "/hot/boards/hupu", "/hot/boards/zhihu",
+                "/trending/weibo", "/newsnow/dongqiudi", "/x/openai", "/twitter/user/example",
+                "/bilibili/followings/video/11", "/stat/news", "/dezeen/latest")) {
+            given().get(path).then().statusCode(404);
+        }
+    }
+
     /**
      * Verifies that the admin API lists built-in routes.
      */
@@ -71,17 +80,11 @@ class RssLiteResourceTest {
     }
 
     @Test
-    void curatedSocialSourcesAppearAsConcreteSubscriptionsWithCredentialGuidance() {
+    void publicTelegramSubscriptionsRemainAvailable() {
         Map<String, String> sources = Map.ofEntries(
                 Map.entry("/telegram/scitech_fans", "科技资讯"),
                 Map.entry("/telegram/newlearner", "科技资讯"),
-                Map.entry("/telegram/solidot", "科技资讯"),
-                Map.entry("/x/openai", "AI"),
-                Map.entry("/x/anthropic", "AI"),
-                Map.entry("/x/huggingface", "AI"),
-                Map.entry("/x/karpathy", "AI"),
-                Map.entry("/x/simonw", "AI"),
-                Map.entry("/x/github", "软件开发"));
+                Map.entry("/telegram/solidot", "科技资讯"));
         sources.forEach((path, category) -> {
             assertEquals(category, runtime.routeRegistry().categories().get(path), path);
             var route = runtime.routeRegistry().routes().stream()
@@ -96,11 +99,6 @@ class RssLiteResourceTest {
         assertTrue(telegram.contains("科技爱好者周刊"));
         assertTrue(telegram.contains("Newlearner"));
         assertTrue(telegram.contains("Solidot"));
-        String twitter = given().param("category", "AI").get("/index/subscriptions")
-                .then().statusCode(200).extract().asString();
-        assertTrue(twitter.contains("Karpathy"));
-        assertTrue(twitter.contains("Simon Willison"));
-        assertTrue(twitter.contains("Cookie"));
         assertNotNull(runtime.routeRegistry().resolve("/telegram/channel/example").handler());
     }
 
@@ -122,21 +120,15 @@ class RssLiteResourceTest {
                 Map.entry("/schneier/security", "网络安全"),
                 Map.entry("/ecb/blog", "财经商业"), Map.entry("/federalreserve/feds-notes", "财经商业"),
                 Map.entry("/chinanews/finance", "财经商业"),
-                Map.entry("/smashing/articles", "设计艺术"), Map.entry("/aeon/essays", "人文社会"),
+                Map.entry("/aeon/essays", "人文社会"),
                 Map.entry("/chinanews/culture", "人文社会"),
                 Map.entry("/ruanyifeng/blog", "科技资讯"), Map.entry("/solidot/news", "科技资讯"),
-                Map.entry("/kff/health-news", "健康医学"),
-                Map.entry("/stat/news", "健康医学"),
                 Map.entry("/psyche/magazine", "人文社会"),
                 Map.entry("/aps/research", "科学"),
                 Map.entry("/edsurge/news", "人文社会"),
                 Map.entry("/hechinger/report", "人文社会"),
                 Map.entry("/jstor/daily", "人文社会"),
                 Map.entry("/public-domain-review/latest", "人文社会"),
-                Map.entry("/colossal/latest", "设计艺术"),
-                Map.entry("/aperture/articles", "设计艺术"),
-                Map.entry("/dezeen/latest", "设计艺术"),
-                Map.entry("/archdaily/latest", "设计艺术"),
                 Map.entry("/ourworldindata/articles", "人文社会"),
                 Map.entry("/pewresearch/publications", "人文社会"),
                 Map.entry("/hackaday/posts", "科技资讯"),
@@ -184,8 +176,7 @@ class RssLiteResourceTest {
                 Map.entry("/npr/world", "时事要闻"),
                 Map.entry("/lwn/headlines", "软件开发"),
                 Map.entry("/ftchinese/news", "财经商业"),
-                Map.entry("/arstechnica/latest", "科技资讯"), Map.entry("/ifanr/latest", "科技资讯"),
-                Map.entry("/geekpark/news", "科技资讯"));
+                Map.entry("/arstechnica/latest", "科技资讯"), Map.entry("/ifanr/latest", "科技资讯"));
         var configs = given().get("/index/api/routes").then().statusCode(200).extract().jsonPath();
         sources.forEach((path, category) -> {
             assertEquals(category, runtime.routeRegistry().categories().get(path), path);

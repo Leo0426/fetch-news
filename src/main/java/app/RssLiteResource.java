@@ -13,7 +13,6 @@ import app.core.RouteException;
 import app.core.RouteMatch;
 import app.core.RssRenderer;
 import app.fetch.FeedFetcher;
-import app.routes.hot.HotRoute;
 import app.store.FeedStore;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
@@ -117,9 +116,6 @@ public class RssLiteResource {
             RouteMatch match = runtime.resolveRoute(path, config.sourcePath());
             if (!config.enabled()) {
                 throw new RouteException(RouteError.ROUTE_DISABLED, "route is disabled: " + path);
-            }
-            if (match.handler() instanceof HotRoute hot && hot.externalOnly()) {
-                throw new RouteException(RouteError.UPSTREAM_REQUEST_FAILED, hot.detail());
             }
             RouteContext context = new RouteContext(
                     path,

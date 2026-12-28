@@ -24,15 +24,9 @@ record HotSources(FetchClient client, ObjectMapper mapper) {
             case "v2ex-share" -> v2ex();
             case "github-trending-today" -> github();
             case "baidu" -> baidu();
-            case "zhihu" -> json(id, "https://www.zhihu.com/api/v3/feed/topstory/hot-lists/total?limit=50", "/data");
-            case "weibo" -> json(id, "https://weibo.com/ajax/side/hotSearch", "/data/realtime");
             case "douyin" -> json(id, "https://www.douyin.com/web/api/v2/hotsearch/billboard/word/", "/word_list");
             case "toutiao" -> json(id, "https://www.toutiao.com/hot-event/hot-board/?origin=toutiao_pc", "/data");
             case "bilibili-hot-search" -> json(id, "https://s.search.bilibili.com/main/hotword", "/list");
-            case "bilibili-hot-video" -> json(id,
-                    "https://api.bilibili.com/x/web-interface/popular?ps=30&pn=1", "/data/list");
-            case "bilibili-ranking" -> json(id,
-                    "https://api.bilibili.com/x/web-interface/ranking/v2?rid=0&type=all", "/data/list");
             case "juejin" -> json(id,
                     "https://api.juejin.cn/content_api/v1/content/article_rank?category_id=1&type=hot", "/data");
             case "douban" -> json(id, "https://movie.douban.com/j/search_subjects?type=movie"
@@ -100,15 +94,8 @@ record HotSources(FetchClient client, ObjectMapper mapper) {
             case "douban" -> item(row.path("title").textValue(), row.path("url").textValue());
             case "juejin" -> numbered(row.at("/content/title"), row.at("/content/content_id"),
                     "https://juejin.cn/post/");
-            case "zhihu" -> numbered(row.at("/target/title"), row.at("/target/id"), "https://www.zhihu.com/question/");
-            case "weibo" -> search(row.path("word"), "https://s.weibo.com/weibo?q=");
             case "douyin" -> search(row.path("word"), "https://www.douyin.com/search/");
             case "bilibili-hot-search" -> search(row.path("keyword"), "https://search.bilibili.com/all?keyword=");
-            case "bilibili-ranking", "bilibili-hot-video" -> {
-                String bvid = row.path("bvid").asText("");
-                yield bvid.matches("BV[a-zA-Z0-9]+")
-                        ? item(row.path("title").textValue(), "https://www.bilibili.com/video/" + bvid) : null;
-            }
             default -> throw new IllegalArgumentException(id);
         };
     }
