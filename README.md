@@ -65,6 +65,9 @@ node --test src/test/js/*.test.cjs
 
 默认返回 RSS 2.0。需要 [JSON Feed 1.1](https://www.jsonfeed.org/version/1.1/) 时，给来源路径加上 `?format=jsonfeed`，例如 `/solidot/news?format=jsonfeed&limit=20`。已有查询参数时用 `&format=jsonfeed`。原 `?format=json` 调试接口保留原有字段。个人订阅密钥只供自己的客户端使用。
 
+36氪的新闻和快讯统一从 `/36kr/news` 订阅，Solidot 保留官网 `/solidot/news`，科技爱好者周刊保留阮一峰的 `/ruanyifeng/blog`。GitHub 博客各栏目统一到 `/github/blog`，平台更新仍使用 `/github/changelog`。
+同次抓取中相同文章链接仅输出一次，`limit` 按去重后的条数计算。旧地址会通过 HTTP 301 跳转到合并后的订阅。「我的账户」导出的 OPML 只列出当前启用的来源。如果阅读器保留了多条旧订阅，每组只需保留一个地址。
+
 ## 信息源
 
 完整目录、介绍和推荐更新频率都在后台「订阅管理」页。下面按主题列出代表来源：
@@ -75,7 +78,7 @@ node --test src/test/js/*.test.cjs
 | 时事要闻 | BBC News、The Guardian、联合国新闻中文、香港电台、中新网、新华网、央视新闻                     |
 | AI   | OpenAI、Google Research、Hugging Face 与 Transformers 版本发布      |
 | 科技资讯 | 阮一峰、Solidot、少数派、36氪、Hacker News、TechCrunch、WIRED、Hackaday           |
-| 软件开发 | GitHub Changelog、Cloudflare、Martin Fowler、Netflix TechBlog、InfoQ 中文 |
+| 软件开发 | GitHub Blog、GitHub Changelog、Cloudflare、Martin Fowler、Netflix TechBlog、InfoQ 中文 |
 | 网络安全 | Google Security、Krebs on Security、Schneier on Security              |
 | 财经商业 | 欧洲央行博客、美联储 FEDS Notes、中新网财经                                         |
 | 科学   | NASA、Quanta Magazine、Science News、Carbon Brief、NOAA、arXiv           |

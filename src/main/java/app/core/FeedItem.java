@@ -1,7 +1,9 @@
 package app.core;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Normalized item inside a feed.
@@ -32,6 +34,17 @@ public record FeedItem(
     public FeedItem(String title, String link, String description, Instant pubDate, String author,
                     List<String> categories) {
         this(title, link, description, pubDate, author, categories, null);
+    }
+
+    /** Keep first source position and the same fields as sequential store upserts. */
+    public static Map<String, FeedItem> byLink(List<FeedItem> items) {
+        Map<String, FeedItem> unique = new LinkedHashMap<>();
+        for (FeedItem item : items) {
+            if (item.link() == null || item.link().isBlank()) continue;
+            unique.merge(item.link(), item, (previous, next) ->
+                    next.image() == null ? next.withImage(previous.image()) : next);
+        }
+        return unique;
     }
 
     public FeedItem withImage(String image) {

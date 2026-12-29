@@ -24,7 +24,7 @@ public abstract class RssProxyRoute implements RouteHandler {
      * Returns the upstream feed URL for this request.
      * Throws {@link RouteException} for invalid parameters.
      */
-    protected abstract String feedUrl(RouteContext context);
+    public abstract String feedUrl(RouteContext context);
 
     @Override
     public Feed handle(RouteContext context) throws Exception {

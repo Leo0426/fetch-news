@@ -6,7 +6,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -22,13 +21,7 @@ final class FeedItemWriter {
     }
 
     int saveItems(String routePath, List<FeedItem> items) throws SQLException {
-        Map<String, FeedItem> unique = new LinkedHashMap<>();
-        for (FeedItem item : items) {
-            if (item.link() == null || item.link().isBlank()) continue;
-            // Match sequential upserts: the last entry wins, but a missing image keeps the previous cover.
-            unique.merge(item.link(), item, (previous, next) ->
-                    next.image() == null ? next.withImage(previous.image()) : next);
-        }
+        Map<String, FeedItem> unique = FeedItem.byLink(items);
         if (unique.isEmpty()) return 0;
         return store.inTransaction(() -> upsertItems(routePath, unique));
     }

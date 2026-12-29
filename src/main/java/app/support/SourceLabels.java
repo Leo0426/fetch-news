@@ -25,7 +25,11 @@ public final class SourceLabels {
             };
             case "hn"            -> "HN";
             case "bbc"           -> "BBC";
-            case "github"        -> "GitHub";
+            case "github"        -> switch (routePath) {
+                case "/github/blog" -> "GitHub Blog";
+                case "/github/changelog" -> "GitHub Changelog";
+                default -> "GitHub";
+            };
             case "openai"        -> "OpenAI";
             case "huggingface"   -> "Hugging Face";
             case "google"        -> parts.length < 3 ? "Google Research" : switch (parts[2]) {

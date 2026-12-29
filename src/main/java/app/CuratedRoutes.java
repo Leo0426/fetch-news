@@ -33,7 +33,6 @@ import app.routes.PublicDomainReviewRoute;
 import app.routes.QuantaMagazineRoute;
 import app.routes.RthkLocalRoute;
 import app.routes.ScienceNewsRoute;
-import app.routes.ThirtySixKrNewsflashRoute;
 import app.routes.TmtpostRoute;
 import app.routes.UnNewsChineseRoute;
 import app.routes.WoshipmRoute;
@@ -147,11 +146,6 @@ final class CuratedRoutes {
                             "人人都是产品经理 · 产品设计、运营与 AI 产品实践",
                             Topic.BUSINESS, "官方 RSS",
                             "www.woshipm.com/feed；无需密钥，只读取列表；含正文全文；建议每 360 分钟刷新", 360),
-                    new Route("/36kr/newsflashes",
-                            new ThirtySixKrNewsflashRoute(defaultFetchClient, feedStore),
-                            "36氪快讯 · 创投、公司与市场即时快讯",
-                            Topic.BUSINESS, "官方 RSS",
-                            "www.36kr.com/feed-newsflash；无需密钥，只读取列表；更新频繁；建议每 60 分钟刷新", 60),
                     new Route("/aeon/essays",
                             new AeonMagazineRoute(defaultFetchClient, feedStore),
                             "Aeon · 哲学、心理与人文深度文章（英文）",
