@@ -13,8 +13,6 @@ import app.core.RouteContext;
 import app.core.RouteError;
 import app.core.RouteException;
 import app.routes.telegram.NewlearnerChannelRoute;
-import app.routes.telegram.ScitechFansChannelRoute;
-import app.routes.telegram.SolidotChannelRoute;
 import app.routes.telegram.TelegramChannelRoute;
 import java.io.IOException;
 import java.time.Instant;
@@ -134,12 +132,9 @@ class TelegramChannelRouteTest {
                     + "<div class='tgme_widget_message_text'>An update</div></div>");
         };
         var context = new RouteContext("/alias", Map.of("channel", "unrelated"), Map.of());
-        for (var route : List.of(new ScitechFansChannelRoute(client), new NewlearnerChannelRoute(client),
-                new SolidotChannelRoute(client))) {
-            assertEquals(1, route.handle(context).items().size());
-        }
-        assertEquals(List.of("https://t.me/s/scitech_fans", "https://t.me/s/NewlearnerChannel",
-                "https://t.me/s/solidot"), requests);
+        var route = new NewlearnerChannelRoute(client);
+        assertEquals(1, route.handle(context).items().size());
+        assertEquals(List.of("https://t.me/s/NewlearnerChannel"), requests);
     }
 
     private static String page(String messages) {

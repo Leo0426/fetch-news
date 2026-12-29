@@ -299,6 +299,11 @@ class AuthIntegrationTest {
                 .body(containsString(key));
         given().cookie(AuthFilter.COOKIE, session).when().get("/account/opml").then().statusCode(200)
                 .body(containsString("/solidot/news?key=" + key));
+        given().redirects().follow(false).get("/telegram/solidot").then().statusCode(401);
+        given().redirects().follow(false).queryParam("key", key).queryParam("format", "jsonfeed")
+                .queryParam("limit", "12").get("/telegram/solidot").then().statusCode(301)
+                .header("Cache-Control", containsString("no-store"))
+                .header("Location", equalTo("/solidot/news?format=jsonfeed&limit=12&key=" + key));
         runtime.routeConfigStore().remove("/solidot/news");
     }
 

@@ -61,11 +61,12 @@ public class FeedFetcher {
     private Feed fetchAndPersist(RouteMatch match, RouteContext context, String routePath) throws Exception {
         Instant start = Instant.now();
         try {
-            Feed feed = match.handler().handle(context);
-            if (feed.items().isEmpty()) {
-                throw new RouteException(RouteError.EMPTY_FEED);
+            Feed feed = CoverImages.withFallbackCovers(match.handler().handle(context));
+            var unique = FeedItem.byLink(feed.items());
+            if (unique.isEmpty()) throw new RouteException(RouteError.EMPTY_FEED);
+            if (unique.size() != feed.items().size()) {
+                feed = new Feed(feed.title(), feed.link(), feed.description(), List.copyOf(unique.values()));
             }
-            feed = CoverImages.withFallbackCovers(feed);
             long ms = Duration.between(start, Instant.now()).toMillis();
             persist(routePath, feed.items(), ms);
             return feed;

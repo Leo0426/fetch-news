@@ -49,7 +49,7 @@ class HotCatalogTest {
             assertEquals("/newsnow/" + id, runtime.routeConfigStore().canonicalPath("/newsnow/" + id));
         }
         assertTrue(registry.paths().containsAll(List.of("/producthunt/daily", "/trending/bilibili-hot-search",
-                "/bilibili/user/video/:uid", "/36kr/newsflashes")));
+                "/bilibili/user/video/:uid", "/36kr/news")));
         for (String path : registry.paths()) {
             assertFalse(path.startsWith("/x/") || path.startsWith("/twitter/")
                     || path.startsWith("/bilibili/followings/"), path);

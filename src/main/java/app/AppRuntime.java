@@ -18,6 +18,7 @@ import app.store.FeedStore;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,7 +51,25 @@ public class AppRuntime {
         this.routeRegistry = new RouteRegistry(BuiltInRoutes.create(defaultFetchClient, feedStore, objectMapper,
                 cacheService, credentialConfigStore));
         this.routeConfigStore = new RouteConfigStore(configPath(), objectMapper);
+        registerCombinedFeeds();
         registerRankingPaths(feedStore);
+    }
+
+    void registerCombinedFeeds() {
+        routeConfigStore.renameSource("/36kr/newsflashes", "/36kr/news");
+        routeConfigStore.renameSource("/telegram/solidot", "/solidot/news");
+        routeConfigStore.renameSource("/telegram/scitech_fans", "/ruanyifeng/blog");
+        // Prefer a running subscription when several old sections share the new blog path.
+        List<String> sections = List.of("/github/open-source", "/github/engineering", "/github/ai-ml",
+                "/github/product-news", "/github/security");
+        sections.stream().sorted(Comparator.comparingInt(this::subscriptionPriority))
+                .forEach(path -> routeConfigStore.renameSource(path, "/github/blog"));
+    }
+
+    private int subscriptionPriority(String path) {
+        var config = routeConfigStore.get(path);
+        if (!config.enabled()) return 2;
+        return config.hasSchedule() ? 0 : 1;
     }
 
     void registerRankingPaths(FeedStore store) {

@@ -1,5 +1,6 @@
 package app;
 
+import app.auth.AuthFilter;
 import app.core.CacheService;
 import app.core.Feed;
 import app.core.FeedItem;
@@ -22,6 +23,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.StringJoiner;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -84,20 +86,30 @@ public class RssLiteResource {
         return ResponseEntity.status(HttpStatus.GONE).cacheControl(CacheControl.noStore()).build();
     }
 
+    public ResponseEntity<?> get(String routePath, String format, String limit) {
+        return get(routePath, format, limit, null);
+    }
+
     /**
      * Resolves a route, applies common parameters, and returns the requested feed format.
      *
      * @param routePath path captured from the root resource
      * @param format optional output format, {@code rss}, {@code json} or {@code jsonfeed}
      * @param limit optional maximum number of items to include
+     * @param key RSS key supplied by the caller, retained on same-site feed redirects
      * @return rendered feed response or structured error response
      */
     @GetMapping("/{*routePath}")
     public ResponseEntity<?> get(
             @PathVariable(required = false) String routePath,
             @RequestParam(required = false) String format,
-            @RequestParam(required = false) String limit) {
-        String path = runtime.routeConfigStore().canonicalPath(normalizePath(routePath));
+            @RequestParam(required = false) String limit,
+            @RequestParam(name = AuthFilter.FEED_KEY_PARAM, required = false) String key) {
+        String requested = normalizePath(routePath);
+        String path = runtime.routeConfigStore().canonicalPath(requested);
+        if (!requested.equals(path) && !requested.startsWith("/newsnow/")) {
+            return movedFeed(path, format, limit, key);
+        }
         // Open the daily reader by default; keep the legacy administration shortcut.
         if ("/".equals(path) || "/admin".equals(path)) {
             return ResponseEntity.status(HttpStatus.FOUND)
@@ -168,6 +180,16 @@ public class RssLiteResource {
     }
 
     // ── private helpers ───────────────────────────────────────────────────────
+
+    private static ResponseEntity<Void> movedFeed(String path, String format, String limit, String key) {
+        var query = new StringJoiner("&", "?", "").setEmptyValue("");
+        if (format != null) query.add("format=" + URLEncoder.encode(format, StandardCharsets.UTF_8));
+        if (limit != null) query.add("limit=" + URLEncoder.encode(limit, StandardCharsets.UTF_8));
+        if (key != null) query.add(AuthFilter.FEED_KEY_PARAM + "=" + URLEncoder.encode(key, StandardCharsets.UTF_8));
+        return ResponseEntity.status(HttpStatus.MOVED_PERMANENTLY)
+                .header(HttpHeaders.LOCATION, path + query)
+                .cacheControl(CacheControl.noStore()).build();
+    }
 
     private static Feed applyLimit(Feed feed, int limit) {
         if (limit <= 0 || feed.items().size() <= limit) return feed;

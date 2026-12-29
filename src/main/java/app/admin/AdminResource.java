@@ -181,6 +181,7 @@ public class AdminResource {
     @ResponseBody
     public ResponseEntity<String> toggleRoute(@RequestParam String path,
                                               @RequestParam(required = false) String category) {
+        if (retiredPath(path)) return retiredRouteRejected();
         RouteConfig cur = runtime.routeConfigStore().get(path);
         if (runtime.isTemplate(cur)) return templateRouteRejected();
         if (!cur.enabled() && cur.sourcePath().startsWith("/trending/")) {
@@ -205,9 +206,18 @@ public class AdminResource {
                  produces = MediaType.TEXT_HTML_VALUE)
     @ResponseBody
     public ResponseEntity<String> fetchNow(@RequestParam String path, @RequestParam String category) {
+        if (retiredPath(path)) return retiredRouteRejected();
         if (runtime.isTemplate(runtime.routeConfigStore().get(path))) return templateRouteRejected();
         fetchScheduler.triggerFetch(path);
         return ResponseEntity.ok(templates.categorySection(routes(), category));
+    }
+
+    private boolean retiredPath(String path) {
+        return !runtime.routeConfigStore().canonicalPath(path).equals(path);
+    }
+
+    private static ResponseEntity<String> retiredRouteRejected() {
+        return ResponseEntity.badRequest().contentType(MediaType.TEXT_PLAIN).body("该来源已合并，请刷新订阅列表。");
     }
 
     private static ResponseEntity<String> templateRouteRejected() {
@@ -338,8 +348,8 @@ public class AdminResource {
     }
 
     private void validateSourceRoute(RouteConfig config) {
-        if (!runtime.routeConfigStore().canonicalPath(config.path()).equals(config.path())) {
-            throw new RouteException(RouteError.INVALID_PARAMETER, "旧榜单地址只用于读取，请使用新订阅地址");
+        if (retiredPath(config.path())) {
+            throw new RouteException(RouteError.INVALID_PARAMETER, "旧地址只用于读取，请使用新订阅地址");
         }
         if (!runtime.routeRegistry().paths().contains(config.sourcePath())) {
             throw new RouteException(RouteError.ROUTE_NOT_FOUND);

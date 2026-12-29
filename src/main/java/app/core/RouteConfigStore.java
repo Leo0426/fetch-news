@@ -18,6 +18,7 @@ import java.util.Map;
 public class RouteConfigStore {
     private final Path configFile;
     private final ObjectMapper objectMapper;
+    private final Map<String, String> mountRedirects = new LinkedHashMap<>();
     private final Map<String, String> legacyPaths = new LinkedHashMap<>();
     private final Map<String, RouteConfig> configs = new LinkedHashMap<>();
 
@@ -50,7 +51,11 @@ public class RouteConfigStore {
     }
 
     public synchronized String canonicalPath(String path) {
-        return legacyPaths.getOrDefault(path, path);
+        if (legacyPaths.containsKey(path)) return legacyPaths.get(path);
+        String target = mountRedirects.get(path);
+        if (target == null || configs.containsKey(path)) return path;
+        RouteConfig mount = configs.get(target);
+        return mount != null && mount.sourcePath().contains(":") ? target : path;
     }
 
     /**
@@ -125,6 +130,12 @@ public class RouteConfigStore {
         }
     }
 
+    // A redirected feed key must stay on this site and within the same mount group.
+    private static boolean siblingPaths(String from, String to) {
+        return from.matches("(/[a-zA-Z0-9_-]+){2,}") && to.matches("(/[a-zA-Z0-9_-]+){2,}")
+                && from.substring(0, from.lastIndexOf('/')).equals(to.substring(0, to.lastIndexOf('/')));
+    }
+
     /**
      * Loads route configuration from disk when the file exists.
      */
@@ -134,6 +145,11 @@ public class RouteConfigStore {
         }
         try {
             JsonNode root = objectMapper.readTree(configFile.toFile());
+            root.path("mountRedirects").fields().forEachRemaining(entry -> {
+                String from = entry.getKey();
+                String to = entry.getValue().asText("");
+                if (siblingPaths(from, to)) mountRedirects.put(from, to);
+            });
             JsonNode routes = root.path("routes");
             if (!routes.isObject()) {
                 throw new RouteException(RouteError.INVALID_PARAMETER, "route config file must contain a routes object");
@@ -179,6 +195,7 @@ public class RouteConfigStore {
                 Files.createDirectories(parent);
             }
             ObjectNode root = objectMapper.createObjectNode();
+            if (!mountRedirects.isEmpty()) root.set("mountRedirects", objectMapper.valueToTree(mountRedirects));
             ObjectNode routes = root.putObject("routes");
             for (RouteConfig config : configsToWrite.values()) {
                 ObjectNode node = routes.putObject(config.path());

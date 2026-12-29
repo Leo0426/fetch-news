@@ -80,11 +80,19 @@ class RssLiteResourceTest {
     }
 
     @Test
+    void retiredRssUrlsCannotBeReactivatedOrFetchedAsSeparateSubscriptions() {
+        for (String path : List.of("/36kr/newsflashes", "/telegram/solidot", "/github/engineering")) {
+            given().formParam("path", path).post("/index/routes/toggle").then().statusCode(400);
+            given().formParam("path", path).formParam("category", "AI")
+                    .post("/index/routes/fetch").then().statusCode(400);
+            assertFalse(runtime.routeConfigStore().get(path).enabled());
+        }
+    }
+
+    @Test
     void publicTelegramSubscriptionsRemainAvailable() {
         Map<String, String> sources = Map.ofEntries(
-                Map.entry("/telegram/scitech_fans", "科技资讯"),
-                Map.entry("/telegram/newlearner", "科技资讯"),
-                Map.entry("/telegram/solidot", "科技资讯"));
+                Map.entry("/telegram/newlearner", "科技资讯"));
         sources.forEach((path, category) -> {
             assertEquals(category, runtime.routeRegistry().categories().get(path), path);
             var route = runtime.routeRegistry().routes().stream()
@@ -96,9 +104,9 @@ class RssLiteResourceTest {
         });
         String telegram = given().param("category", "科技资讯").get("/index/subscriptions")
                 .then().statusCode(200).extract().asString();
-        assertTrue(telegram.contains("科技爱好者周刊"));
+        assertFalse(telegram.contains("/telegram/scitech_fans"));
         assertTrue(telegram.contains("Newlearner"));
-        assertTrue(telegram.contains("Solidot"));
+        assertFalse(telegram.contains("/telegram/solidot"));
         assertNotNull(runtime.routeRegistry().resolve("/telegram/channel/example").handler());
     }
 
@@ -107,7 +115,7 @@ class RssLiteResourceTest {
         Map<String, String> sources = Map.ofEntries(
                 Map.entry("/openai/news", "AI"), Map.entry("/huggingface/blog", "AI"),
                 Map.entry("/google/research", "AI"),
-                Map.entry("/github/open-source", "软件开发"), Map.entry("/github/changelog", "软件开发"),
+                Map.entry("/github/blog", "软件开发"), Map.entry("/github/changelog", "软件开发"),
                 Map.entry("/huggingface/transformers/releases", "AI"),
                 Map.entry("/chinanews/society", "时事要闻"), Map.entry("/un/news/zh", "时事要闻"),
                 Map.entry("/rthk/local", "时事要闻"), Map.entry("/guardian/world", "时事要闻"),
@@ -145,14 +153,12 @@ class RssLiteResourceTest {
                 Map.entry("/kexue/blog", "AI"),
                 Map.entry("/takara/daily-papers", "AI"),
                 Map.entry("/pragmaticengineer/newsletter", "软件开发"),
-                Map.entry("/github/product-news", "软件开发"),
                 Map.entry("/vscode/releases", "软件开发"),
                 Map.entry("/open-webui/releases", "AI"),
                 Map.entry("/claude-code/releases", "AI"),
                 Map.entry("/comfyui/releases", "AI"),
                 Map.entry("/landian/news", "科技资讯"),
                 Map.entry("/juejin/posts", "软件开发"),
-                Map.entry("/36kr/newsflashes", "财经商业"),
                 Map.entry("/nytimes/cn", "时事要闻"),
                 Map.entry("/microsoft/research", "AI"),
                 Map.entry("/nvidia/blog", "AI"),
@@ -163,9 +169,6 @@ class RssLiteResourceTest {
                 Map.entry("/lilianweng/blog", "AI"),
                 Map.entry("/qbitai/news", "AI"),
                 Map.entry("/leiphone/news", "AI"),
-                Map.entry("/github/engineering", "软件开发"),
-                Map.entry("/github/ai-ml", "AI"),
-                Map.entry("/github/security", "网络安全"),
                 Map.entry("/huxiu/articles", "财经商业"),
                 Map.entry("/tmtpost/news", "财经商业"),
                 Map.entry("/ithome/news", "科技资讯"),
@@ -314,7 +317,8 @@ class RssLiteResourceTest {
                 "/index/items/summarize-batch", "/index/items/summarize-batch/",
                 "/index/users/42/content", "/index/users/42/content/", "/index/users/42/content/bookmarks",
                 "/index/users/42/content/read", "/index/users/42/content/feedback/");
-        var controls = List.of("/reader/radar-news", "/reader/radar2", "/radar.css.map", "/rss/radar",
+        // All controls share one GUID. Its first source is visible to other reader page tests.
+        var controls = List.of("/rss/radar", "/reader/radar-news", "/reader/radar2", "/radar.css.map",
                 "/radar.js/", "/radar-community.js/", "/radar.css/",
                 "/index/feishu-news", "/index/feishu/archive", "/index/items/summarize-batch2",
                 "/index/users/42/content-news", "/index/users/42/content/archive", "/rss/feishu");

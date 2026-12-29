@@ -18,7 +18,7 @@ public class DiygodRoute extends RssProxyRoute {
     }
 
     @Override
-    protected String feedUrl(RouteContext context) {
+    public String feedUrl(RouteContext context) {
         return FEED_URL;
     }
 }

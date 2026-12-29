@@ -26,8 +26,6 @@ import app.routes.github.GithubReleaseRoute;
 import app.routes.huanqiu.HuanqiuRoute;
 import app.routes.huanqiu.HuanqiuTechRoute;
 import app.routes.telegram.NewlearnerChannelRoute;
-import app.routes.telegram.ScitechFansChannelRoute;
-import app.routes.telegram.SolidotChannelRoute;
 import app.routes.telegram.TelegramChannelRoute;
 import app.store.FeedStore;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -107,10 +105,10 @@ final class BuiltInRoutes {
                             Topic.TECH, "RSS 代理",
                             "代理 sspai.com/feed 官方 RSS/Atom，标准字段解析"),
                     new Route("/36kr/news",
-                            new ThirtySixKrRoute(defaultFetchClient),
-                            "36氪 latest tech news",
+                            new ThirtySixKrRoute(defaultFetchClient, feedStore),
+                            "36氪 · 科技新闻与快讯",
                             Topic.TECH, "RSS 代理",
-                            "代理 www.36kr.com/feed 官方 RSS/Atom，标准字段解析"),
+                            "www.36kr.com/feed 官方综合 RSS，包含快讯和深度文章", 60),
                     new Route("/huanqiu/news",
                             new HuanqiuRoute(defaultFetchClient),
                             "环球网最新新闻",
@@ -132,21 +130,11 @@ final class BuiltInRoutes {
                             Topic.NEWS, "JSONP API",
                             "调用 news.cctv.com JSONP API，按条目 ID 前缀分发：ART→文章全文(getXinwenNextArticleInfo)、PHO→图片集(contentinfo)、VIDE→HLS 视频(getHttpVideoInfo)；发布时间从 focus_date 字段解析"),
                     // ── social / product ──────────────────────────────────────────
-                    new Route("/telegram/scitech_fans",
-                            new ScitechFansChannelRoute(defaultFetchClient),
-                            "科技爱好者周刊 · 阮一峰周刊的授权 TG 分发频道，开发工具与技术思考（中文）",
-                            Topic.TECH, "HTML 解析",
-                            "t.me/s/scitech_fans 公开预览；无需登录；只读最新一页的文字与链接预览；保留帖子永久链接；建议每日更新", 1440),
                     new Route("/telegram/newlearner",
                             new NewlearnerChannelRoute(defaultFetchClient),
                             "Newlearner 自留地 · 科技资讯、效率工具与开发者数字生活（中文）",
                             Topic.TECH, "HTML 解析",
                             "t.me/s/NewlearnerChannel 公开预览；无需登录；只读最新一页；保留频道署名与帖子链接；建议每 120 分钟更新", 120),
-                    new Route("/telegram/solidot",
-                            new SolidotChannelRoute(defaultFetchClient),
-                            "Solidot TG · 科技、开源与科学资讯（中文，非官方 RSS 转发频道）",
-                            Topic.TECH, "HTML 解析",
-                            "t.me/s/solidot 公开预览；无需登录；内容与 /solidot/news 有重合，可按阅读习惯二选一；建议每 120 分钟更新", 120),
                     new Route("/telegram/channel/:channel",
                             new TelegramChannelRoute(defaultFetchClient),
                             "Telegram 公开频道 — :channel 为频道用户名，不含 @；仅支持有公开网页预览的频道",

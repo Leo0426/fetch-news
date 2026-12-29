@@ -2,22 +2,15 @@ package app.routes;
 
 import app.core.FetchClient;
 import app.core.RouteContext;
+import app.store.FeedStore;
 
-/**
- * Route that proxies the 36氪 (36kr) news RSS feed.
- *
- * <p>Path: /36kr/news
- */
-public class ThirtySixKrRoute extends RssProxyRoute {
-
-    private static final String FEED_URL = "https://www.36kr.com/feed";
-
-    public ThirtySixKrRoute(FetchClient fetchClient) {
-        super(fetchClient);
+public class ThirtySixKrRoute extends GenericRssRoute {
+    public ThirtySixKrRoute(FetchClient client, FeedStore store) {
+        super(client, store);
     }
 
     @Override
-    protected String feedUrl(RouteContext context) {
-        return FEED_URL;
+    public String feedUrl(RouteContext context) {
+        return "https://www.36kr.com/feed";
     }
 }

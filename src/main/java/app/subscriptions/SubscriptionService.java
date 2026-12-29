@@ -54,7 +54,7 @@ public class SubscriptionService {
             List<RouteConfig> configs = configurations();
             if (configs.stream().anyMatch(config -> label.equalsIgnoreCase(config.displayName())))
                 throw new IllegalArgumentException("这个名称已被使用，请换一个名称；原有订阅不会更改。");
-            if (configs.stream().anyMatch(config -> url.equals(config.feedUrl())))
+            if (SubscriptionUrls.contains(runtime, configs, url))
                 throw new IllegalArgumentException("这个订阅地址已添加，请回到订阅来源查看或恢复订阅。");
             String path = rssPath(url);
             if (configs.stream().anyMatch(config -> path.equals(config.path()))

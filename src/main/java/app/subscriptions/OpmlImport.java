@@ -3,7 +3,6 @@ package app.subscriptions;
 import app.AppRuntime;
 import app.core.FeedLinks;
 import app.core.RouteConfig;
-import app.core.RouteException;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import java.net.URI;
@@ -109,12 +108,8 @@ public final class OpmlImport {
         for (RouteConfig config : runtime.routeConfigStore().list(registry.paths())) {
             catalog.names.add(config.displayName().toLowerCase(Locale.ROOT));
             catalog.paths.add(config.path());
-            try {
-                String url = config.feedUrl() != null ? config.feedUrl() : runtime.rssFeedUrl(config);
-                if (url != null) catalog.urls.add(URI.create(url));
-            } catch (IllegalArgumentException | RouteException ignored) {
-                // An unrelated invalid route must not prevent importing working feeds.
-            }
+            URI url = SubscriptionUrls.source(runtime, config);
+            if (url != null) catalog.urls.add(url);
         }
         return catalog;
     }
@@ -126,10 +121,11 @@ public final class OpmlImport {
 
         String reserve(String name, URI url) {
             String path = SubscriptionService.rssPath(url.toString());
-            if (urls.contains(url) || paths.contains(path)) return "地址已存在或重复";
+            URI identity = SubscriptionUrls.identity(url);
+            if (urls.contains(identity) || paths.contains(path)) return "地址已存在或重复";
             if (name.codePointCount(0, name.length()) > 80) return "来源名称过长";
             if (!names.add(name.toLowerCase(Locale.ROOT))) return "来源名称重复，请在文件中改名";
-            urls.add(url);
+            urls.add(identity);
             paths.add(path);
             return null;
         }

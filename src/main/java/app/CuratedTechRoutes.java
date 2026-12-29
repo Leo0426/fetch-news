@@ -12,12 +12,8 @@ import app.routes.ArsTechnicaRoute;
 import app.routes.BairBlogRoute;
 import app.routes.CloudflareBlogRoute;
 import app.routes.DeepMindBlogRoute;
-import app.routes.GithubAiMlRoute;
+import app.routes.GithubBlogRoute;
 import app.routes.GithubChangelogRoute;
-import app.routes.GithubEngineeringRoute;
-import app.routes.GithubOpenSourceRoute;
-import app.routes.GithubProductNewsRoute;
-import app.routes.GithubSecurityRoute;
 import app.routes.GoogleAiBlogRoute;
 import app.routes.GoogleResearchRoute;
 import app.routes.GoogleSecurityRoute;
@@ -106,11 +102,11 @@ final class CuratedTechRoutes {
                             "AIHOT · 中文 AI 资讯精选摘要，附原文链接",
                             Topic.AI, "官方 RSS",
                             "aihot.news/feed.xml；无需密钥，只读取最新 50 条精选；更新频繁，建议每 60 分钟刷新", 60),
-                    new Route("/github/open-source",
-                            new GithubOpenSourceRoute(defaultFetchClient, feedStore),
-                            "GitHub Open Source · 开源项目、维护者与社区报道",
+                    new Route("/github/blog",
+                            new GithubBlogRoute(defaultFetchClient, feedStore),
+                            "GitHub Blog · 工程、开源、AI、产品与安全文章",
                             Topic.SOFTWARE, "官方 RSS",
-                            "github.blog/open-source/feed/；无需密钥，只读取列表；建议每 360 分钟刷新", 360),
+                            "github.blog/feed/；无需密钥，只读取列表；建议每 360 分钟刷新", 360),
                     new Route("/github/changelog",
                             new GithubChangelogRoute(defaultFetchClient, feedStore),
                             "GitHub Changelog · 开发平台更新",
@@ -166,11 +162,6 @@ final class CuratedTechRoutes {
                             "雷峰网 · 人工智能、具身智能与芯片产业报道",
                             Topic.AI, "官方 RSS",
                             "www.leiphone.com/feed；无需密钥，只读取列表；含正文全文；建议每 120 分钟刷新", 120),
-                    new Route("/github/ai-ml",
-                            new GithubAiMlRoute(defaultFetchClient, feedStore),
-                            "GitHub AI & ML · Copilot、智能体与 AI 开发实践",
-                            Topic.AI, "官方 RSS",
-                            "github.blog/ai-and-ml/feed/；无需密钥，只读取列表；建议每 360 分钟刷新", 360),
                     new Route("/google/ai-blog",
                             new GoogleAiBlogRoute(defaultFetchClient, feedStore),
                             "Google AI 博客 · Gemini 与 Google AI 产品动态（英文）",
@@ -236,11 +227,6 @@ final class CuratedTechRoutes {
                             "LWN.net · Linux 内核与开源生态深度报道（英文）",
                             Topic.SOFTWARE, "官方 RSS",
                             "lwn.net/headlines/rss；无需密钥，只读取列表；订阅文章发布一周后免费；建议每 180 分钟刷新", 180),
-                    new Route("/github/engineering",
-                            new GithubEngineeringRoute(defaultFetchClient, feedStore),
-                            "GitHub Engineering · GitHub 工程团队的架构与基础设施实践",
-                            Topic.SOFTWARE, "官方 RSS",
-                            "github.blog/engineering/feed/；无需密钥，只读取列表；建议每 360 分钟刷新", 360),
                     new Route("/oschina/news",
                             new OschinaNewsRoute(defaultFetchClient, feedStore),
                             "开源中国 · 开源项目、软件发布与开发者资讯",
@@ -251,11 +237,6 @@ final class CuratedTechRoutes {
                             "The Pragmatic Engineer · 软件工程团队与行业观察（英文）",
                             Topic.SOFTWARE, "官方 RSS",
                             "newsletter.pragmaticengineer.com/feed；无需密钥，只读取列表；付费文章只有摘要；建议每 720 分钟刷新", 720),
-                    new Route("/github/product-news",
-                            new GithubProductNewsRoute(defaultFetchClient, feedStore),
-                            "GitHub 产品动态 · Copilot 与平台新功能发布",
-                            Topic.SOFTWARE, "官方 RSS",
-                            "github.blog/news-insights/product-news/feed/；无需密钥，只读取列表；建议每 360 分钟刷新", 360),
                     new Route("/vscode/releases",
                             new VscodeReleasesRoute(defaultFetchClient, feedStore),
                             "VS Code · 编辑器版本发布",
@@ -281,11 +262,6 @@ final class CuratedTechRoutes {
                             "Schneier on Security · 安全、隐私与政策评论（英文）",
                             Topic.SECURITY, "官方 RSS",
                             "www.schneier.com/feed/；无需密钥，只读取列表；建议每 180 分钟刷新", 180),
-                    new Route("/github/security",
-                            new GithubSecurityRoute(defaultFetchClient, feedStore),
-                            "GitHub Security · 供应链安全、漏洞研究与安全实践",
-                            Topic.SECURITY, "官方 RSS",
-                            "github.blog/security/feed/；无需密钥，只读取列表；建议每 360 分钟刷新", 360),
                     new Route("/ruanyifeng/blog",
                             new RuanYifengRoute(defaultFetchClient, feedStore),
                             "阮一峰 · 网络日志与科技爱好者周刊",

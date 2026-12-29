@@ -17,7 +17,7 @@ public class ArxivRoute extends RssProxyRoute {
     }
 
     @Override
-    protected String feedUrl(RouteContext context) {
+    public String feedUrl(RouteContext context) {
         String category = context.pathParam("category");
         if (category == null || category.isBlank()) {
             throw new RouteException(RouteError.INVALID_PARAMETER, "category is required");
